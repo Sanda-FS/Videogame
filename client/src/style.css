@@ -58,6 +58,7 @@ html, body {
 }
 
 #hud-help {
+  white-space: nowrap;
   bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
@@ -393,6 +394,27 @@ kbd {
   .meeting-card { grid-template-columns: 1fr; grid-template-rows: auto 1fr 1fr; height: 100%; overflow: auto; }
   .panel { width: 200px; top: 100px; }
   #progress .bar { width: 90px; }
+}
+
+/* Primera persona */
+#crosshair {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 2px rgba(31, 42, 55, 0.55);
+  pointer-events: none;
+}
+#look-hint {
+  position: fixed;
+  left: 50%;
+  top: calc(50% + 28px);
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 
 .hidden { display: none !important; }

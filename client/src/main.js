@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { buildWorld, buildLights, setFade, updateDoors } from './scene/world.js';
 import { loadAssets } from './scene/assets.js';
 import { createIsoCamera } from './scene/camera.js';
+import { createFirstPerson, buildCeiling } from './scene/firstPerson.js';
 import { SPAWN, roomAt } from './scene/mapData.js';
 import { createRobot, moveWithCollisions } from './player/robot.js';
 import { createControls } from './player/controls.js';
@@ -51,6 +52,14 @@ const hud = {
 
 const template = assets.robot;
 const remotes = createRemotePlayers(scene, template);
+
+// Vista: 'iso' (isométrica) o 'fp' (primera persona). Se cambia con V.
+const robotHeight = new THREE.Box3().setFromObject(template).max.y;
+const fp = createFirstPerson({ canvas, eyeHeight: robotHeight * 0.8 });
+const ceiling = buildCeiling(scene);
+let view = 'iso';
+const crosshair = document.getElementById('crosshair');
+const lookHint = document.getElementById('look-hint');
 
 iso.follow(new THREE.Vector3(SPAWN.x, 0, SPAWN.z), 0, true);
 document.getElementById('loading').remove();
@@ -150,10 +159,44 @@ const controls = createControls({
     if (!canAct() || !reportTarget) return;
     net.send('callMeeting', { reason: 'report', targetId: reportTarget.id });
   },
+  onToggleView() {
+    setView(view === 'iso' ? 'fp' : 'iso');
+  },
   onHotkey(n) {
     if (n === 4) tryWipe();
     else trySabotage(SAB_HOTKEYS[n]);
   },
+});
+
+function setView(next) {
+  view = next;
+  localStorage.setItem('intruso.view', view);
+  const isFp = view === 'fp';
+  if (isFp) fp.enable(state.player?.yaw ?? 0);
+  else fp.disable();
+  ceiling.visible = isFp;
+  if (state.player) state.player.root.visible = state.alive && !isFp;
+  applySpriteDepth();
+  crosshair.classList.toggle('hidden', !isFp);
+  document.body.classList.toggle('fp', isFp);
+  if (state.player) iso.follow(state.player.root.position, 0, true);
+}
+
+// En primera persona los carteles de nombre no se ven a través de las paredes
+// y se achican (de cerca, en perspectiva, se veían enormes).
+const FP_SPRITE_SCALE = 0.45;
+function applySpriteDepth() {
+  const isFp = view === 'fp';
+  scene.traverse((o) => {
+    if (!o.isSprite) return;
+    o.userData.baseScale ??= o.scale.clone();
+    o.scale.copy(o.userData.baseScale).multiplyScalar(isFp && o.parent !== scene ? FP_SPRITE_SCALE : 1);
+    o.material.depthTest = isFp;
+  });
+}
+
+canvas.addEventListener('click', () => {
+  if (view === 'fp' && !taskModal.isOpen && !meeting.isOpen) fp.lock();
 });
 
 let holdConsole = null; // consola de S_WEB_DOWN que estoy sosteniendo
@@ -220,10 +263,13 @@ net.on('roomState', (msg) => {
   state.players = new Map(msg.players.map((p) => [p.id, p]));
   state.alive = me.alive !== false;
   state.frozenUntil = me.frozenUntil ?? 0;
-  state.player.root.visible = state.alive;
+  state.player.root.visible = state.alive && view !== 'fp';
 
   const added = remotes.sync(msg.players, msg.you, serverNow());
-  if (added.length) state.forceSend = true;
+  if (added.length) {
+    state.forceSend = true;
+    applySpriteDepth();
+  }
 
   // Al empezar o volver a la sala, todos aparecen en su lugar de la mesa
   const reseat = (prevStatus === 'lobby' && msg.status === 'playing') || (prevStatus === 'ended' && msg.status === 'lobby');
@@ -372,6 +418,7 @@ function teleportAll(list) {
     if (p.id === state.youId) {
       state.player.root.position.set(p.x, 0, p.z);
       state.player.setYaw(p.rot);
+      fp.setYaw(p.rot);
       iso.follow(state.player.root.position, 0, true);
     } else {
       remotes.teleport(p.id, p.x, p.z, p.rot);
@@ -424,16 +471,27 @@ function tick(now) {
     const canMove =
       state.alive && !player.frozen && !taskModal.isOpen && !meeting.isOpen && state.status !== 'meeting';
     const a = canMove ? controls.axis() : { x: 0, y: 0 };
-    move.set(0, 0, 0).addScaledVector(iso.right, a.x).addScaledVector(iso.forward, a.y);
+    const isFp = view === 'fp';
+    if (isFp) {
+      // W/S adelante-atrás y A/D de lado, según hacia dónde miras
+      move.set(0, 0, 0).addScaledVector(fp.right(), a.x).addScaledVector(fp.forward(), a.y);
+      if (!player.frozen) player.setYaw(fp.yaw);
+    } else {
+      move.set(0, 0, 0).addScaledVector(iso.right, a.x).addScaledVector(iso.forward, a.y);
+    }
     const moving = move.lengthSq() > 0;
     if (moving) {
       move.normalize();
-      player.face(move, dt);
+      if (!isFp) player.face(move, dt);
       moveWithCollisions(player.root.position, move.clone().multiplyScalar(SPEED * dt), world.colliders);
     }
     player.animate(dt, moving ? 1 : 0);
     iso.follow(player.root.position, dt);
+    if (isFp) fp.follow(player.root.position);
     if (canMove) sendMoveIfNeeded(now);
+    // Con una ventana abierta se suelta el ratón
+    if (isFp && (taskModal.isOpen || meeting.isOpen)) fp.unlock();
+    lookHint.classList.toggle('hidden', !isFp || fp.locked || taskModal.isOpen || meeting.isOpen);
   }
   remotes.update(dt, sNow);
   meeting.tick(sNow);
@@ -446,13 +504,13 @@ function tick(now) {
   updateWallFade(dt);
   updateHud(sNow);
 
-  renderer.render(scene, iso.camera);
+  renderer.render(scene, view === 'fp' ? fp.camera : iso.camera);
   requestAnimationFrame(tick);
 }
 
 function updateWallFade(dt) {
   const hits = new Set();
-  if (state.player) {
+  if (state.player && view === 'iso') {
     iso.camera.getWorldDirection(camDir);
     eye.copy(state.player.root.position).setY(0.6);
     raycaster.set(eye, camDir.negate());
@@ -528,6 +586,7 @@ function updateHud(sNow) {
   if (state.alive) {
     let best = INTERACT_RANGE;
     for (const it of world.interactables) {
+      if (view === 'fp' && !fp.inFront(p, it.object.position.x, it.object.position.z)) continue;
       const d = Math.hypot(it.object.position.x - p.x, it.object.position.z - p.z) - it.reach;
       if (d < best) {
         best = d;
@@ -546,6 +605,7 @@ function updateHud(sNow) {
   if (state.status === 'playing' && state.alive) {
     for (const r of remotes.entries(sNow)) {
       if (!r.alive) continue;
+      if (view === 'fp' && !fp.inFront(p, r.position.x, r.position.z)) continue;
       const d = Math.hypot(r.position.x - p.x, r.position.z - p.z);
       if (r.frozen && d < bestReport) {
         bestReport = d;
@@ -592,9 +652,11 @@ function updateHud(sNow) {
 window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
   iso.resize();
+  fp.resize();
 });
 
-if (import.meta.env.DEV) window.__game = { state, remotes, world, renderer, net };
+if (import.meta.env.DEV) window.__game = { state, remotes, world, renderer, net, fp, setView: (v) => setView(v) };
 
 hud.room.textContent = 'Oficina';
+if (localStorage.getItem('intruso.view') === 'fp') setView('fp');
 requestAnimationFrame(tick);

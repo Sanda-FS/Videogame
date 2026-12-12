@@ -28,6 +28,7 @@ Pendiente: despliegue en AWS (Lambda + API Gateway WebSocket + DynamoDB + Amplif
 | `Q` | Secuestrar sesión (hacker) |
 | `1` `2` `3` | Sabotajes (hacker) |
 | `4` | Borrar logs (hacker) |
+| `V` | Cambiar entre vista isométrica y primera persona (en primera persona: clic para mirar con el ratón, `Esc` lo suelta) |
 
 ## Correr en local
 
