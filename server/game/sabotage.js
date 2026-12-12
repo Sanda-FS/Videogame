@@ -23,6 +23,8 @@ export const SABOTAGES = {
     server: 'SRV-MAIL',
     consoles: ['T_PHISH_CHECK', 'SRV-MAIL'],
     action: 'envío masivo de correo',
+    lossAction: 'credenciales robadas (phishing)',
+    lossText: 'Nadie reportó el phishing: robaron credenciales de SRV-MAIL',
     make(rand) {
       // En AWS saldrá del pool que pre-genera Bedrock (PROYECTO.md 2.7).
       const pool = PHISH_POOL.filter((m) => m.phish);
@@ -58,6 +60,84 @@ export const SABOTAGES = {
 };
 
 // Dos robots distintos en consolas distintas, con menos de esta separación, arreglan S_WEB_DOWN.
+// Racks de la sala fría donde se puede esconder un dispositivo intruso (filas A y B).
+export const ROGUE_SPOTS = ['A', 'B'].flatMap((row) => [1, 2, 3, 4, 5].map((n) => `R-${row}${n}`));
+
+const hex = (rand) => Math.floor(rand() * 256).toString(16).padStart(2, '0');
+const EXTERNAL_IPS = ['185.220.101.7', '45.155.205.33', '193.32.162.41', '91.240.118.9', '103.75.190.12'];
+
+Object.assign(SABOTAGES, {
+  S_COOLING: {
+    label: 'Falla de refrigeración',
+    hint: 'La sala fría se calienta: reinicia un aire de precisión (CRAC) antes de 35 °C',
+    critical: true,
+    durationMs: 60_000,
+    room: 'servidores',
+    server: 'SRV-WEB',
+    consoles: ['CRAC-1', 'CRAC-2'],
+    action: 'crac --stop compressor',
+    make(rand) {
+      const options = shuffle(
+        [
+          { id: 'restart', text: 'Reiniciar el compresor y fijar la consigna en 22 °C', good: true },
+          { id: 'open', text: 'Abrir las puertas de la sala para que entre aire' },
+          { id: 'off', text: 'Apagar todos los servidores de inmediato' },
+          { id: 'hot', text: 'Subir la consigna a 30 °C para que el equipo descanse' },
+        ],
+        rand,
+      );
+      return {
+        data: { unit: rand() < 0.5 ? 'CRAC-1' : 'CRAC-2', alarm: 'Compresor detenido por alta presión', options: options.map(({ good: _g, ...o }) => o) },
+        answer: options.find((o) => o.good).id,
+      };
+    },
+  },
+  S_ROGUE: {
+    label: 'Dispositivo intruso',
+    hint: 'Alguien conectó un aparato en un rack de la sala fría: revisa los racks hasta encontrarlo',
+    critical: false,
+    durationMs: 70_000,
+    room: 'servidores',
+    server: 'SW-CORE',
+    consoles: ROGUE_SPOTS,
+    action: 'MAC desconocida en un puerto de la sala fría',
+    lossAction: 'datos copiados por un dispositivo intruso',
+    lossText: 'Nadie encontró el dispositivo intruso: copió datos de la red (SW-CORE)',
+    make(rand) {
+      const spot = ROGUE_SPOTS[Math.floor(rand() * ROGUE_SPOTS.length)];
+      const mac = `b8:27:eb:${hex(rand)}:${hex(rand)}:${hex(rand)}`;
+      return { data: { spot, mac, row: spot[2], port: `Gi0/${10 + Math.floor(rand() * 30)}` }, answer: spot };
+    },
+  },
+  S_BRUTE: {
+    label: 'Fuerza bruta contra SSH',
+    hint: 'Revisa auth.log en el NOC y bloquea la IP que está probando contraseñas',
+    critical: false,
+    durationMs: 55_000,
+    room: 'soc',
+    server: 'SRV-WEB',
+    consoles: ['T_FIREWALL', 'FW-01'],
+    action: 'intentos de acceso SSH masivos',
+    lossAction: 'acceso SSH obtenido por fuerza bruta',
+    lossText: 'Nadie bloqueó la fuerza bruta: entraron por SSH a SRV-WEB',
+    make(rand) {
+      const [attacker, ...others] = shuffle(EXTERNAL_IPS, rand);
+      const users = ['root', 'admin', 'ubuntu', 'test', 'oracle', 'root', 'admin'];
+      const lines = [];
+      for (let i = 0; i < 7; i++) {
+        lines.push(`sshd: Failed password for ${users[i]} from ${attacker} port ${40000 + Math.floor(rand() * 9999)}`);
+        if (i === 2) lines.push('sshd: Accepted publickey for ana from 10.0.0.23 port 51522');
+        if (i === 4) lines.push(`sshd: Failed password for ana from ${others[0]} port 52011`);
+      }
+      const options = shuffle([attacker, others[0], '10.0.0.23', others[1]], rand);
+      return { data: { lines, options }, answer: attacker };
+    },
+  },
+});
+
+/** IP externa al azar para los ataques del modo Defensa. */
+export const randomExternalIp = (rand = Math.random) => EXTERNAL_IPS[Math.floor(rand() * EXTERNAL_IPS.length)];
+
 export const HOLD_WINDOW_MS = 2500;
 
 export function startSabotage(type, now, rand = Math.random) {

@@ -68,6 +68,9 @@ export function publicRoomState(meta, players, youId) {
     you: youId,
     compromised: (meta.compromised ?? []).length,
     sabotage: publicSabotage(meta.sabotage),
+    mode: meta.mode ?? 'intruso',
+    endsAt: meta.endsAt ?? null, // Defensa: cuándo termina el turno
+    wave: meta.wave ?? 0,
     now: Date.now(),
     players: players.map((p) => ({
       id: p.id,

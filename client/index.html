@@ -34,6 +34,7 @@
       </div>
 
       <aside id="role-panel" class="panel hidden">
+        <div id="defense-hud" class="hidden" aria-live="polite"></div>
         <div id="role-title"></div>
         <ul id="task-list"></ul>
         <div id="hacker-info" class="hidden">
@@ -44,15 +45,50 @@
             <button type="button" data-sab="S_WEB_DOWN"><kbd>1</kbd> Tumbar web</button>
             <button type="button" data-sab="S_PHISHING"><kbd>2</kbd> Phishing</button>
             <button type="button" data-sab="S_PORT_OPEN"><kbd>3</kbd> Abrir puerto 23</button>
+            <button type="button" data-sab="S_COOLING"><kbd>5</kbd> Falla de aire</button>
+            <button type="button" data-sab="S_ROGUE"><kbd>6</kbd> Dispositivo</button>
+            <button type="button" data-sab="S_BRUTE"><kbd>7</kbd> Fuerza bruta</button>
           </div>
           <button type="button" id="wipe-button"><kbd>4</kbd> Borrar logs: <strong id="wipe-cooldown">—</strong></button>
         </div>
       </aside>
 
       <div id="banner" class="hidden" role="status"></div>
+
+
+      <div id="side-right">
+        <section id="tour-panel" class="side-card hidden" aria-live="polite">
+          <div class="info-kicker" id="tour-step">Visita guiada</div>
+          <h3 id="tour-title"></h3>
+          <p id="tour-short"></p>
+          <p id="tour-detail" class="hidden"></p>
+          <div class="info-actions">
+            <button type="button" id="tour-more">Ver más</button>
+            <button type="button" id="tour-exit">Salir</button>
+          </div>
+          <div id="tour-end" class="info-actions hidden">
+            <button type="button" class="primary" data-play="intruso">🕵️ Jugar Intruso</button>
+            <button type="button" class="primary" data-play="defensa">🛡️ Jugar Defensa</button>
+          </div>
+        </section>
+        <section id="info-card" class="side-card hidden" aria-live="polite">
+          <div class="info-kicker">¿Sabías que?</div>
+          <h3 id="info-title"></h3>
+          <p id="info-short"></p>
+          <p id="info-detail" class="hidden"></p>
+          <div class="info-actions">
+            <button type="button" id="info-more">Ver más</button>
+            <button type="button" id="info-close">Cerrar</button>
+          </div>
+        </section>
+      </div>
     </div>
 
     <div id="start-bar" class="hidden">
+      <div id="room-mode" role="radiogroup" aria-label="Modo de la sala">
+        <button type="button" data-room-mode="intruso" role="radio">🕵️ Intruso</button>
+        <button type="button" data-room-mode="defensa" role="radio">🛡️ Defensa</button>
+      </div>
       <button id="bot-remove" type="button" class="bot-btn" title="Quitar un bot">− Bot</button>
       <button id="start-button" type="button">Iniciar partida</button>
       <button id="bot-add" type="button" class="bot-btn" title="Agregar un bot">+ Bot</button>
@@ -113,26 +149,57 @@
         <h2 id="go-title"></h2>
         <p id="go-reason"></p>
         <p id="go-hacker"></p>
-        <h3>¿Qué delataba al hacker en los logs?</h3>
+        <h3 id="go-clues-title">¿Qué delataba al hacker en los logs?</h3>
         <ul id="go-clues"></ul>
         <button id="go-lobby" type="button" class="primary">Volver a la sala</button>
         <p id="go-wait">El anfitrión puede volver a la sala para otra partida.</p>
+        <button id="go-leave" type="button">Salir al menú</button>
       </div>
     </div>
 
     <div id="hud-sala" class="hud-chip hidden">
       Sala <strong id="hud-sala-code"></strong> · <span id="hud-sala-count"></span>
+      <button type="button" id="leave-button" title="Salir de la sala y volver al menú">Salir</button>
     </div>
 
-    <div id="lobby" class="overlay">
-      <form class="card" autocomplete="off">
+    <div id="welcome" class="overlay">
+      <div class="card welcome-card">
+        <div class="welcome-kicker">Simulador de centro de datos</div>
         <h1>Intruso en la Red</h1>
-        <p class="subtitle">Uno de los robots es un hacker. Lee los logs y descúbrelo.</p>
+        <p class="welcome-pitch">Entra a un centro de datos por dentro: cómo se protege, cómo se enfría, de dónde saca energía y cómo se descubre a quien lo ataca, leyendo los logs como un administrador de verdad.</p>
+        <ul class="welcome-list">
+          <li><span>🏢</span><div><strong>Conoce el site</strong> recepción, sala fría, racks, aire de precisión, UPS y respaldos.</div></li>
+          <li><span>🐧</span><div><strong>Usa Linux</strong> resuelve fallas escribiendo comandos en una terminal.</div></li>
+          <li><span>🕵️</span><div><strong>Investiga y defiende</strong> encuentra al intruso o resiste ataques de internet en equipo.</div></li>
+        </ul>
+        <button type="button" id="welcome-start" class="primary">Empezar</button>
+        <p class="welcome-foot">Multijugador en el navegador · <kbd>WASD</kbd> moverse · <kbd>E</kbd> interactuar · <kbd>V</kbd> vista</p>
+      </div>
+    </div>
+
+    <div id="lobby" class="overlay hidden">
+      <form class="card" autocomplete="off">
+        <button type="button" id="lobby-back" class="link-back">← Inicio</button>
+        <p id="lobby-note" class="note hidden" role="status"></p>
+        <h1>Intruso en la Red</h1>
+        <p class="subtitle">Un centro de datos por dentro: protégelo, investiga los logs y descubre quién ataca.</p>
+
+        <div class="modes" role="radiogroup" aria-label="Modo de juego">
+          <button type="button" class="mode" data-mode="visita" role="radio">
+            <strong>🏢 Visita guiada</strong><span>Llega a la empresa, regístrate y recorre el site. Solo, sin servidor.</span>
+          </button>
+          <button type="button" class="mode selected" data-mode="intruso" role="radio">
+            <strong>🕵️ Intruso</strong><span>Uno de los robots sabotea desde dentro. Léelo en los logs y expúlsalo.</span>
+          </button>
+          <button type="button" class="mode" data-mode="defensa" role="radio">
+            <strong>🛡️ Defensa</strong><span>Todos juntos contra ataques externos. Resistan el turno.</span>
+          </button>
+        </div>
 
         <label for="lobby-nickname">Tu apodo</label>
         <input id="lobby-nickname" maxlength="14" placeholder="Ej. Ana" required />
 
-        <button type="submit" value="create" class="primary">Crear sala</button>
+        <button type="submit" value="create" class="primary" id="create-button">Crear sala</button>
 
         <div class="divider"><span>o únete con un código</span></div>
 

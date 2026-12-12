@@ -3,8 +3,14 @@ import { finishIfWon, resolveMeeting } from './game.js';
 
 // Ruta $disconnect: saca al jugador de su sala y avisa a los demás.
 export async function handleDisconnect(event, ctx) {
+  await removePlayer(ctx, event.requestContext.connectionId);
+  return { statusCode: 200 };
+}
+
+// Saca a un jugador de su sala (al desconectarse o con la acción leaveRoom).
+// La conexión queda libre para crear o unirse a otra sala.
+export async function removePlayer(ctx, connectionId) {
   const { db } = ctx;
-  const connectionId = event.requestContext.connectionId;
   const conn = await db.getConn(connectionId);
   await db.deleteConn(connectionId);
   if (!conn) return { statusCode: 200 };

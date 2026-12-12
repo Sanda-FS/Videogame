@@ -4,16 +4,16 @@ import { el } from './taskModal.js';
 const $ = (id) => document.getElementById(id);
 
 const ROOM_NAMES = {
-  oficina: 'Oficina',
-  servidores: 'Sala de servidores',
-  red: 'Cuarto de red',
-  soc: 'SOC',
-  respaldos: 'Respaldos',
+  oficina: 'Recepción y oficina',
+  servidores: 'Sala fría',
+  red: 'MDF / Red',
+  soc: 'NOC / SOC',
+  respaldos: 'Energía y respaldos',
 };
 
 const secs = (ms) => (ms > 0 ? `${Math.ceil(ms / 1000)} s` : 'lista');
 
-export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, onSabotage, onWipe }) {
+export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, onSabotage, onWipe, onSetMode, onLeave }) {
   const ui = {
     progress: $('progress'),
     progressFill: $('progress-fill'),
@@ -51,6 +51,10 @@ export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, 
   };
 
   ui.startButton.addEventListener('click', onStart);
+  const modeButtons = [...document.querySelectorAll('[data-room-mode]')];
+  for (const b of modeButtons) b.addEventListener('click', () => onSetMode(b.dataset.roomMode));
+  $('leave-button').addEventListener('click', onLeave);
+  $('go-leave').addEventListener('click', onLeave);
   ui.goLobby.addEventListener('click', onReturnToLobby);
   ui.botAdd.addEventListener('click', onAddBot);
   ui.botRemove.addEventListener('click', onRemoveBot);
@@ -60,9 +64,17 @@ export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, 
   let toastTimer = 0;
 
   return {
-    lobby({ status, isHost, count = 0, bots = 0, minPlayers = 1, fillTo = 4 }) {
+    lobby({ status, isHost, count = 0, bots = 0, minPlayers = 1, fillTo = 4, mode = 'intruso' }) {
       const show = status === 'lobby';
       ui.startBar.classList.toggle('hidden', !show);
+      // Solo el anfitrión cambia el modo; los demás ven cuál está elegido
+      for (const b of modeButtons) {
+        const on = b.dataset.roomMode === mode;
+        b.classList.toggle('selected', on);
+        b.setAttribute('aria-checked', on);
+        b.disabled = !isHost;
+        b.title = isHost ? '' : 'Solo el anfitrión cambia el modo';
+      }
       ui.startButton.classList.toggle('hidden', !isHost);
       ui.botAdd.classList.toggle('hidden', !isHost);
       ui.botRemove.classList.toggle('hidden', !isHost);
@@ -80,13 +92,15 @@ export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, 
             : `Iniciar partida (${count} robots)`;
     },
 
-    revealRole(role) {
-      ui.revealRole.textContent = role === 'hacker' ? 'HACKER' : 'ADMIN';
+    revealRole(role, mode = 'intruso') {
+      ui.revealRole.textContent = mode === 'defensa' ? 'DEFENSA' : role === 'hacker' ? 'HACKER' : 'ADMIN';
       ui.revealRole.className = role;
       ui.revealText.textContent =
-        role === 'hacker'
-          ? 'Secuestra sesiones (Q) para comprometer 3 servidores, sabotea (1–3) y borra tus huellas (4) sin que te descubran. Tus tareas son falsas: solo sirven para disimular.'
-          : 'Haz tus tareas, arregla los sabotajes y lee los logs en las reuniones para descubrir al hacker. Reporta (R) a los robots congelados.';
+        mode === 'defensa'
+          ? 'Todos son admins. Desde internet atacarán el centro de datos en oleadas cada vez más seguidas: arreglen cada ataque antes de que venza y resistan hasta que termine el turno. Si comprometen 3 servidores, pierden.'
+          : role === 'hacker'
+            ? 'Secuestra sesiones (Q) para comprometer 3 servidores, sabotea (1–3, 5–7) y borra tus huellas (4) sin que te descubran. Tus tareas son falsas: solo sirven para disimular.'
+            : 'Haz tus tareas, arregla los sabotajes y lee los logs en las reuniones para descubrir al hacker. Reporta (R) a los robots congelados.';
       ui.reveal.classList.remove('hidden');
       setTimeout(() => ui.reveal.classList.add('hidden'), 3500);
     },
@@ -148,20 +162,31 @@ export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, 
       toastTimer = setTimeout(() => ui.toast.classList.add('hidden'), ms);
     },
 
-    gameOver(msg, isHost, youId) {
-      const youWon = (msg.winner === 'hacker') === (msg.hackerId === youId);
-      ui.goTitle.textContent = msg.winner === 'hacker' ? 'Gana el hacker' : 'Ganan los admins';
+    gameOver(msg, isHost, youId, mode = 'intruso') {
+      const defense = mode === 'defensa';
+      const youWon = defense ? msg.winner !== 'hacker' : (msg.winner === 'hacker') === (msg.hackerId === youId);
+      ui.goTitle.textContent = defense
+        ? msg.winner === 'hacker' ? 'Los atacantes ganaron' : '¡El centro de datos resistió!'
+        : msg.winner === 'hacker' ? 'Gana el hacker' : 'Ganan los admins';
       ui.goTitle.className = msg.winner;
       ui.goReason.textContent = `${msg.reason} ${youWon ? '¡Ganaste!' : 'Perdiste.'}`;
-      ui.goHacker.textContent = `El hacker era ${msg.hackerLabel ?? '???'} (${msg.hackerNickname ?? '???'}).`;
-      ui.goClues.replaceChildren(
-        ...(msg.clues.length ? msg.clues : ['El hacker no dejó rastros en esta partida.']).map((c) =>
-          el('li', { textContent: c }),
-        ),
-      );
+      ui.goHacker.textContent = defense
+        ? 'Los ataques venían de internet: en los logs aparecen como actor INTERNET con su IP de origen.'
+        : `El hacker era ${msg.hackerLabel ?? '???'} (${msg.hackerNickname ?? '???'}).`;
+      $('go-clues-title').textContent = defense ? '¿Qué pasó en el turno?' : '¿Qué delataba al hacker en los logs?';
+      const clues = msg.clues?.length ? msg.clues : [defense ? 'Revisa qué ataques vencieron y qué servidor comprometieron.' : 'El hacker no dejó rastros en esta partida.'];
+      ui.goClues.replaceChildren(...clues.map((c) => el('li', { textContent: c })));
       ui.goLobby.classList.toggle('hidden', !isHost);
       ui.goWait.classList.toggle('hidden', isHost);
       ui.gameover.classList.remove('hidden');
+    },
+
+    // Modo Defensa: oleada y tiempo que falta para terminar el turno
+    defense(text, warn = false) {
+      const chip = $('defense-hud');
+      chip.classList.toggle('hidden', !text);
+      chip.classList.toggle('warn', warn);
+      if (text) chip.textContent = text;
     },
 
     hideGameOver() {

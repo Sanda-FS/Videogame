@@ -23,7 +23,7 @@ export function createControls({ onInteract, onHijack, onReport, onHotkey, onTog
     if (e.code === 'KeyQ') onHijack?.();
     if (e.code === 'KeyR') onReport?.();
     if (e.code === 'KeyV') onToggleView?.();
-    if (/^Digit[1-4]$/.test(e.code)) onHotkey?.(Number(e.code.slice(5)));
+    if (/^Digit[1-7]$/.test(e.code)) onHotkey?.(Number(e.code.slice(5)));
   });
   window.addEventListener('keyup', (e) => {
     const dir = MOVE_KEYS[e.code];

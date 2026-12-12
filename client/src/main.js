@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { buildWorld, buildLights, updateDoors, wallFade } from './scene/world.js';
+import { buildWorld, buildLights, updateDoors, updateTurnstile, wallFade } from './scene/world.js';
 import { loadAssets } from './scene/assets.js';
 import { createIsoCamera } from './scene/camera.js';
 import { createFirstPerson, buildCeiling } from './scene/firstPerson.js';
-import { SPAWN, roomAt } from './scene/mapData.js';
+import { SPAWN, VISIT_SPAWN, GUARD_SPOT, roomAt } from './scene/mapData.js';
 import { createRobot, moveWithCollisions } from './player/robot.js';
 import { createControls } from './player/controls.js';
 import { createRemotePlayers } from './player/remotePlayers.js';
@@ -12,6 +12,8 @@ import { createLobby } from './ui/lobby.js';
 import { createGameUi } from './ui/gameUi.js';
 import { createTaskModal } from './ui/taskModal.js';
 import { createMeeting } from './ui/meeting.js';
+import { createInfoCard } from './ui/infoCard.js';
+import { createTour } from './ui/tour.js';
 
 const SPEED = 4; // m/s
 const INTERACT_RANGE = 1.6;
@@ -21,7 +23,9 @@ const MOVE_SEND_MS = 200; // PROYECTO.md: posición cada 200 ms, solo si se movi
 const MIN_PLAYERS = 1; // humanos mínimos (el servidor decide; esto solo es para el botón)
 const FILL_TO = 4; // al empezar, el servidor completa la sala con bots hasta 4
 const TICK_MS = 1000; // el host avisa al servidor cada segundo (bots, sabotajes, reuniones)
-const SAB_HOTKEYS = { 1: 'S_WEB_DOWN', 2: 'S_PHISHING', 3: 'S_PORT_OPEN' };
+const SAB_HOTKEYS = { 1: 'S_WEB_DOWN', 2: 'S_PHISHING', 3: 'S_PORT_OPEN', 5: 'S_COOLING', 6: 'S_ROGUE', 7: 'S_BRUTE' };
+const MODE_NAMES = { intruso: 'Intruso', defensa: 'Defensa', visita: 'Visita guiada' };
+const COOLING_MS = 60000; // igual que S_COOLING en server/game/sabotage.js
 
 // ---------- Escena ----------
 const canvas = document.getElementById('game');
@@ -69,7 +73,10 @@ const state = {
   youId: null,
   code: null,
   hostId: null,
-  status: null, // lobby | playing | meeting | ended
+  status: null, // lobby | playing | meeting | ended | visit (sin servidor)
+  mode: 'intruso', // intruso | defensa | visita
+  endsAt: 0, // Defensa: fin del turno
+  wave: 0, // Defensa: número de ataque
   player: null, // mi robot
   alive: true,
   frozenUntil: 0,
@@ -100,16 +107,29 @@ const gameUi = createGameUi({
   onRemoveBot: () => net.send('removeBot'),
   onSabotage: (type) => trySabotage(type),
   onWipe: () => tryWipe(),
+  onSetMode: (mode) => {
+    if (state.hostId === state.youId && state.status === 'lobby' && mode !== state.mode) net.send('setMode', { mode });
+  },
+  onLeave: () => leaveRoom(),
 });
 const meeting = createMeeting({
   onVote: (targetId) => net.send('vote', { targetId }),
   onChat: (text) => net.send('chat', { text }),
   onTimeout: () => net.send('meetingTimeout'),
 });
+const infoCard = createInfoCard();
+let infoAt = null; // dónde se abrió la ficha (se cierra al alejarse)
+function showInfo(key) {
+  if (!infoCard.show(key)) return false;
+  infoAt = state.player?.root.position.clone() ?? null;
+  return true;
+}
+
 const lobby = createLobby({
-  async onCreate(nickname) {
-    if (await ensureConnected()) net.send('createRoom', { nickname });
+  async onCreate(nickname, mode) {
+    if (await ensureConnected()) net.send('createRoom', { nickname, mode });
   },
+  onVisit: (nickname) => startVisit(nickname),
   async onJoin(nickname, roomCode) {
     if (await ensureConnected()) net.send('joinRoom', { nickname, roomCode });
   },
@@ -122,27 +142,38 @@ let reportTarget = null;
 const controls = createControls({
   onInteract() {
     if (!state.player || !nearest || taskModal.isOpen || meeting.isOpen) return;
-    if (state.status === 'lobby') return gameUi.toast('La partida todavía no empieza');
+    // Fuera de partida (visita o sala de espera), E explica qué es cada equipo
+    if (state.status === 'visit' || state.status === 'lobby') {
+      if (nearest.info && showInfo(nearest.info)) return;
+      return gameUi.toast(state.status === 'lobby' ? 'La partida todavía no empieza' : 'Sigue el marcador azul');
+    }
     if (!canAct()) return;
 
-    // Durante un sabotaje, sus consolas sirven para arreglarlo
+    // Durante un sabotaje, sus consolas (o racks, o aires) sirven para arreglarlo
     const sab = state.sabotage;
-    if (sab && sab.consoles.includes(nearest.id)) {
+    const consoleId = nearest.id;
+    if (sab && sab.consoles.includes(consoleId)) {
       controls.clear();
-      holdConsole = nearest.id;
+      holdConsole = consoleId;
       lastHoldAt = 0;
       return taskModal.openSabotage(sab, {
-        onFix: (answer) => net.send('fixSabotage', { type: sab.type, consoleId: nearest.id, answer }),
+        consoleId,
+        onFix: (answer) => net.send('fixSabotage', { type: sab.type, consoleId, answer }),
       });
     }
     if (nearest.kind === 'emergency') {
+      if (state.mode === 'defensa') return gameUi.toast('En Defensa no hay reuniones: el ataque viene de afuera');
       if (sab?.critical) return gameUi.toast('Primero arreglen el sabotaje crítico');
       return net.send('callMeeting', { reason: 'button' });
     }
-    if (nearest.kind === 'server') return gameUi.toast(`${nearest.id}: monitoreando…`);
 
-    const task = state.tasks.find((t) => t.id === nearest.id);
-    if (!task) return gameUi.toast('No tienes tareas en esta consola');
+    // Tareas: algunas se hacen en un rack o servidor (t.console), no en una terminal
+    const here = state.tasks.filter((t) => (t.console ?? t.id) === consoleId);
+    const task = here.find((t) => !t.done) ?? here[0];
+    if (!task) {
+      if (nearest.info && showInfo(nearest.info)) return;
+      return gameUi.toast(nearest.kind === 'server' ? `${nearest.id}: monitoreando…` : 'No tienes tareas aquí');
+    }
     if (task.done) return gameUi.toast('Ya hiciste esta tarea');
     controls.clear();
     if (state.role === 'hacker') return taskModal.open(task, { fake: true });
@@ -260,6 +291,9 @@ net.on('roomState', (msg) => {
   state.status = msg.status;
   state.compromised = msg.compromised ?? 0;
   state.sabotage = msg.sabotage ?? null;
+  state.mode = msg.mode ?? 'intruso';
+  state.endsAt = msg.endsAt ?? 0;
+  state.wave = msg.wave ?? 0;
   state.players = new Map(msg.players.map((p) => [p.id, p]));
   state.alive = me.alive !== false;
   state.frozenUntil = me.frozenUntil ?? 0;
@@ -279,7 +313,7 @@ net.on('roomState', (msg) => {
 
   hud.sala.classList.remove('hidden');
   hud.salaCode.textContent = msg.code;
-  hud.salaCount.textContent = `${msg.players.length}/8 robots`;
+  hud.salaCount.textContent = `${msg.players.length}/8 robots · ${MODE_NAMES[state.mode]}`;
   gameUi.lobby({
     status: msg.status,
     isHost: msg.hostId === msg.you,
@@ -287,6 +321,7 @@ net.on('roomState', (msg) => {
     bots: msg.players.filter((p) => p.isBot).length,
     minPlayers: MIN_PLAYERS,
     fillTo: FILL_TO,
+    mode: state.mode,
   });
 });
 
@@ -295,7 +330,8 @@ net.on('roleAssigned', (msg) => {
   state.role = msg.role;
   state.tasks = msg.tasks;
   gameUi.tasks(state.role, state.tasks);
-  gameUi.revealRole(state.role);
+  gameUi.revealRole(state.role, state.mode);
+  infoCard.hide();
 });
 
 net.on('taskProgress', (msg) => gameUi.progress(msg.done, msg.total));
@@ -332,16 +368,21 @@ net.on('hackerState', (msg) => {
 
 net.on('botPlan', (msg) => remotes.setPlan(msg.id, msg.points));
 
-const SAB_ICON = { S_WEB_DOWN: '🔥', S_PHISHING: '📧', S_PORT_OPEN: '🔓' };
+const SAB_ICON = { S_WEB_DOWN: '🔥', S_PHISHING: '📧', S_PORT_OPEN: '🔓', S_COOLING: '🌡️', S_ROGUE: '🔌', S_BRUTE: '🔑' };
 net.on('sabotageStarted', (msg) => {
   syncClock(msg);
   state.sabotage = msg.sabotage;
+  if (msg.wave) state.wave = msg.wave;
   const sab = msg.sabotage;
-  if (sab.type === 'S_PHISHING') {
+  placeRogueDevice(sab);
+  const from = state.mode === 'defensa' ? '🌐 Ataque externo · ' : '';
+  if (sab.type === 'S_ROGUE') {
+    gameUi.toast(`${from}🔌 El switch detectó un equipo desconocido en la fila ${sab.data.row} de la sala fría. Revisa rack por rack.`, 6000);
+  } else if (sab.type === 'S_PHISHING') {
     const m = sab.data.email;
     gameUi.toast(`📧 Correo nuevo de ${m.from}: «${m.subject}». ¿Phishing? ${sab.hint}.`, 6000);
   } else {
-    gameUi.toast(`${SAB_ICON[sab.type]} ${sab.label}: ${sab.hint}`, 4500);
+    gameUi.toast(`${from}${SAB_ICON[sab.type]} ${sab.label}: ${sab.hint}`, 4500);
   }
 });
 
@@ -355,8 +396,10 @@ net.on('sabotageEnded', (msg) => {
     else taskModal.close();
   }
   holdConsole = null;
+  placeRogueDevice(null);
   const who = msg.by ? state.players.get(msg.by) : null;
-  if (msg.fixed) gameUi.toast(`✔ ${who?.label ?? 'Alguien'} resolvió el sabotaje`);
+  if (msg.fixed) gameUi.toast(`✔ ${who?.label ?? 'Alguien'} resolvió ${state.mode === 'defensa' ? 'el ataque' : 'el sabotaje'}`);
+  else if (msg.lossText) gameUi.toast(`✖ ${msg.lossText}`, 5000);
   else if (type === 'S_PHISHING') gameUi.toast('✖ Nadie reportó el phishing: robaron credenciales de SRV-MAIL', 4500);
 });
 
@@ -393,25 +436,47 @@ net.on('gameOver', (msg) => {
   state.status = 'ended';
   meeting.close();
   taskModal.close();
-  gameUi.gameOver(msg, state.hostId === state.youId, state.youId);
+  placeRogueDevice(null);
+  gameUi.gameOver(msg, state.hostId === state.youId, state.youId, state.mode);
 });
 
 net.on('playerMoved', (msg) => remotes.moved(msg));
 
 net.on('disconnected', () => {
   if (!state.player) return;
-  scene.remove(state.player.root);
+  backToMenu();
+  lobby.showError('Se perdió la conexión con el servidor');
+});
+
+// Salir de la sala: en plena partida se pide confirmación (tu robot se desconecta).
+function leaveRoom() {
+  if (!state.code) return;
+  const inMatch = state.status === 'playing' || state.status === 'meeting';
+  if (inMatch && !window.confirm('¿Salir de la partida? Tu robot se desconecta y los demás siguen jugando.')) return;
+  fp.unlock();
+  net.send('leaveRoom');
+}
+net.on('leftRoom', (msg) => backToMenu(`Saliste de la sala ${msg.code}. Puedes crear otra o unirte con un código.`));
+
+// Regreso al menú principal: limpia la escena y la interfaz de la partida.
+function backToMenu(message) {
+  if (state.player) scene.remove(state.player.root);
   state.player = null;
   state.status = null;
+  state.code = null;
+  state.hostId = null;
+  state.mode = 'intruso';
   remotes.clear();
   meeting.close();
   taskModal.close();
+  infoCard.hide();
   resetMatchUi();
   gameUi.lobby({ status: null });
   hud.sala.classList.add('hidden');
-  lobby.show();
-  lobby.showError('Se perdió la conexión con el servidor');
-});
+  history.replaceState(null, '', location.pathname);
+  iso.follow(new THREE.Vector3(SPAWN.x, 0, SPAWN.z), 0, true);
+  lobby.show(message);
+}
 
 function teleportAll(list) {
   for (const p of list) {
@@ -432,6 +497,8 @@ function resetMatchUi() {
   state.tasks = [];
   state.frozenUntil = 0;
   state.sabotage = null;
+  placeRogueDevice(null);
+  gameUi.defense(null);
   gameUi.tasks(null, []);
   gameUi.hideProgress();
   gameUi.hideGameOver();
@@ -488,7 +555,8 @@ function tick(now) {
     player.animate(dt, moving ? 1 : 0);
     iso.follow(player.root.position, dt);
     if (isFp) fp.follow(player.root.position);
-    if (canMove) sendMoveIfNeeded(now);
+    if (canMove && state.status !== 'visit') sendMoveIfNeeded(now);
+    if (infoAt && infoCard.isOpen && player.root.position.distanceTo(infoAt) > 3.5) infoCard.hide();
     // Con una ventana abierta se suelta el ratón
     if (isFp && (taskModal.isOpen || meeting.isOpen)) fp.unlock();
     lookHint.classList.toggle('hidden', !isFp || fp.locked || taskModal.isOpen || meeting.isOpen);
@@ -501,6 +569,13 @@ function tick(now) {
   const robotPositions = [...remotes.positions()];
   if (player && state.alive) robotPositions.push(player.root.position);
   updateDoors(world.doors, robotPositions, dt);
+  updateTurnstile(world.turnstile, robotPositions, dt);
+  if (tour?.active && player) {
+    tour.update(dt, now / 1000, player.root.position);
+    robotPositions.push(guide.root.position);
+  }
+  updateRogueDevice(sNow);
+  drawNoc(sNow);
   updateWallFade(dt);
   updateHud(sNow);
 
@@ -604,7 +679,8 @@ function updateHud(sNow) {
   const room = roomAt(p.x, p.z);
   if ((room?.id ?? null) !== lastRoomId) {
     lastRoomId = room?.id ?? null;
-    hud.room.textContent = room ? room.name : 'Pasillo';
+    const outside = Math.abs(p.x) > 15 || Math.abs(p.z) > 10;
+    hud.room.textContent = room ? room.name : outside ? 'Afuera · entrada principal' : 'Pasillo';
   }
 
   // Consola o botón más cercano
@@ -667,12 +743,138 @@ function updateHud(sNow) {
     if (isFrozen() && state.alive) gameUi.banner(`Sesión secuestrada: congelado ${Math.ceil((state.frozenUntil - sNow) / 1000)} s`);
     else if (sab) {
       const left = Math.max(0, Math.ceil((sab.deadline - sNow) / 1000));
-      gameUi.banner(`${SAB_ICON[sab.type]} ${sab.label} · ${left} s · ${sab.hint}`, sab.critical ? 'crit' : 'warn');
+      const temp = sab.type === 'S_COOLING' ? ` · ${roomTemp(sNow).toFixed(1)} °C` : '';
+      gameUi.banner(`${SAB_ICON[sab.type]} ${sab.label}${temp} · ${left} s · ${sab.hint}`, sab.critical ? 'crit' : 'warn');
     } else if (!state.alive) gameUi.banner('Fuiste expulsado: ahora solo observas', 'info');
     else gameUi.banner(null);
   } else {
     gameUi.banner(null);
   }
+
+  if (state.mode === 'defensa' && (state.status === 'playing' || state.status === 'meeting')) {
+    const left = Math.max(0, state.endsAt - sNow);
+    const mm = Math.floor(left / 60000);
+    const ss = String(Math.floor((left % 60000) / 1000)).padStart(2, '0');
+    gameUi.defense(`🛡️ Resistan ${mm}:${ss} · ataques: ${state.wave} · servidores comprometidos: ${state.compromised}/3`, state.compromised >= 2);
+  } else {
+    gameUi.defense(null);
+  }
+}
+
+// ---------- Centro de datos vivo: temperatura, pantalla del NOC, dispositivo intruso ----------
+// Temperatura de la sala fría: estable en ~22 °C; si falla el aire sube hasta 35 °C.
+function roomTemp(sNow) {
+  const sab = state.status === 'playing' ? state.sabotage : null;
+  if (sab?.type === 'S_COOLING') {
+    const k = Math.min(1, Math.max(0, 1 - (sab.deadline - sNow) / COOLING_MS));
+    return 22 + 13 * k;
+  }
+  return 22 + Math.sin(sNow / 9000) * 0.3;
+}
+
+let nocDrawnAt = 0;
+function drawNoc(sNow) {
+  if (sNow - nocDrawnAt < 500) return;
+  nocDrawnAt = sNow;
+  const { ctx, canvas: c, texture } = world.noc;
+  const sab = state.status === 'playing' ? state.sabotage : null;
+  const temp = roomTemp(sNow);
+  ctx.fillStyle = '#0f1923';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.fillStyle = '#39d6c3';
+  ctx.font = 'bold 26px system-ui, sans-serif';
+  ctx.fillText('NOC · CENTRO DE DATOS', 22, 40);
+  ctx.fillStyle = '#7d8fa3';
+  ctx.font = '20px ui-monospace, monospace';
+  ctx.fillText(new Date(sNow).toLocaleTimeString('es-MX', { hour12: false }), c.width - 120, 40);
+  const tile = (x, y, label, value, color) => {
+    ctx.fillStyle = '#17242f';
+    ctx.fillRect(x, y, 190, 100);
+    ctx.fillStyle = '#7d8fa3';
+    ctx.font = '17px system-ui, sans-serif';
+    ctx.fillText(label, x + 12, y + 28);
+    ctx.fillStyle = color;
+    ctx.font = 'bold 30px system-ui, sans-serif';
+    ctx.fillText(value, x + 12, y + 72);
+  };
+  const hot = temp > 27;
+  tile(22, 62, 'Sala fría', `${temp.toFixed(1)} °C`, hot ? (Math.floor(sNow / 400) % 2 ? '#f36b6b' : '#ffb84d') : '#39d6c3');
+  tile(225, 62, 'Energía · UPS', 'Red ✔ 100%', '#39d6c3');
+  const comp = state.compromised ?? 0;
+  tile(428, 62, 'Comprometidos', `${comp} / 3`, comp ? '#f36b6b' : '#39d6c3');
+  ctx.fillStyle = sab ? (sab.critical ? '#5a1f24' : '#4d3a12') : '#132a26';
+  ctx.fillRect(22, 180, c.width - 44, 116);
+  ctx.fillStyle = sab ? '#ffffff' : '#39d6c3';
+  ctx.font = 'bold 24px system-ui, sans-serif';
+  if (sab) {
+    const left = Math.max(0, Math.ceil((sab.deadline - sNow) / 1000));
+    ctx.fillText(`${SAB_ICON[sab.type]} ALERTA: ${sab.label}`, 40, 222);
+    ctx.font = '20px system-ui, sans-serif';
+    ctx.fillText(`${sab.hint} · ${left} s`, 40, 262);
+  } else {
+    ctx.fillText('✔ Sin alertas activas', 40, 230);
+    ctx.font = '20px system-ui, sans-serif';
+    ctx.fillStyle = '#7d8fa3';
+    ctx.fillText(state.mode === 'defensa' && state.status === 'playing' ? `Ataques recibidos: ${state.wave}` : 'Todos los servicios en línea', 40, 266);
+  }
+  texture.needsUpdate = true;
+}
+
+// S_ROGUE: un dispositivo pegado al frente de un rack; solo se distingue de cerca.
+const rogue = { mesh: world.makeDevice(), led: null, rack: null };
+const rackTop = new THREE.Box3().setFromObject(assets.rack).max.y;
+rogue.mesh.scale.setScalar(2.4);
+rogue.mesh.visible = false;
+rogue.mesh.traverse((o) => {
+  if (o.material?.name === 'StatusLight') rogue.led = o.material;
+});
+function placeRogueDevice(sab) {
+  rogue.rack = null;
+  rogue.mesh.removeFromParent();
+  rogue.mesh.visible = false;
+  if (sab?.type !== 'S_ROGUE') return;
+  const rack = world.racks.get(sab.data.spot);
+  if (!rack) return;
+  rogue.rack = rack;
+  // Escondido arriba del rack, en la orilla del frente (rack.glb mira a +Z): se ve desde
+  // la vista isométrica y, mirando hacia arriba, en primera persona.
+  rogue.mesh.position.set(0.12, rackTop, 0.36);
+  rack.add(rogue.mesh);
+}
+function updateRogueDevice(sNow) {
+  if (!rogue.rack || !state.player) return;
+  const p = state.player.root.position;
+  rogue.mesh.visible = Math.hypot(rogue.rack.position.x - p.x, rogue.rack.position.z - p.z) < 3.2;
+  if (rogue.led?.emissive) rogue.led.emissive.setRGB(Math.floor(sNow / 300) % 2 ? 1 : 0.15, 0.1, 0.1);
+}
+
+// ---------- Modo Visita guiada (sin servidor) ----------
+let tour = null;
+let guide = null;
+function startVisit(nickname) {
+  state.status = 'visit';
+  state.mode = 'visita';
+  state.alive = true;
+  state.player = createRobot(template, { color: '#3b82f6', name: `${nickname} · visitante` });
+  state.player.root.position.set(VISIT_SPAWN.x, 0, VISIT_SPAWN.z);
+  state.player.setYaw(Math.PI);
+  fp.setYaw(Math.PI);
+  scene.add(state.player.root);
+  guide = createRobot(template, { color: '#22c55e', name: 'Guía' });
+  const guard = createRobot(template, { color: '#475569', name: 'Guardia' });
+  guard.root.position.set(GUARD_SPOT.x, 0, GUARD_SPOT.z);
+  guard.setYaw(GUARD_SPOT.rot);
+  scene.add(guide.root, guard.root);
+  tour = createTour({
+    scene, world, guide, guard,
+    onPlay: (mode) => (location.href = `${location.pathname}?modo=${mode}`),
+    onExit: () => (location.href = `${location.pathname}?salida=visita`),
+  });
+  tour.start(state.player.root.position);
+  applySpriteDepth();
+  iso.follow(state.player.root.position, 0, true);
+  if (view === 'fp') setView('fp');
+  lobby.hide();
 }
 
 window.addEventListener('resize', () => {
@@ -681,8 +883,8 @@ window.addEventListener('resize', () => {
   fp.resize();
 });
 
-if (import.meta.env.DEV) window.__game = { state, remotes, world, renderer, net, fp, iso, setView: (v) => setView(v) };
+if (import.meta.env.DEV) window.__game = { state, remotes, world, renderer, net, fp, iso, setView: (v) => setView(v), placeRogueDevice: (sab) => placeRogueDevice(sab) };
 
-hud.room.textContent = 'Oficina';
+hud.room.textContent = 'Recepción y oficina';
 if (localStorage.getItem('intruso.view') === 'fp') setView('fp');
 requestAnimationFrame(tick);

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {
   ROOMS, PROPS, WALL_H, WALL_T, BOUNDS, MEETING_TABLE, DOOR_OPENING,
   wallBoxes, wallTiles, wallJoints, footprint,
+  EQUIPMENT, RACKS, COLD_AISLE, NOC_SCREEN, ENTRANCE, ENTRANCE_BLOCK,
 } from './mapData.js';
 import { cloneWithOwnMaterials, findMaterial, instanceModel } from './assets.js';
 
@@ -12,6 +13,8 @@ export function buildWorld(scene, assets) {
   const doors = []; // puertas corredizas
   const interactables = [];
   const colliders = wallBoxes();
+  const entranceBlock = { ...ENTRANCE_BLOCK };
+  colliders.push(entranceBlock);
 
   // Suelo exterior
   const ground = new THREE.Mesh(
@@ -24,16 +27,21 @@ export function buildWorld(scene, assets) {
   scene.add(ground);
 
   // Pisos: una losa de 2×2 m por casilla, teñida según el cuarto (instanciado)
+  // La sala fría usa piso técnico elevado (piso_tecnico.glb) si existe.
   const tiles = [];
+  const raised = [];
   for (const room of ROOMS) {
+    const list = room.id === 'servidores' && assets.piso_tecnico ? raised : tiles;
     for (let x = room.x1 + 1; x < room.x2; x += 2) {
-      for (let z = room.z1 + 1; z < room.z2; z += 2) tiles.push({ x, z, color: room.floor });
+      for (let z = room.z1 + 1; z < room.z2; z += 2) list.push({ x, z, color: list === raised ? '#ffffff' : room.floor });
     }
   }
   scene.add(instanceModel(assets.piso, tiles));
+  if (raised.length) scene.add(instanceModel(assets.piso_tecnico, raised));
 
   // Paredes y puertas (una pieza por tramo de 2 m)
   for (const t of wallTiles()) {
+    const entrance = t.x === ENTRANCE.x && t.z === ENTRANCE.z;
     const piece = cloneWithOwnMaterials(t.door ? assets.puerta : assets.pared);
     piece.position.set(t.x, 0, t.z);
     piece.rotation.y = t.rotY;
@@ -52,6 +60,7 @@ export function buildWorld(scene, assets) {
         rotY: t.rotY,
         open: 0,
         near: false,
+        locked: entrance, // la entrada principal se abre solo al llegar en la Visita
       });
     }
   }
@@ -105,7 +114,7 @@ export function buildWorld(scene, assets) {
     colliders.push(footprint(s.x, s.z, 0.62, 0.95, s.rotY));
     interactables.push({
       kind: 'server', id: s.id, roomId: room.id, object: rack,
-      label: `Revisar ${s.id}`, reach: 0.6,
+      label: `Revisar ${s.id}`, reach: 0.6, info: s.id === 'SRV-BACKUP' ? 'respaldo' : 'server_rack',
     });
   }
 
@@ -120,6 +129,7 @@ export function buildWorld(scene, assets) {
     interactables.push({
       kind: 'task', id: p.task, object: prop, label: p.label,
       reach: Math.max(p.w, p.d) / 2,
+      info: p.task === 'T_FIREWALL' ? 'firewall' : p.model === 'terminal' ? 'terminal' : p.model,
     });
   }
 
@@ -132,9 +142,69 @@ export function buildWorld(scene, assets) {
   table.userData.button = button.getObjectByName('Button');
   scene.add(table);
   colliders.push({ x: MEETING_TABLE.x, z: MEETING_TABLE.z, w: MEETING_TABLE.w - 0.2, d: MEETING_TABLE.d - 0.2 });
-  interactables.push({ kind: 'emergency', id: 'BOTON', object: table, label: 'Botón de emergencia', reach: 1 });
+  interactables.push({ kind: 'emergency', id: 'BOTON', object: table, label: 'Botón de emergencia', reach: 1, info: 'emergencia' });
 
-  return { walls, doors, interactables, colliders };
+  // ---------- Sala fría: dos filas de racks con el pasillo frío en medio ----------
+  const racks = new Map();
+  for (const r of RACKS) {
+    const rack = cloneWithOwnMaterials(assets.rack);
+    rack.position.set(r.x, 0, r.z);
+    rack.rotation.y = r.rotY;
+    rack.userData.statusMaterial = findMaterial(rack, 'StatusLight');
+    scene.add(rack);
+    racks.set(r.id, rack);
+    colliders.push(footprint(r.x, r.z, 0.62, 0.95, r.rotY));
+    interactables.push({ kind: 'rack', id: r.id, roomId: 'servidores', object: rack, label: `Revisar rack ${r.id}`, reach: 0.45, info: 'rack' });
+  }
+  const aisle = new THREE.Mesh(
+    new THREE.PlaneGeometry(COLD_AISLE.x2 - COLD_AISLE.x1, COLD_AISLE.z2 - COLD_AISLE.z1),
+    new THREE.MeshBasicMaterial({ color: '#7cc4ff', transparent: true, opacity: 0.22, depthWrite: false }),
+  );
+  aisle.rotation.x = -Math.PI / 2;
+  aisle.position.set((COLD_AISLE.x1 + COLD_AISLE.x2) / 2, 0.015, (COLD_AISLE.z1 + COLD_AISLE.z2) / 2);
+  scene.add(aisle);
+  const aisleLabel = floorLabel('PASILLO FRÍO');
+  aisleLabel.scale.setScalar(0.35);
+  aisleLabel.position.set(0, 0.02, (COLD_AISLE.z1 + COLD_AISLE.z2) / 2);
+  scene.add(aisleLabel);
+
+  // ---------- Equipos del site (modelo o caja provisional) ----------
+  let turnstile = null;
+  for (const e of EQUIPMENT) {
+    const obj = assets[e.model] ? cloneWithOwnMaterials(assets[e.model]) : placeholderBox(e);
+    obj.position.set(e.x, 0, e.z);
+    obj.rotation.y = e.rotY;
+    obj.userData.statusMaterial = findMaterial(obj, 'StatusLight');
+    scene.add(obj);
+    if (!e.walkThrough) colliders.push(footprint(e.x, e.z, e.w, e.d, e.rotY));
+    interactables.push({ kind: 'equipment', id: e.id, roomId: e.room, object: obj, label: INFO_LABEL[e.info] ?? e.id, reach: Math.max(e.w, e.d) / 2, info: e.info });
+    if (e.model === 'torniquete') turnstile = { object: obj, left: obj.getObjectByName('Gate_L'), right: obj.getObjectByName('Gate_R'), open: 0 };
+  }
+
+  // ---------- Pantalla del NOC: se redibuja desde main.js con datos en vivo ----------
+  const nocCanvas = document.createElement('canvas');
+  nocCanvas.width = 640;
+  nocCanvas.height = 320;
+  const nocTexture = new THREE.CanvasTexture(nocCanvas);
+  nocTexture.colorSpace = THREE.SRGBColorSpace;
+  const noc = new THREE.Mesh(new THREE.PlaneGeometry(NOC_SCREEN.w, NOC_SCREEN.h), new THREE.MeshBasicMaterial({ map: nocTexture }));
+  noc.position.set(NOC_SCREEN.x, NOC_SCREEN.y, NOC_SCREEN.z);
+  scene.add(noc);
+  interactables.push({ kind: 'equipment', id: 'NOC', roomId: 'soc', object: noc, label: 'Pantalla del NOC', reach: 1.2, info: 'noc' });
+
+  // Visita: abre la entrada principal (quita la tapa y desbloquea la puerta)
+  const openEntrance = () => {
+    const i = colliders.indexOf(entranceBlock);
+    if (i >= 0) colliders.splice(i, 1);
+    for (const d of doors) if (d.locked) d.locked = false;
+  };
+
+  return {
+    walls, doors, interactables, colliders, racks, turnstile, openEntrance,
+    noc: { canvas: nocCanvas, ctx: nocCanvas.getContext('2d'), texture: nocTexture },
+    // Dispositivo intruso: se pega al frente de un rack durante el sabotaje S_ROGUE
+    makeDevice: () => (assets.dispositivo ? cloneWithOwnMaterials(assets.dispositivo) : deviceBox()),
+  };
 }
 
 // Desvanecido de paredes: un hueco suave alrededor del robot, calculado por píxel en el
@@ -210,6 +280,44 @@ function prepareFade(piece) {
   }
 }
 
+const INFO_LABEL = {
+  crac: 'Aire de precisión (CRAC)', ups: 'UPS y baterías', generador: 'Planta de emergencia',
+  recepcion: 'Recepción', torniquete: 'Torniquete de acceso',
+};
+
+// Caja provisional para un equipo cuyo modelo todavía no existe.
+function placeholderBox(e) {
+  const g = new THREE.Group();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(e.w, e.h, e.d), new THREE.MeshStandardMaterial({ color: e.color, roughness: 0.7 }));
+  box.position.y = e.h / 2;
+  box.castShadow = true;
+  box.receiveShadow = true;
+  const light = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.02), new THREE.MeshStandardMaterial({ name: 'StatusLight', color: '#3ad7c4', emissive: '#3ad7c4', emissiveIntensity: 0.8 }));
+  light.position.set(e.w * 0.3, e.h * 0.8, e.d / 2 + 0.01);
+  g.add(box, light);
+  return g;
+}
+
+function deviceBox() {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.03), new THREE.MeshStandardMaterial({ color: '#2f9e44' })));
+  const led = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.01), new THREE.MeshStandardMaterial({ name: 'StatusLight', color: '#ff4d4d', emissive: '#ff4d4d' }));
+  led.position.set(0.03, 0.02, 0.02);
+  g.add(led);
+  return g;
+}
+
+// Torniquete: sus aspas se abren cuando alguien pasa (Gate_L / Gate_R giran en la bisagra).
+export function updateTurnstile(t, positions, dt) {
+  if (!t?.left || !t?.right) return;
+  const o = t.object.position;
+  const near = positions.some((p) => Math.abs(p.x - o.x) < 0.9 && Math.abs(p.z - o.z) < 1.1);
+  t.open = near ? Math.min(1, t.open + dt * 4) : Math.max(0, t.open - dt * 2.5);
+  const k = t.open * t.open * (3 - 2 * t.open);
+  t.left.rotation.y = k * (Math.PI / 2);
+  t.right.rotation.y = -k * (Math.PI / 2);
+}
+
 // Abre las puertas cuando hay un robot cerca.
 // Distancias en ejes de la puerta: `along` sobre la pared y `across` atravesándola.
 // Abre a menos de OPEN_* y cierra solo pasado CLOSE_*: así no titubea si alguien
@@ -221,6 +329,7 @@ const CLOSE_ACROSS = 2.2;
 
 export function updateDoors(doors, positions, dt) {
   for (const door of doors) {
+    if (door.locked) continue;
     const alongX = Math.abs(Math.cos(door.rotY)) > 0.5; // pared a lo largo de X
     const [maxAlong, maxAcross] = door.near ? [CLOSE_ALONG, CLOSE_ACROSS] : [OPEN_ALONG, OPEN_ACROSS];
     let near = false;

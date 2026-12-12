@@ -35,11 +35,33 @@ export const STANDS = {
   'SRV-BACKUP': { x: -10, z: -8.3 },
   'FW-01': { x: 13, z: 1.7 },
   'SRV-MAIL': { x: -13.3, z: 1.6 },
+  // Aires de precisión de la sala fría
+  'CRAC-1': { x: -3.3, z: -8.3 },
+  'CRAC-2': { x: 3.3, z: -8.3 },
+  // Tareas de terminal: se hacen en el rack de su servidor
+  T_DISK: { x: -10, z: -8.3 },
+  T_MINER: { x: 0, z: -8.3 },
+  T_CRON: { x: -13.3, z: 1.6 },
 };
+// Racks de la sala fría (filas A y B frente al pasillo frío, z = -5): se revisan desde el pasillo.
+export const RACK_ROWS = { A: { z: -6.6, rotY: 0 }, B: { z: -3.4, rotY: Math.PI } };
+export const RACK_XS = [-1.24, -0.62, 0, 0.62, 1.24];
+for (const [row, r] of Object.entries(RACK_ROWS)) {
+  RACK_XS.forEach((x, i) => {
+    STANDS[`R-${row}${i + 1}`] = { x, z: r.z > -5 ? -4.75 : -5.25 };
+  });
+}
 
 // Obstáculos que hay que rodear (cajas ya agrandadas con margen).
 const OBSTACLES = [
   { x1: -9.6, x2: -5.4, z1: 3.7, z2: 6.3 }, // mesa de juntas
+  { x1: -2.1, x2: 2.1, z1: -7.6, z2: -5.6 }, // fila A de racks (sala fría)
+  { x1: -2.1, x2: 2.1, z1: -4.4, z2: -2.4 }, // fila B de racks
+  { x1: -4.7, x2: -1.9, z1: -10, z2: -8.5 }, // CRAC-1
+  { x1: 1.9, x2: 4.7, z1: -10, z2: -8.5 }, // CRAC-2
+  { x1: -8.3, x2: -5.7, z1: -10, z2: -8.6 }, // UPS
+  { x1: -13.7, x2: -12.3, z1: 7.0, z2: 9.6 }, // mostrador de recepción
+  { x1: -14.7, x2: -11.7, z1: -10, z2: -8.4 }, // planta de emergencia
 ];
 
 export function navRoomAt(x, z) {
@@ -99,19 +121,32 @@ function hits(a, b, box) {
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-// Inserta esquinas para rodear obstáculos.
+// Rodea obstáculos; repite porque un desvío puede toparse con otro obstáculo.
 function detour(points) {
+  let out = points;
+  for (let i = 0; i < 4; i++) {
+    const next = detourOnce(out);
+    if (next.length === out.length) return next;
+    out = next;
+  }
+  return out;
+}
+
+// Inserta esquinas para rodear el primer obstáculo de cada tramo.
+function detourOnce(points) {
   const out = [points[0]];
   for (let i = 1; i < points.length; i++) {
     const a = out[out.length - 1];
     const b = points[i];
-    const box = OBSTACLES.find((o) => hits(a, b, o));
+    // Solo cuenta si de verdad entra (no si roza el borde) y las esquinas quedan un poco afuera.
+    const box = OBSTACLES.find((o) => hits(a, b, shrink(o)));
     if (box) {
+      const m = 0.1;
       const corners = [
-        { x: box.x1, z: box.z1 },
-        { x: box.x2, z: box.z1 },
-        { x: box.x1, z: box.z2 },
-        { x: box.x2, z: box.z2 },
+        { x: box.x1 - m, z: box.z1 - m },
+        { x: box.x2 + m, z: box.z1 - m },
+        { x: box.x1 - m, z: box.z2 + m },
+        { x: box.x2 + m, z: box.z2 + m },
       ];
       // Una esquina visible desde los dos extremos; si no hay, dos esquinas del mismo lado.
       const single = corners

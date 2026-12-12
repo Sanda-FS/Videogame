@@ -27,14 +27,22 @@ export const RULES = {
   votingMs: envSeconds('VOTING_S', 30) * 1000,
   buttonCooldownMs: 15_000,
   chatMax: 120,
+  // Modo Defensa (cooperativo contra ataques externos)
+  defenseMs: envSeconds('DEFENSE_S', 300) * 1000, // hay que resistir este tiempo
+  firstAttackMs: envSeconds('FIRST_ATTACK_S', 15) * 1000,
+  attackGapMs: [18_000, 30_000], // pausa entre ataques (se acorta con cada oleada)
 };
 
-export function assignRoles(players, rand = Math.random) {
-  const hacker = players[Math.floor(rand() * players.length)];
+export const MODES = ['intruso', 'defensa'];
+export const normalizeMode = (m) => (MODES.includes(m) ? m : 'intruso');
+
+// mode 'defensa': no hay hacker, todos son admins.
+export function assignRoles(players, rand = Math.random, mode = 'intruso') {
+  const hacker = mode === 'defensa' ? null : players[Math.floor(rand() * players.length)];
   const count = Math.min(TASKS_PER_ADMIN, IMPLEMENTED_TASKS.length);
   return players.map((p) => {
     const ids = shuffle(IMPLEMENTED_TASKS, rand).slice(0, count);
-    if (p.id === hacker.id) {
+    if (p.id === hacker?.id) {
       // Tareas falsas: solo para disimular, nunca cuentan.
       return { id: p.id, role: 'hacker', tasks: ids.map((id) => ({ id, fake: true, done: false })) };
     }
@@ -42,8 +50,8 @@ export function assignRoles(players, rand = Math.random) {
       id: p.id,
       role: 'admin',
       tasks: ids.map((id) => {
-        const { data, answer } = TASKS[id].make(rand);
-        return { id, data, answer, done: false };
+        const { data, answer, accept } = TASKS[id].make(rand);
+        return { id, data, answer, ...(accept ? { accept } : {}), done: false };
       }),
     };
   });
@@ -63,6 +71,7 @@ export function taskProgress(players) {
 }
 
 export function checkWin(meta, players, now = Date.now()) {
+  if (meta.mode === 'defensa') return checkWinDefense(meta, players, now);
   const hacker = players.find((p) => p.id === meta.hackerId);
   if (!hacker) return { winner: 'admins', reason: 'El hacker se desconectó.' };
   if (!hacker.alive) return { winner: 'admins', reason: 'Expulsaron al hacker.' };
@@ -79,6 +88,20 @@ export function checkWin(meta, players, now = Date.now()) {
   const aliveAdmins = players.filter((p) => p.role === 'admin' && p.alive).length;
   const limit = Math.min(2, (meta.initialAdmins ?? 3) - 1);
   if (aliveAdmins <= limit) return { winner: 'hacker', reason: 'Quedan muy pocos admins activos.' };
+  return null;
+}
+
+// Defensa: ganan los admins si resisten el tiempo o terminan las tareas; pierden si comprometen
+// 3 servidores o vence un ataque crítico. winner 'hacker' = ganaron los atacantes externos.
+function checkWinDefense(meta, players, now) {
+  if ((meta.compromised ?? []).length >= RULES.serversToWin) {
+    return { winner: 'hacker', reason: `Los atacantes comprometieron ${RULES.serversToWin} servidores.` };
+  }
+  const sab = meta.sabotage;
+  if (sab?.critical && now >= sab.deadline) return { winner: 'hacker', reason: 'Nadie contuvo el ataque crítico a tiempo.' };
+  const { done, total } = taskProgress(players);
+  if (total > 0 && done >= total) return { winner: 'admins', reason: 'Terminaron de asegurar el site: todas las tareas listas.' };
+  if (meta.endsAt && now >= meta.endsAt) return { winner: 'admins', reason: 'Resistieron todos los ataques hasta el final del turno.' };
   return null;
 }
 
