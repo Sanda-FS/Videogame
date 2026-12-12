@@ -24,6 +24,17 @@ export function buildWorld(scene, assets) {
   colliders.push(...exterior.colliders);
   interactables.push(...exterior.interactables);
 
+  // Techo invisible que solo proyecta sombra: el techo de verdad solo se ve en primera persona
+  // (buildCeiling), pero el sol no debe entrar en ninguna vista. Adentro alumbran las lámparas.
+  const roofShadow = new THREE.Mesh(
+    new THREE.BoxGeometry(BOUNDS.maxX - BOUNDS.minX + 0.3, 0.1, BOUNDS.maxZ - BOUNDS.minZ + 0.3),
+    new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }),
+  );
+  roofShadow.position.set((BOUNDS.minX + BOUNDS.maxX) / 2, WALL_H + 0.08, (BOUNDS.minZ + BOUNDS.maxZ) / 2);
+  roofShadow.castShadow = true;
+  roofShadow.name = 'RoofShadow';
+  scene.add(roofShadow);
+
   // Pisos: una losa de 2×2 m por casilla, teñida según el cuarto (instanciado)
   // La sala fría usa piso técnico elevado (piso_tecnico.glb) si existe.
   const tiles = [];
@@ -500,10 +511,11 @@ export function buildLights(scene) {
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   const s = sun.shadow.camera;
-  s.left = BOUNDS.minX - 4;
-  s.right = BOUNDS.maxX + 4;
-  s.top = BOUNDS.maxZ + 6;
-  s.bottom = BOUNDS.minZ - 6;
+  // Cuadrada y de 38 m: alcanza para todo el edificio (30 × 20) con cualquier dirección del sol
+  s.left = -19;
+  s.right = 19;
+  s.top = 19;
+  s.bottom = -19;
   s.near = 1;
   s.far = SUN_DIST * 2;
   sun.shadow.bias = -0.0005;
@@ -511,7 +523,9 @@ export function buildLights(scene) {
   sun.shadow.radius = 4;
   scene.add(sun, sun.target);
 
-  // La zona con sombra (≈ 38 × 32 m) sigue al jugador, así también hay sombras afuera.
+  // La zona con sombra (38 × 38 m) sigue al jugador, así también hay sombras afuera. Adentro
+  // del edificio se centra en el edificio: el techo (roofShadow en buildWorld) lo cubre entero y
+  // ningún rincón queda fuera del mapa de sombras (ahí entraría el sol).
   // El centro se redondea a un texel del mapa de sombras para que no tiemblen al caminar.
   const axisX = new THREE.Vector3();
   const axisY = new THREE.Vector3();
@@ -521,7 +535,10 @@ export function buildLights(scene) {
   const texelX = (s.right - s.left) / sun.shadow.mapSize.x;
   const texelY = (s.top - s.bottom) / sun.shadow.mapSize.y;
   const center = new THREE.Vector3();
-  const follow = (pos) => {
+  const BUILDING = { x: (BOUNDS.minX + BOUNDS.maxX) / 2, z: (BOUNDS.minZ + BOUNDS.maxZ) / 2 };
+  const follow = (p) => {
+    const inside = p.x > BOUNDS.minX - 0.5 && p.x < BOUNDS.maxX + 0.5 && p.z > BOUNDS.minZ - 0.5 && p.z < BOUNDS.maxZ + 0.5;
+    const pos = inside ? BUILDING : p;
     basis.lookAt(dir, origin, up).extractBasis(axisX, axisY, center);
     const lx = pos.x * axisX.x + pos.z * axisX.z;
     const ly = pos.x * axisY.x + pos.z * axisY.z;

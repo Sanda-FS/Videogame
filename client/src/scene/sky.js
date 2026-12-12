@@ -11,9 +11,9 @@ import { WALL_H } from './mapData.js';
 // En primera persona se ve todo: domo, sol, luna, estrellas y nubes.
 
 // Duración de un día completo, en segundos. Cámbiala para un ciclo más largo o más corto.
-export const DAY_LENGTH = 480;
-const DAY_FRACTION = 0.62; // parte del ciclo con el sol arriba (el día dura un poco más que la noche)
-const START_TIME = 0.04; // la partida empieza al amanecer
+export const DAY_LENGTH = 1500; // 25 min
+const DAY_FRACTION = 0.72; // parte del ciclo con el sol arriba: ~18 min de día y ~7 de noche
+const START_TIME = 0.03; // la partida empieza al amanecer
 
 const SKY_R = 280; // radio del domo (la cámara de primera persona ve hasta 320 m)
 const CLOUD_FIELD = 140; // las nubes cubren de -140 a 140 m y dan la vuelta
@@ -44,10 +44,18 @@ const COLOR_KEYS = ['top', 'horizon', 'glow', 'sky', 'ground', 'sun', 'cloud'];
 const MOON_COLOR = new THREE.Color('#a9bbff');
 const OVERCAST_GREY = new THREE.Color('#9aa6b2');
 
-const MIN_LIGHT_Y = 0.34; // altura mínima de la luz direccional (≈ 20°)
+// La luz direccional (sombras) no sigue al disco del sol tal cual: se queda entre el sureste y
+// el noroeste del mediodía (±SHADOW_SWING) y nunca baja de SHADOW_MIN_EL. Así las sombras son
+// cortas, caen siempre hacia el lado que ve la cámara iso y cambian muy despacio.
+const SHADOW_NOON = new THREE.Vector3(-0.6, 0, 0.8); // de dónde viene la luz a mediodía (horizontal)
+const SHADOW_SWING = THREE.MathUtils.degToRad(35);
+const SHADOW_MIN_EL = THREE.MathUtils.degToRad(40);
+const SHADOW_NOON_EL = THREE.MathUtils.degToRad(57);
 const SUN_INTENSITY = 2.2;
 const MOON_INTENSITY = 0.6;
-const INTERIOR_INTENSITY = 9; // luces del edificio de noche (candelas)
+// Lámparas del edificio (candelas): siempre prendidas; adentro no entra el sol (hay techo)
+const INTERIOR_DAY = 11;
+const INTERIOR_NIGHT = 13;
 
 export function createSky(scene, { lights, night, pixelRatio = 1 }) {
   let time = START_TIME;
@@ -176,6 +184,15 @@ export function createSky(scene, { lights, night, pixelRatio = 1 }) {
   const cloudMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0).scale(1, 0.62, 0.85), cloudMat, puffTotal);
   cloudMesh.castShadow = true;
   cloudMesh.receiveShadow = false;
+  // Sombra de nube a medias: en el mapa de sombras la nube solo escribe la mitad de los píxeles
+  // (un tablero de ajedrez) y el filtrado PCF lo promedia en una sombra tenue y de borde suave.
+  cloudMesh.customDepthMaterial = new THREE.MeshDepthMaterial();
+  cloudMesh.customDepthMaterial.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      'void main() {',
+      'void main() {\n  if (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 1.0) discard;',
+    );
+  };
   cloudMesh.frustumCulled = false;
   cloudMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   scene.add(cloudMesh);
@@ -184,7 +201,7 @@ export function createSky(scene, { lights, night, pixelRatio = 1 }) {
   const interior = [];
   for (const x of [-10, 0, 10]) {
     for (const z of [-5, 5]) {
-      const l = new THREE.PointLight('#fff1dc', 0, 12, 1.6);
+      const l = new THREE.PointLight('#fff4e6', INTERIOR_DAY, 15, 1.2);
       l.position.set(x, WALL_H + 0.1, z);
       interior.push(l);
       scene.add(l);
@@ -251,20 +268,13 @@ export function createSky(scene, { lights, night, pixelRatio = 1 }) {
     // Luz: el sol mientras está arriba; de noche, la luna (el cambio pasa con intensidad ~0)
     const { sun: dirLight, hemi, dir } = lights;
     if (e > 0) {
-      dir.copy(sunDir);
+      shadowDir(dir, theta / Math.PI);
       dirLight.color.copy(pal.sun);
       dirLight.intensity = SUN_INTENSITY * Math.pow(THREE.MathUtils.smoothstep(e, -0.01, 0.14), 0.6) * (1 - overcast * 0.35);
     } else {
-      dir.copy(moonDir);
+      shadowDir(dir, mt / Math.PI);
       dirLight.color.copy(MOON_COLOR);
       dirLight.intensity = MOON_INTENSITY * THREE.MathUtils.smoothstep(moonDir.y, 0, 0.2) * (1 - overcast * 0.5);
-    }
-    // Sombras: nunca casi horizontales. Con el sol rasante salen larguísimas, tiemblan y el
-    // piso se llena de rayas; el disco del sol sí baja hasta el horizonte (solo la luz se limita).
-    if (dir.y < MIN_LIGHT_Y) {
-      const h = Math.hypot(dir.x, dir.z) || 1;
-      const k = Math.sqrt(1 - MIN_LIGHT_Y * MIN_LIGHT_Y) / h;
-      dir.set(dir.x * k, MIN_LIGHT_Y, dir.z * k);
     }
     hemi.color.copy(pal.sky);
     hemi.groundColor.copy(pal.ground);
@@ -274,7 +284,7 @@ export function createSky(scene, { lights, night, pixelRatio = 1 }) {
     else scene.background = pal.horizon.clone();
 
     // Lo que se prende de noche
-    for (const l of interior) l.intensity = INTERIOR_INTENSITY * n;
+    for (const l of interior) l.intensity = THREE.MathUtils.lerp(INTERIOR_DAY, INTERIOR_NIGHT, n);
     if (night) {
       for (const g of night.emissive) g.material.emissiveIntensity = THREE.MathUtils.lerp(g.day, g.night, n);
       if (night.pools) {
@@ -357,6 +367,15 @@ export function createSky(scene, { lights, night, pixelRatio = 1 }) {
       time = PHASES[name] ?? time;
     },
   };
+}
+
+// Dirección de la luz direccional según el avance del día (u: 0 al salir, 1 al meterse)
+const UP_AXIS = new THREE.Vector3(0, 1, 0);
+function shadowDir(out, u) {
+  const k = THREE.MathUtils.clamp(u, 0, 1);
+  const el = SHADOW_MIN_EL + (SHADOW_NOON_EL - SHADOW_MIN_EL) * Math.sin(k * Math.PI);
+  out.copy(SHADOW_NOON).applyAxisAngle(UP_AXIS, (0.5 - k) * 2 * SHADOW_SWING); // de mañana, hacia el este
+  return out.multiplyScalar(Math.cos(el)).setY(Math.sin(el)).normalize();
 }
 
 // Punta del arco, perpendicular a EAST (así el arco es un círculo y el mediodía cae a la mitad)
