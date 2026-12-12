@@ -44,6 +44,18 @@ npm --prefix client run dev   # http://localhost:5173
 
 Abre `http://localhost:5173`, crea una sala y presiona **Iniciar partida** (se completa con bots). Para jugar con otras personas en tu red, compárteles `http://<tu-ip>:5173/?sala=CÓDIGO`.
 
+### Compartir la demo por internet (túnel)
+
+Para que alguien fuera de tu red pruebe la demo sin desplegar a AWS. La página y el WebSocket salen por el mismo puerto (Vite reenvía `/ws` al servidor del juego), así que basta un túnel.
+
+1. Instala [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) una sola vez (en Windows: `winget install --id Cloudflare.cloudflared`).
+2. En una terminal, el servidor del juego: `npm --prefix server run dev`
+3. En otra, la versión compilada para compartir (puerto 4173): `npm --prefix client run share`
+4. En otra, el túnel: `cloudflared tunnel --url http://localhost:4173`
+5. Comparte el enlace `https://….trycloudflare.com` que aparece en la terminal. Para cerrarlo, `Ctrl+C` en las terminales.
+
+No pide cuenta. El enlace cambia cada vez, funciona solo mientras tu PC y las tres terminales sigan abiertas, y cualquiera que lo tenga puede entrar.
+
 Pruebas automáticas (juegan partidas completas contra el servidor local):
 
 ```bash

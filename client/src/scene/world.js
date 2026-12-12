@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  ROOMS, PROPS, WALL_H, WALL_T, BOUNDS, MEETING_TABLE,
+  ROOMS, PROPS, WALL_H, WALL_T, BOUNDS, MEETING_TABLE, DOOR_OPENING,
   wallBoxes, wallTiles, wallJoints, footprint,
 } from './mapData.js';
 import { cloneWithOwnMaterials, findMaterial, instanceModel } from './assets.js';
@@ -45,9 +45,13 @@ export function buildWorld(scene, assets) {
       const right = piece.getObjectByName('Door_R');
       doors.push({
         x: t.x, z: t.z, left, right,
-        baseL: left?.position.x ?? -0.3,
-        baseR: right?.position.x ?? 0.3,
+        baseL: left?.position.x ?? -0.25,
+        baseR: right?.position.x ?? 0.25,
+        // Cada hoja recorre su propio ancho (= medio hueco) y queda dentro del pilar
+        slide: DOOR_OPENING / 2,
+        rotY: t.rotY,
         open: 0,
+        near: false,
       });
     }
   }
@@ -144,19 +148,36 @@ export function setFade(piece, opacity) {
 }
 
 // Abre las puertas cuando hay un robot cerca.
+// Distancias en ejes de la puerta: `along` sobre la pared y `across` atravesándola.
+// Abre a menos de OPEN_* y cierra solo pasado CLOSE_*: así no titubea si alguien
+// se queda justo en el borde.
+const OPEN_ALONG = 1.1;
+const OPEN_ACROSS = 1.8;
+const CLOSE_ALONG = 1.4;
+const CLOSE_ACROSS = 2.2;
+
 export function updateDoors(doors, positions, dt) {
-  const k = Math.min(1, dt * 6);
   for (const door of doors) {
+    const alongX = Math.abs(Math.cos(door.rotY)) > 0.5; // pared a lo largo de X
+    const [maxAlong, maxAcross] = door.near ? [CLOSE_ALONG, CLOSE_ACROSS] : [OPEN_ALONG, OPEN_ACROSS];
     let near = false;
     for (const p of positions) {
-      if (Math.abs(p.x - door.x) < 1.8 && Math.abs(p.z - door.z) < 1.8) {
+      const dx = Math.abs(p.x - door.x);
+      const dz = Math.abs(p.z - door.z);
+      const along = alongX ? dx : dz;
+      const across = alongX ? dz : dx;
+      if (along < maxAlong && across < maxAcross) {
         near = true;
         break;
       }
     }
-    door.open += ((near ? 1 : 0) - door.open) * k;
-    if (door.left) door.left.position.x = door.baseL - 0.6 * door.open;
-    if (door.right) door.right.position.x = door.baseR + 0.6 * door.open;
+    door.near = near;
+    // Velocidad constante con suavizado al inicio y al final (sin el "frenón" exponencial)
+    const step = dt * (near ? 3.2 : 2.2);
+    door.open = near ? Math.min(1, door.open + step) : Math.max(0, door.open - step);
+    const e = door.open * door.open * (3 - 2 * door.open);
+    if (door.left) door.left.position.x = door.baseL - door.slide * e;
+    if (door.right) door.right.position.x = door.baseR + door.slide * e;
   }
 }
 

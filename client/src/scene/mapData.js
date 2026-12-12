@@ -10,6 +10,10 @@
 
 export const WALL_H = 2.5;
 export const WALL_T = 0.2;
+// Cada puerta ocupa un tramo de 2 m: hueco de 1 m al centro y un pilar de 0.5 m a cada lado
+// (puerta.glb). Las hojas corredizas se guardan dentro de los pilares.
+export const DOOR_OPENING = 1.0;
+const DOOR_PILLAR = (2 - DOOR_OPENING) / 2;
 
 export const BOUNDS = { minX: -15, maxX: 15, minZ: -10, maxZ: 10 };
 
@@ -111,8 +115,8 @@ export function wallBoxes() {
     const pieces = [];
     let start = wall.from;
     for (const [a, b] of wall.doors ?? []) {
-      pieces.push([start, a]);
-      start = b;
+      pieces.push([start, a + DOOR_PILLAR]); // los pilares del marco también chocan
+      start = b - DOOR_PILLAR;
     }
     pieces.push([start, wall.to]);
     for (const [a, b] of pieces) {

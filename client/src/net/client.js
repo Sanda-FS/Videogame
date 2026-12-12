@@ -1,6 +1,7 @@
-// Cliente WebSocket. En local apunta al devServer (puerto 8080);
-// en AWS se define VITE_WS_URL con la URL wss:// de API Gateway.
-const DEFAULT_URL = `ws://${location.hostname}:8080`;
+// Cliente WebSocket. En local va a /ws del mismo servidor de Vite, que lo reenvía
+// al devServer (puerto 8080): así la demo funciona con un solo enlace, también por un
+// túnel (https → wss). En AWS se define VITE_WS_URL con la URL wss:// de API Gateway.
+const DEFAULT_URL = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
 
 export function createNet(url = import.meta.env.VITE_WS_URL || DEFAULT_URL) {
   const handlers = new Map();

@@ -374,15 +374,20 @@ ASSETS.append(a)
 
 # ================================================================= PUERTA (fits a 2 m wall slot)
 a = Asset("Puerta", "puerta.glb")
-OW, OH = 1.2, 2.1
+OW, OH = 1.0, 2.1  # hueco de 1 m: cada hoja (0.49 m) cabe en su pilar (0.5 m) al abrirse
 p = Part("Puerta_Frame")
+# El muro empieza INSET metros detrás del marco negro: si la cara del muro y la del marco
+# quedan en el mismo plano, la GPU las alterna en franjas al moverse (z-fighting).
+INSET = 0.02
 for sx in (1, -1):
-    cx = sx * (1.0 + OW / 2) / 2
-    pw = 1.0 - OW / 2
+    x0 = OW / 2 + INSET                                                                 # borde interior del pilar (dentro del marco)
+    cx = sx * (1.0 + x0) / 2
+    pw = 1.0 - x0
     p.add(tbox(pw, 0.2, 2.46, (cx, 0, 1.23)), "wall")                                  # pillars
     p.add(tbox(pw, 0.22, 0.1, (cx, 0, 0.05)), "dark")                                  # baseboards
     p.add(tbox(0.06, 0.24, OH, (sx * (OW / 2 + 0.03), 0, OH / 2)), "dark")             # jambs
-p.add(tbox(OW, 0.2, 2.46 - OH, (0, 0, OH + (2.46 - OH) / 2)), "wall")                  # header
+hb = OH + INSET                                                                         # el muro de arriba empieza dentro del dintel
+p.add(tbox(OW + 2 * INSET, 0.2, 2.46 - hb, (0, 0, hb + (2.46 - hb) / 2)), "wall")      # header
 p.add(tbox(OW + 0.12, 0.24, 0.06, (0, 0, OH + 0.03)), "dark")                          # lintel
 p.add(tbox(2.0, 0.22, 0.04, (0, 0, 2.48)), "metal")                                    # top cap
 p.add(tbox(OW, 0.04, 0.012, (0, 0, 0.006)), "dark")                                    # floor track

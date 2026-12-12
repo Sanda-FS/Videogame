@@ -112,18 +112,41 @@ export function createRobot(template, { color, name }) {
 }
 
 // Movimiento con colisión círculo-caja, eje por eje (permite deslizar en paredes).
+// Si un eje choca contra la ESQUINA de una caja (p. ej. el pilar de una puerta),
+// el robot resbala de lado para rodearla: así entra al hueco aunque llegue chueco.
 export function moveWithCollisions(pos, delta, colliders, radius = 0.35) {
-  const tryAxis = (axis) => {
-    const next = pos.clone();
-    next[axis] += delta[axis];
+  const hit = (x, z) => {
     for (const c of colliders) {
-      const cx = Math.max(c.x - c.w / 2, Math.min(next.x, c.x + c.w / 2));
-      const cz = Math.max(c.z - c.d / 2, Math.min(next.z, c.z + c.d / 2));
-      const dx = next.x - cx;
-      const dz = next.z - cz;
-      if (dx * dx + dz * dz < radius * radius) return;
+      const cx = Math.max(c.x - c.w / 2, Math.min(x, c.x + c.w / 2));
+      const cz = Math.max(c.z - c.d / 2, Math.min(z, c.z + c.d / 2));
+      const dx = x - cx;
+      const dz = z - cz;
+      if (dx * dx + dz * dz < radius * radius) return { dx, dz };
     }
-    pos[axis] = next[axis];
+    return null;
+  };
+  const tryAxis = (axis) => {
+    const d = delta[axis];
+    if (!d) return;
+    const nx = axis === 'x' ? pos.x + d : pos.x;
+    const nz = axis === 'z' ? pos.z + d : pos.z;
+    const h = hit(nx, nz);
+    if (!h) {
+      pos.x = nx;
+      pos.z = nz;
+      return;
+    }
+    // Esquina: el punto de contacto está de lado respecto al avance
+    const side = axis === 'x' ? h.dz : h.dx;
+    const other = axis === 'x' ? 'z' : 'x';
+    if (Math.abs(side) < 0.02 || Math.abs(delta[other]) > Math.abs(d) * 0.5) return;
+    const step = Math.sign(side) * Math.abs(d) * 0.8;
+    const sx = other === 'x' ? pos.x + step : pos.x;
+    const sz = other === 'z' ? pos.z + step : pos.z;
+    if (!hit(sx, sz)) {
+      pos.x = sx;
+      pos.z = sz;
+    }
   };
   tryAxis('x');
   tryAxis('z');
