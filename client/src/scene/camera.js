@@ -14,6 +14,7 @@ export function createIsoCamera() {
 
   return {
     camera,
+    target, // punto del suelo que sigue la cámara
     // Direcciones en el suelo según la pantalla (para que W sea "arriba").
     forward: new THREE.Vector3(-OFFSET.x, 0, -OFFSET.z).normalize(),
     right: new THREE.Vector3(OFFSET.z, 0, -OFFSET.x).normalize(),

@@ -1,5 +1,7 @@
 // Modo Visita guiada: recorre el centro de datos parada por parada. Funciona sin servidor.
 // Cada parada se muestra al llegar a su marcador; el guía camina detrás de ti.
+// Llegas por la calle: la caseta libera el torniquete, en recepción te registras y la
+// credencial (visitorBadge.js) abre las puertas interiores.
 import * as THREE from 'three';
 import { INFO, TOUR } from '../data/site.js';
 import { moveWithCollisions } from '../player/robot.js';
@@ -8,7 +10,7 @@ const $ = (id) => document.getElementById(id);
 const REACH = 1.1; // qué tan cerca del marcador hay que llegar
 const GUIDE_GAP = 1.6; // distancia a la que te sigue el guía
 
-export function createTour({ scene, world, guide, guard, onPlay, onExit }) {
+export function createTour({ scene, world, guide, staff, badge, toast, onPlay, onExit }) {
   const panel = $('tour-panel');
   const stepText = $('tour-step');
   const title = $('tour-title');
@@ -18,6 +20,9 @@ export function createTour({ scene, world, guide, guard, onPlay, onExit }) {
   const end = $('tour-end');
   let index = -1;
   let stuck = 0;
+  let waiting = false; // la parada espera algo (el registro) antes de mostrar la meta
+  let lockedHintAt = -10;
+  const doorNear = new Map();
 
   // Marcador en el piso: anillo que late
   const marker = new THREE.Group();
@@ -56,13 +61,45 @@ export function createTour({ scene, world, guide, guard, onPlay, onExit }) {
     more.classList.toggle('hidden', !detail.textContent);
     end.classList.toggle('hidden', !!step.goal);
     panel.classList.remove('hidden');
-    marker.visible = !!step.goal;
     if (step.goal) marker.position.set(step.goal.x, 0.03, step.goal.z);
+    waiting = false;
+    if (step.action === 'turnstile') {
+      world.openTurnstile();
+      world.openEntrance();
+    }
+    if (step.action === 'register') {
+      waiting = true;
+      badge.register().then(() => {
+        if (index !== i) return;
+        waiting = false;
+        world.unlockBadgeDoors();
+        short.textContent = step.done;
+        marker.visible = !!step.goal;
+      });
+    }
+    marker.visible = !!step.goal && !waiting;
+  }
+
+  // Puertas con lector: sin credencial avisa; con credencial, la credencial "suena" al abrir.
+  function badgeDoors(pos, t) {
+    for (const d of world.doors) {
+      if (!d.badge) continue;
+      const close = Math.hypot(pos.x - d.x, pos.z - d.z) < 1.3;
+      if (d.locked) {
+        if (close && t - lockedHintAt > 3) {
+          lockedHintAt = t;
+          toast('Puerta con lector: necesitas tu credencial. Regístrate en recepción.');
+        }
+        continue;
+      }
+      if (d.near && !doorNear.get(d)) badge.flash();
+      doorNear.set(d, d.near);
+    }
   }
 
   return {
     start(pos) {
-      world.openEntrance();
+      world.lockInteriorDoors();
       guide.root.position.set(pos.x + 1, 0, pos.z + 0.8);
       show(0);
     },
@@ -74,7 +111,8 @@ export function createTour({ scene, world, guide, guard, onPlay, onExit }) {
       const player = { position: pos };
       ring.scale.setScalar(1 + Math.sin(t * 4) * 0.08);
       const step = TOUR[index];
-      if (step.goal && Math.hypot(player.position.x - step.goal.x, player.position.z - step.goal.z) < REACH) show(index + 1);
+      if (step.goal && !waiting && Math.hypot(player.position.x - step.goal.x, player.position.z - step.goal.z) < REACH) show(index + 1);
+      badgeDoors(player.position, t);
 
       // El guía te sigue sin atravesar paredes; si se atora, aparece detrás de ti
       const g = guide.root.position;
@@ -95,7 +133,7 @@ export function createTour({ scene, world, guide, guard, onPlay, onExit }) {
       }
       guide.face(new THREE.Vector3(dx, 0, dz), dt);
       guide.animate(dt, moving ? 1 : 0);
-      guard.animate(dt, 0);
+      for (const s of staff) s.animate(dt, 0);
     },
   };
 }

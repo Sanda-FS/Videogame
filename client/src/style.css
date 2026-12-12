@@ -579,3 +579,86 @@ kbd {
 }
 #start-bar { flex-wrap: wrap; justify-content: center; max-width: calc(100% - 32px); }
 #start-bar button { white-space: nowrap; }
+
+/* ---------- Visita: registro en recepción y credencial ---------- */
+.register-card { width: min(460px, 100%); }
+.register-card h2 { margin: 0; font-size: 22px; }
+.register-row { display: flex; gap: 14px; align-items: flex-start; }
+.register-photo { margin: 0; flex: 0 0 120px; text-align: center; }
+.register-photo img {
+  width: 120px;
+  height: 150px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: #dce8f3;
+  box-shadow: inset 0 0 0 1px #c9d3dd;
+  animation: photo-flash 0.6s ease-out;
+}
+.register-photo figcaption { margin-top: 4px; font-size: 11px; color: #6b7a89; }
+@keyframes photo-flash { from { filter: brightness(2.4); } to { filter: none; } }
+.register-fields { flex: 1; display: grid; gap: 6px; }
+.card select {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #c9d3dd;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-size: 15px;
+}
+.register-time { font-size: 12px; color: #5b6b7b; }
+.register-time span { color: #8a97a4; }
+.card label.register-check { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; color: var(--ink); line-height: 1.35; }
+.card .register-check input { width: auto; padding: 0; margin-top: 2px; }
+
+#badge {
+  position: absolute;
+  top: 62px;
+  left: 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.badge-card {
+  position: relative;
+  width: 104px;
+  padding: 14px 8px 8px;
+  border-radius: 10px;
+  background: #fff;
+  border-top: 6px solid #2f80ed;
+  box-shadow: 0 4px 16px rgba(31, 42, 55, 0.2);
+  text-align: center;
+  transition: box-shadow 0.2s, transform 0.2s;
+}
+/* ranura del gancho */
+.badge-card::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  width: 26px;
+  height: 5px;
+  margin-left: -13px;
+  border-radius: 3px;
+  background: #d5dde5;
+}
+#badge-photo { display: block; width: 88px; height: 110px; border-radius: 6px; object-fit: cover; background: #dce8f3; }
+#badge-name { margin-top: 6px; font-weight: 800; font-size: 14px; word-break: break-word; }
+#badge-status {
+  position: static;
+  opacity: 0;
+  transform: translateX(-6px);
+  transition: opacity 0.2s, transform 0.2s;
+  background: #e9fbf8;
+  color: #145e55;
+  font-size: 13px;
+}
+#badge.ok .badge-card { box-shadow: 0 0 0 3px var(--ok), 0 4px 18px rgba(57, 214, 195, 0.55); transform: scale(1.04); }
+#badge.ok #badge-status { opacity: 1; transform: none; }
+#badge.new .badge-card { animation: badge-in 0.7s cubic-bezier(0.2, 1.4, 0.4, 1); }
+@keyframes badge-in { from { transform: translateY(-30px) scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-width: 900px) {
+  .badge-card { width: 78px; padding: 12px 6px 6px; }
+  #badge-photo { width: 66px; height: 82px; }
+  #badge-name { font-size: 12px; }
+}

@@ -61,7 +61,7 @@ export function findMaterial(root, name) {
 }
 
 // Muchas copias de un modelo estático en pocas llamadas de dibujo (pisos).
-// transforms: [{ x, z, rotY, color? }]
+// transforms: [{ x, z, rotY, color?, sx? }]  (sx = escala en X del mundo, para medias losas)
 export function instanceModel(template, transforms) {
   const group = new THREE.Group();
   template.updateMatrixWorld(true);
@@ -82,6 +82,8 @@ export function instanceModel(template, transforms) {
     transforms.forEach((t, i) => {
       q.setFromAxisAngle(up, t.rotY ?? 0);
       place.compose(new THREE.Vector3(t.x, t.y ?? 0, t.z), q, new THREE.Vector3(1, 1, 1));
+      // la escala va en ejes del mundo (antes de girar no sabríamos cuál es X)
+      if (t.sx && t.sx !== 1) place.premultiply(new THREE.Matrix4().makeTranslation(-t.x, 0, -t.z)).premultiply(new THREE.Matrix4().makeScale(t.sx, 1, 1)).premultiply(new THREE.Matrix4().makeTranslation(t.x, 0, t.z));
       out.multiplyMatrices(place, local);
       inst.setMatrixAt(i, out);
       if (t.color) inst.setColorAt(i, color.set(t.color));

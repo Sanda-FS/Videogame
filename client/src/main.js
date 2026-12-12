@@ -3,8 +3,8 @@ import { buildWorld, buildLights, updateDoors, updateTurnstile, wallFade } from 
 import { loadAssets } from './scene/assets.js';
 import { createIsoCamera } from './scene/camera.js';
 import { createFirstPerson, buildCeiling } from './scene/firstPerson.js';
-import { SPAWN, VISIT_SPAWN, GUARD_SPOT, roomAt } from './scene/mapData.js';
-import { createRobot, moveWithCollisions } from './player/robot.js';
+import { SPAWN, VISIT_SPAWN, GUARD_SPOT, BOOTH_GUARD, roomAt } from './scene/mapData.js';
+import { createRobot, moveWithCollisions, fixRobotTemplate, nameTags, NAME_TAG_Y } from './player/robot.js';
 import { createControls } from './player/controls.js';
 import { createRemotePlayers } from './player/remotePlayers.js';
 import { createNet } from './net/client.js';
@@ -14,6 +14,7 @@ import { createTaskModal } from './ui/taskModal.js';
 import { createMeeting } from './ui/meeting.js';
 import { createInfoCard } from './ui/infoCard.js';
 import { createTour } from './ui/tour.js';
+import { createVisitorBadge } from './ui/visitorBadge.js';
 
 const SPEED = 4; // m/s
 const INTERACT_RANGE = 1.6;
@@ -54,12 +55,12 @@ const hud = {
   salaCount: document.getElementById('hud-sala-count'),
 };
 
-const template = assets.robot;
+const template = fixRobotTemplate(assets.robot);
 const remotes = createRemotePlayers(scene, template);
 
 // Vista: 'iso' (isométrica) o 'fp' (primera persona). Se cambia con V.
 const robotHeight = new THREE.Box3().setFromObject(template).max.y;
-const fp = createFirstPerson({ canvas, eyeHeight: robotHeight * 0.8 });
+const fp = createFirstPerson({ canvas, eyeHeight: robotHeight * 0.88 }); // ≈ 1 m: un poco arriba de la pantalla del robot
 const ceiling = buildCeiling(scene);
 let view = 'iso';
 const crosshair = document.getElementById('crosshair');
@@ -206,6 +207,7 @@ function setView(next) {
   if (isFp) fp.enable(state.player?.yaw ?? 0);
   else fp.disable();
   ceiling.visible = isFp;
+  for (const o of world.fpOnly) o.visible = isFp;
   if (state.player) state.player.root.visible = state.alive && !isFp;
   applySpriteDepth();
   crosshair.classList.toggle('hidden', !isFp);
@@ -536,7 +538,7 @@ function tick(now) {
   if (player) {
     player.setFrozen(state.frozenUntil > sNow);
     const canMove =
-      state.alive && !player.frozen && !taskModal.isOpen && !meeting.isOpen && state.status !== 'meeting';
+      state.alive && !player.frozen && !taskModal.isOpen && !meeting.isOpen && !visitorBadge?.isOpen && state.status !== 'meeting';
     const a = canMove ? controls.axis() : { x: 0, y: 0 };
     const isFp = view === 'fp';
     if (isFp) {
@@ -558,8 +560,9 @@ function tick(now) {
     if (canMove && state.status !== 'visit') sendMoveIfNeeded(now);
     if (infoAt && infoCard.isOpen && player.root.position.distanceTo(infoAt) > 3.5) infoCard.hide();
     // Con una ventana abierta se suelta el ratón
-    if (isFp && (taskModal.isOpen || meeting.isOpen)) fp.unlock();
-    lookHint.classList.toggle('hidden', !isFp || fp.locked || taskModal.isOpen || meeting.isOpen);
+    const modalOpen = taskModal.isOpen || meeting.isOpen || !!visitorBadge?.isOpen;
+    if (isFp && modalOpen) fp.unlock();
+    lookHint.classList.toggle('hidden', !isFp || fp.locked || modalOpen);
   }
   remotes.update(dt, sNow);
   meeting.tick(sNow);
@@ -574,13 +577,60 @@ function tick(now) {
     tour.update(dt, now / 1000, player.root.position);
     robotPositions.push(guide.root.position);
   }
+  lights.follow(player ? player.root.position : iso.target);
   updateRogueDevice(sNow);
   drawNoc(sNow);
   updateWallFade(dt);
+  layoutNameTags(dt);
   updateHud(sNow);
 
   renderer.render(scene, view === 'fp' ? fp.camera : iso.camera);
   requestAnimationFrame(tick);
+}
+
+// Carteles de nombre que se enciman en la vista isométrica (dos robots juntos): el de más
+// abajo en pantalla (el más cercano a la cámara) se queda y los demás suben lo justo.
+const TAG_GAP = 3; // px entre carteles
+const ISO_UP = Math.cos(Math.atan2(16, Math.hypot(12, 12))); // cuánto se ve en pantalla 1 m de altura
+const tagPos = new THREE.Vector3();
+const tagItems = [];
+function layoutNameTags(dt) {
+  const k = Math.min(1, dt * 12);
+  const cam = iso.camera;
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  const ppu = h / (cam.top - cam.bottom); // píxeles por metro (cámara ortográfica)
+  tagItems.length = 0;
+  for (const tag of nameTags) {
+    const root = tag.parent;
+    if (!root?.parent || !root.visible) continue;
+    if (view !== 'iso') {
+      tag.position.y = NAME_TAG_Y;
+      continue;
+    }
+    tagPos.set(root.position.x, NAME_TAG_Y, root.position.z).project(cam);
+    tagItems.push({ tag, x: (tagPos.x + 1) * 0.5 * w, y: (1 - tagPos.y) * 0.5 * h, w: tag.scale.x * ppu, h: tag.scale.y * ppu });
+  }
+  tagItems.sort((a, b) => b.y - a.y);
+  for (let i = 0; i < tagItems.length; i++) {
+    const it = tagItems[i];
+    let y = it.y;
+    for (let pass = 0; pass < 8; pass++) {
+      let moved = false;
+      for (let j = 0; j < i; j++) {
+        const p = tagItems[j];
+        const minDy = (p.h + it.h) / 2 + TAG_GAP;
+        if (Math.abs(p.x - it.x) < (p.w + it.w) / 2 + TAG_GAP && Math.abs(p.placed - y) < minDy) {
+          y = p.placed - minDy;
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    it.placed = y;
+    const target = NAME_TAG_Y + (it.y - y) / (ppu * ISO_UP);
+    it.tag.position.y += (target - it.tag.position.y) * k;
+  }
 }
 
 // Si alguna pared tapa al robot (rayos hacia la cámara a varias alturas), se abre en las
@@ -677,10 +727,11 @@ function updateHud(sNow) {
   }
   const p = state.player.root.position;
   const room = roomAt(p.x, p.z);
-  if ((room?.id ?? null) !== lastRoomId) {
-    lastRoomId = room?.id ?? null;
-    const outside = Math.abs(p.x) > 15 || Math.abs(p.z) > 10;
-    hud.room.textContent = room ? room.name : outside ? 'Afuera · entrada principal' : 'Pasillo';
+  const outside = Math.abs(p.x) > 15 || Math.abs(p.z) > 10;
+  const roomName = room ? room.name : !outside ? 'Pasillo' : p.z > 20 ? 'Afuera · calle' : 'Patio del site';
+  if (roomName !== lastRoomId) {
+    lastRoomId = roomName;
+    hud.room.textContent = roomName;
   }
 
   // Consola o botón más cercano
@@ -849,24 +900,36 @@ function updateRogueDevice(sNow) {
 }
 
 // ---------- Modo Visita guiada (sin servidor) ----------
+// Llegas por la calle: caseta de vigilancia y torniquete perimetral, registro en recepción
+// (te dan una credencial con tu nombre y la foto de tu robot) y luego el recorrido.
 let tour = null;
 let guide = null;
+let visitorBadge = null;
+const VISITOR_COLOR = '#3b82f6';
 function startVisit(nickname) {
   state.status = 'visit';
   state.mode = 'visita';
   state.alive = true;
-  state.player = createRobot(template, { color: '#3b82f6', name: `${nickname} · visitante` });
+  state.player = createRobot(template, { color: VISITOR_COLOR, name: `${nickname} · visitante` });
   state.player.root.position.set(VISIT_SPAWN.x, 0, VISIT_SPAWN.z);
   state.player.setYaw(Math.PI);
   fp.setYaw(Math.PI);
   scene.add(state.player.root);
   guide = createRobot(template, { color: '#22c55e', name: 'Guía' });
   const guard = createRobot(template, { color: '#475569', name: 'Guardia' });
-  guard.root.position.set(GUARD_SPOT.x, 0, GUARD_SPOT.z);
-  guard.setYaw(GUARD_SPOT.rot);
-  scene.add(guide.root, guard.root);
+  guard.root.position.set(BOOTH_GUARD.x, 0, BOOTH_GUARD.z);
+  guard.setYaw(BOOTH_GUARD.rot);
+  const receptionist = createRobot(template, { color: '#8b5cf6', name: 'Recepción' });
+  receptionist.root.position.set(GUARD_SPOT.x, 0, GUARD_SPOT.z);
+  receptionist.setYaw(GUARD_SPOT.rot);
+  scene.add(guide.root, guard.root, receptionist.root);
+  visitorBadge = createVisitorBadge({ template, color: VISITOR_COLOR });
+  visitorBadge.setNickname(nickname);
   tour = createTour({
-    scene, world, guide, guard,
+    scene, world, guide,
+    staff: [guard, receptionist],
+    badge: visitorBadge,
+    toast: (text) => gameUi.toast(text),
     onPlay: (mode) => (location.href = `${location.pathname}?modo=${mode}`),
     onExit: () => (location.href = `${location.pathname}?salida=visita`),
   });
