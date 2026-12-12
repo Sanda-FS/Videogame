@@ -3,6 +3,7 @@ import { buildWorld, buildLights, updateDoors, updateTurnstile, wallFade } from 
 import { loadAssets } from './scene/assets.js';
 import { createIsoCamera } from './scene/camera.js';
 import { createFirstPerson, buildCeiling } from './scene/firstPerson.js';
+import { createSky } from './scene/sky.js';
 import { SPAWN, VISIT_SPAWN, GUARD_SPOT, BOOTH_GUARD, roomAt } from './scene/mapData.js';
 import { createRobot, moveWithCollisions, fixRobotTemplate, nameTags, NAME_TAG_Y } from './player/robot.js';
 import { createControls } from './player/controls.js';
@@ -39,12 +40,13 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#eef3f7');
+scene.background = new THREE.Color('#eef3f7'); // sky.js lo cambia con la hora del día
 
 const iso = createIsoCamera();
 const lights = buildLights(scene);
 const assets = await loadAssets();
 const world = buildWorld(scene, assets);
+const sky = createSky(scene, { lights, night: world.night, pixelRatio: renderer.getPixelRatio() });
 
 const hud = {
   room: document.getElementById('hud-room-name'),
@@ -567,6 +569,7 @@ function tick(now) {
   remotes.update(dt, sNow);
   meeting.tick(sNow);
   keepHolding(sNow);
+  sky.update(dt, fp.camera, view === 'fp');
   updateAlarm(sNow);
 
   const robotPositions = [...remotes.positions()];
@@ -688,7 +691,6 @@ function keepHolding(sNow) {
 }
 
 // Luces de alarma: S_WEB_DOWN pone rojo todo el mapa; los otros, las consolas afectadas.
-const baseHemi = lights.hemi.color.clone();
 const alarmColor = new THREE.Color('#ff9a9a');
 const statusLights = world.interactables
   .filter((it) => it.object.userData.statusMaterial)
@@ -704,7 +706,7 @@ function updateAlarm(sNow) {
   const blink = (Math.sin(sNow / 180) + 1) / 2;
   if (!sab && !alarmOn) return;
   alarmOn = !!sab;
-  lights.hemi.color.copy(baseHemi);
+  // sky.update ya dejó el color de la hora en este cuadro: la alarma lo tiñe encima
   if (sab?.type === 'S_WEB_DOWN') lights.hemi.color.lerp(alarmColor, 0.25 + blink * 0.35);
   for (const l of statusLights) {
     const hit = sab && (sab.type === 'S_WEB_DOWN' || sab.consoles.includes(l.id));
@@ -946,7 +948,7 @@ window.addEventListener('resize', () => {
   fp.resize();
 });
 
-if (import.meta.env.DEV) window.__game = { state, remotes, world, renderer, net, fp, iso, setView: (v) => setView(v), placeRogueDevice: (sab) => placeRogueDevice(sab) };
+if (import.meta.env.DEV) window.__game = { state, remotes, world, renderer, net, fp, iso, sky, setView: (v) => setView(v), placeRogueDevice: (sab) => placeRogueDevice(sab) };
 
 hud.room.textContent = 'Recepción y oficina';
 if (localStorage.getItem('intruso.view') === 'fp') setView('fp');

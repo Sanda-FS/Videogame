@@ -63,10 +63,17 @@ export function buildExterior(scene) {
   const colliders = [];
   const interactables = [];
   const fpOnly = []; // se ve solo en primera persona (techo de la caseta)
+  // Lo que se prende de noche (sky.js): materiales con su brillo de día y de noche
+  const night = { emissive: [], pools: null };
+  const glow = (material, day, nightValue) => {
+    material.emissiveIntensity = day;
+    night.emissive.push({ material, day, night: nightValue });
+    return material;
+  };
   const solid = (x, z, w, d) => colliders.push({ x, z, w, d });
 
   // ---------- Suelo ----------
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshStandardMaterial({ color: C.grass, roughness: 1 }));
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshStandardMaterial({ color: C.grass, roughness: 1 }));
   grass.rotation.x = -Math.PI / 2;
   grass.position.y = -0.03;
   grass.receiveShadow = true;
@@ -164,7 +171,8 @@ export function buildExterior(scene) {
   const bw = BOOTH.w;
   const bd = BOOTH.d;
   const T = 0.12;
-  const glassMat = new THREE.MeshStandardMaterial({ color: C.glass, roughness: 0.15, transparent: true, opacity: 0.32, depthWrite: false });
+  const glassMat = new THREE.MeshStandardMaterial({ color: C.glass, roughness: 0.15, transparent: true, opacity: 0.32, depthWrite: false, emissive: '#ffd89a' });
+  glow(glassMat, 0, 0.7); // de noche la caseta se ve encendida por dentro
   // zoclo, cristal y dintel en los cuatro lados. Los lados este y oeste van entre el norte y
   // el sur (sin encimarse) y los postes sobresalen 1 cm: ninguna cara comparte plano con otra.
   const sides = [[bw - 0.02, T, 0, bd / 2 - T / 2], [bw - 0.02, T, 0, -bd / 2 + T / 2], [T, bd - 2 * T, bw / 2 - T / 2, 0], [T, bd - 2 * T, -bw / 2 + T / 2, 0]];
@@ -286,8 +294,12 @@ export function buildExterior(scene) {
     { x: 7.6, color: '#e76f51', rot: 0 },
     { x: 12.4, color: '#2a9d8f', rot: 0 },
   ];
+  const carLights = {
+    head: glow(new THREE.MeshStandardMaterial({ color: C.light, emissive: C.light }), 0.1, 1.4),
+    tail: glow(new THREE.MeshStandardMaterial({ color: C.red, emissive: C.red }), 0.1, 1.2),
+  };
   for (const c of cars) {
-    const car = buildCar(c.color);
+    const car = buildCar(c.color, carLights);
     car.position.set(c.x, 0, 14.95);
     car.rotation.y = c.rot;
     group.add(car);
@@ -303,10 +315,14 @@ export function buildExterior(scene) {
     solid(20.75, z, 0.55, 1.6);
   }
   const lamps = [[-11.75, 14.4], [-11.75, 17.6], [-8.25, 16.0], [-21, 22.2], [3, 22.2], [17, 22.2], [23.5, -12], [23.5, 0], [23.5, 12], [16.6, 9]];
+  const bulbMat = glow(new THREE.MeshStandardMaterial({ color: C.light, emissive: C.light }), 0.6, 3);
   for (const [x, z] of lamps) {
-    group.add(buildLamp(x, z));
+    group.add(buildLamp(x, z, bulbMat));
     solid(x, z, 0.25, 0.25);
   }
+  // Charco de luz bajo cada poste (solo de noche): un disco aditivo, todos en una draw call
+  night.pools = lightPools(lamps.map(([x, z]) => ({ x: x + 0.2, z })));
+  group.add(night.pools);
 
   // ---------- Arbustos junto a la fachada sur y la plaza ----------
   const bushes = [];
@@ -332,7 +348,7 @@ export function buildExterior(scene) {
   // Solo chocan los que están donde se puede caminar (dentro de la barda o junto a la calle)
   for (const t of trees) if (t.z < 34) solid(t.x, t.z, 0.4 * t.s, 0.4 * t.s);
 
-  return { colliders, interactables, fpOnly };
+  return { colliders, interactables, fpOnly, night };
 }
 
 // Árboles repartidos con una distancia mínima entre ellos, fuera de caminos y construcciones.
@@ -393,14 +409,14 @@ function instanced(geo, material, list) {
   return inst;
 }
 
-function buildCar(color) {
+function buildCar(color, lights) {
   const car = new THREE.Group();
   car.add(box(1.8, 0.55, 4.1, color, 0, 0.6, 0));
   car.add(box(1.56, 0.5, 2.1, '#3d4f5c', 0, 1.12, -0.25));
   car.add(box(1.6, 0.07, 1.9, color, 0, 1.4, -0.25));
   for (const sx of [-1, 1]) {
-    car.add(box(0.32, 0.12, 0.04, C.light, sx * 0.6, 0.68, 2.06, { shadow: false }));
-    car.add(box(0.32, 0.1, 0.04, C.red, sx * 0.6, 0.7, -2.06, { shadow: false }));
+    car.add(mesh(new THREE.BoxGeometry(0.32, 0.12, 0.04), lights.head, sx * 0.6, 0.68, 2.06, { shadow: false }));
+    car.add(mesh(new THREE.BoxGeometry(0.32, 0.1, 0.04), lights.tail, sx * 0.6, 0.7, -2.06, { shadow: false }));
     for (const sz of [-1.3, 1.3]) {
       const wheel = mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.24, 10), mat(C.dark), sx * 0.82, 0.33, sz);
       wheel.rotation.z = Math.PI / 2;
@@ -418,15 +434,39 @@ function buildBench() {
   return b;
 }
 
-function buildLamp(x, z) {
+function buildLamp(x, z, bulbMat) {
   const g = new THREE.Group();
   g.add(mesh(new THREE.CylinderGeometry(0.05, 0.07, 3.2, 8), mat(C.dark), 0, 1.6, 0));
   g.add(box(0.5, 0.1, 0.22, C.dark, 0.18, 3.22, 0));
-  const bulb = box(0.4, 0.03, 0.16, C.light, 0.2, 3.155, 0, { shadow: false });
-  bulb.material = new THREE.MeshStandardMaterial({ color: C.light, emissive: C.light, emissiveIntensity: 0.6 });
-  g.add(bulb);
+  g.add(mesh(new THREE.BoxGeometry(0.4, 0.03, 0.16), bulbMat, 0.2, 3.155, 0, { shadow: false }));
   g.position.set(x, 0, z);
   return g;
+}
+
+// Discos de luz cálida en el piso (aditivos, con borde suave). La opacidad la sube sky.js.
+function lightPools(list) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.45, 'rgba(255,255,255,0.55)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const material = new THREE.MeshBasicMaterial({
+    map: tex, color: '#ffb457', transparent: true, opacity: 0, depthWrite: false,
+    blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
+  });
+  const geo = new THREE.CircleGeometry(3, 20).rotateX(-Math.PI / 2).translate(0, 0.02, 0);
+  const pools = new THREE.InstancedMesh(geo, material, list.length);
+  const m = new THREE.Matrix4();
+  list.forEach((p, i) => pools.setMatrixAt(i, m.makeTranslation(p.x, 0, p.z)));
+  pools.visible = false;
+  pools.renderOrder = 1;
+  return pools;
 }
 
 // Cámara de vigilancia: soporte + cuerpo + lente, apuntando hacia rotY.

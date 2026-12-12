@@ -238,6 +238,7 @@ export function buildWorld(scene, assets) {
   return {
     walls, doors, interactables, colliders, racks, turnstile, openEntrance, openTurnstile, lockInteriorDoors, unlockBadgeDoors,
     fpOnly: [...exterior.fpOnly, buildOverhead(scene)],
+    night: exterior.night, // lo que se prende de noche (sky.js)
     noc: { canvas: nocCanvas, ctx: nocCanvas.getContext('2d'), texture: nocTexture },
     // Dispositivo intruso: se pega al frente de un rack durante el sabotaje S_ROGUE
     makeDevice: () => (assets.dispositivo ? cloneWithOwnMaterials(assets.dispositivo) : deviceBox()),
@@ -485,14 +486,17 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-const SUN_OFFSET = new THREE.Vector3(-8, 20, 10);
+// El sol (o la luna, de noche) se mueve con el ciclo de día (sky.js), que cambia `dir`.
+// Va lejos (SUN_DIST) para que las nubes, a ~30 m de altura, queden dentro del cono de sombra.
+const SUN_DIST = 90;
 
 export function buildLights(scene) {
   const hemi = new THREE.HemisphereLight('#ffffff', '#c9d3dd', 1.6);
   scene.add(hemi);
 
   const sun = new THREE.DirectionalLight('#fff6ea', 2.2);
-  sun.position.copy(SUN_OFFSET);
+  const dir = new THREE.Vector3(-8, 20, 10).normalize(); // del suelo hacia la luz
+  sun.position.copy(dir).multiplyScalar(SUN_DIST);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   const s = sun.shadow.camera;
@@ -501,7 +505,7 @@ export function buildLights(scene) {
   s.top = BOUNDS.maxZ + 6;
   s.bottom = BOUNDS.minZ - 6;
   s.near = 1;
-  s.far = 60;
+  s.far = SUN_DIST * 2;
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.02;
   sun.shadow.radius = 4;
@@ -511,18 +515,21 @@ export function buildLights(scene) {
   // El centro se redondea a un texel del mapa de sombras para que no tiemblen al caminar.
   const axisX = new THREE.Vector3();
   const axisY = new THREE.Vector3();
-  new THREE.Matrix4().lookAt(SUN_OFFSET, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)).extractBasis(axisX, axisY, new THREE.Vector3());
+  const basis = new THREE.Matrix4();
+  const origin = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
   const texelX = (s.right - s.left) / sun.shadow.mapSize.x;
   const texelY = (s.top - s.bottom) / sun.shadow.mapSize.y;
   const center = new THREE.Vector3();
   const follow = (pos) => {
+    basis.lookAt(dir, origin, up).extractBasis(axisX, axisY, center);
     const lx = pos.x * axisX.x + pos.z * axisX.z;
     const ly = pos.x * axisY.x + pos.z * axisY.z;
     center.set(pos.x, 0, pos.z)
       .addScaledVector(axisX, Math.round(lx / texelX) * texelX - lx)
       .addScaledVector(axisY, Math.round(ly / texelY) * texelY - ly);
     sun.target.position.copy(center);
-    sun.position.copy(center).add(SUN_OFFSET);
+    sun.position.copy(center).addScaledVector(dir, SUN_DIST);
   };
-  return { sun, hemi, follow };
+  return { sun, hemi, dir, follow };
 }
