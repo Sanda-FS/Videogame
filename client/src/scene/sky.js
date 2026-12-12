@@ -18,7 +18,7 @@ const START_TIME = 0.03; // la partida empieza al amanecer
 const SKY_R = 280; // radio del domo (la cámara de primera persona ve hasta 320 m)
 const CLOUD_FIELD = 140; // las nubes cubren de -140 a 140 m y dan la vuelta
 const CLOUD_COUNT = 70;
-const WIND = new THREE.Vector3(2.4, 0, 0.7); // m/s
+const WIND = new THREE.Vector3(0.22, 0, 0.06); // m/s: las nubes casi no se mueven
 
 // Trayectoria: sale por el este-sureste, a mediodía está al suroeste a ~57° (como el sol fijo
 // de antes: así las sombras caen hacia el noreste y se ven desde la cámara iso, que mira desde
