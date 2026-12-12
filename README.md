@@ -12,10 +12,14 @@ Demo local jugable de principio a fin, con **3 modos**:
 
 | Modo | De qué trata |
 |---|---|
-| 🏢 **Visita guiada** | Llegas a la empresa, te registras en recepción, pasas el torniquete y recorres el site con un guía: oficina, NOC/SOC, firewall, MDF, sala fría (pasillo frío, piso técnico, aire de precisión), UPS, planta de emergencia y respaldos. Cada parada tiene una explicación corta y otra detallada. Es solo, sin servidor, y sirve de tutorial. |
+| 🏢 **Visita guiada** | Llegas caminando desde la banqueta, te identificas en la caseta de vigilancia, cruzas el torniquete de la barda y en recepción te registras con tu nombre. Te dan una **credencial de visitante** con tu nombre y la foto de tu robot, que abre las puertas del recorrido. Luego un guía te lleva por la oficina, NOC/SOC, firewall, MDF, sala fría (pasillo frío, piso técnico, aire de precisión), UPS, planta de emergencia y respaldos: 14 paradas, cada una con una explicación corta y otra detallada. Es para un jugador, sin servidor, y sirve de tutorial. |
 | 🕵️ **Intruso** | El modo original: uno de los robots es un hacker que sabotea desde dentro; hay que descubrirlo leyendo los logs. |
 | 🛡️ **Defensa** | Todos son admins y cooperan contra ataques externos (actor `INTERNET`) que llegan en oleadas cada vez más seguidas. Ganan si resisten el turno; pierden si comprometen 3 servidores o vence un ataque crítico. |
 
+- Pantalla de bienvenida y menú para elegir modo. En la sala de espera el host puede cambiar entre Intruso y Defensa, y cualquiera puede **salir** de la sala (a mitad de partida pide confirmar) y volver al menú.
+- Exterior del site: calle, banquetas, barda perimetral con caseta y torniquete, estacionamiento, condensadoras del aire acondicionado, planta de emergencia y un parque con árboles.
+- **Ciclo de día y noche** (un día completo dura 25 min): de día sol, cielo azul y nubes; de noche cielo estrellado y luna low-poly, con postes y luces encendidas. El sol no atraviesa el techo: adentro alumbran las lámparas.
+- Vista isométrica o en primera persona (tecla `V`).
 - Salas de un centro de datos real: Recepción y oficina, NOC / SOC, MDF / Red, Sala fría (dos filas de racks con pasillo frío, piso técnico y aires de precisión) y Energía y respaldos (UPS y planta de emergencia).
 - Fichas «¿Sabías que?»: con `E` sobre cualquier equipo (rack, CRAC, UPS, torniquete…) aparece qué es, en corto y en detalle.
 - Lobby con código de sala, multijugador en tiempo real (WebSocket) y bots que completan la sala hasta 4.
@@ -26,7 +30,7 @@ Demo local jugable de principio a fin, con **3 modos**:
 - Reuniones con log de red, chat y votación; pantalla final con las pistas que delataban al hacker.
 - Bots que caminan, hacen tareas, arreglan sabotajes, reportan y opinan en la reunión (heurística; Bedrock pendiente).
 
-Pendiente: despliegue en AWS (Lambda + API Gateway WebSocket + DynamoDB + Amplify) y bots con Amazon Bedrock.
+Pendiente: despliegue en AWS (Lambda + API Gateway WebSocket + DynamoDB + Amplify), bots con Amazon Bedrock y sonidos.
 
 ## Cómo jugar
 
@@ -75,7 +79,12 @@ npm --prefix server test
 ## Estructura
 
 ```
-client/          Vite + Three.js (escena, UI, red)
+client/          Vite + Three.js
+  src/scene/     Mapa, edificio, exterior, cielo, cámaras y carga de modelos
+  src/ui/        Bienvenida, lobby, HUD, tareas, reuniones, visita guiada y credencial
+  src/data/      Textos de las fichas «¿Sabías que?» y paradas de la visita
+  src/player/    Controles, robots y jugadores remotos
+  src/net/       Cliente WebSocket
   public/models/ Modelos .glb (robot y props)
 server/
   handlers/      Handlers de WebSocket (los mismos que irán a Lambda)
