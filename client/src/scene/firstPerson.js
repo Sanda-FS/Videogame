@@ -7,7 +7,7 @@ const SENSITIVITY = 0.0024;
 const MAX_PITCH = 1.1;
 
 export function createFirstPerson({ canvas, eyeHeight }) {
-  const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 80);
+  const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 320); // lejos: se ven el cielo y las nubes
   camera.rotation.order = 'YXZ';
   let yaw = 0;
   let pitch = 0;
@@ -34,6 +34,9 @@ export function createFirstPerson({ canvas, eyeHeight }) {
     },
     setYaw(v) {
       yaw = v;
+    },
+    setPitch(v) {
+      pitch = THREE.MathUtils.clamp(v, -MAX_PITCH, MAX_PITCH);
     },
     enable(startYaw) {
       active = true;
