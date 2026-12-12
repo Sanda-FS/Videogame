@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import {
   ROOMS, PROPS, WALL_H, WALL_T, BOUNDS, MEETING_TABLE, DOOR_OPENING,
   wallBoxes, wallTiles, wallJoints, footprint,
-  EQUIPMENT, RACKS, COLD_AISLE, NOC_SCREEN, ENTRANCE, ENTRANCE_BLOCK,
+  EQUIPMENT, RACKS, COLD_AISLE, NOC_SCREEN, ENTRANCE, ENTRANCE_BLOCK, TURNSTILE_BLOCK,
 } from './mapData.js';
 import { cloneWithOwnMaterials, findMaterial, instanceModel } from './assets.js';
+import { buildExterior } from './exterior.js';
+import { buildOverhead } from './overhead.js';
 
 // Arma el mapa con los modelos de Blender (assets/blender/, ver loadAssets).
 
@@ -14,17 +16,13 @@ export function buildWorld(scene, assets) {
   const interactables = [];
   const colliders = wallBoxes();
   const entranceBlock = { ...ENTRANCE_BLOCK };
-  colliders.push(entranceBlock);
+  const turnstileBlock = { ...TURNSTILE_BLOCK };
+  colliders.push(entranceBlock, turnstileBlock);
 
-  // Suelo exterior
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(200, 200),
-    new THREE.MeshStandardMaterial({ color: '#dfe6ec', roughness: 1 }),
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.11;
-  ground.receiveShadow = true;
-  scene.add(ground);
+  // Exterior: pasto, calle, barda con caseta, estacionamiento, parque (exterior.js)
+  const exterior = buildExterior(scene);
+  colliders.push(...exterior.colliders);
+  interactables.push(...exterior.interactables);
 
   // Pisos: una losa de 2×2 m por casilla, teñida según el cuarto (instanciado)
   // La sala fría usa piso técnico elevado (piso_tecnico.glb) si existe.
@@ -32,8 +30,16 @@ export function buildWorld(scene, assets) {
   const raised = [];
   for (const room of ROOMS) {
     const list = room.id === 'servidores' && assets.piso_tecnico ? raised : tiles;
-    for (let x = room.x1 + 1; x < room.x2; x += 2) {
-      for (let z = room.z1 + 1; z < room.z2; z += 2) list.push({ x, z, color: list === raised ? '#ffffff' : room.floor });
+    // Losas de 2 m; si el cuarto mide un número impar de metros (oficina y NOC miden 15),
+    // la última columna es media losa (escala 0.5 en X) para no dejar un hueco junto a la pared.
+    for (let x0 = room.x1; x0 < room.x2; x0 += 2) {
+      const sx = Math.min(2, room.x2 - x0) / 2;
+      const x = x0 + sx;
+      for (let z = room.z1 + 1; z < room.z2; z += 2) {
+        // Piso técnico girado 90°: la fila perforada corre a lo largo de X, así queda una justo
+        // en el pasillo frío (z = -5) y entre filas queda losa lisa para el rótulo del cuarto.
+        list.push(list === raised ? { x, z, sx, rotY: Math.PI / 2, color: '#ffffff' } : { x, z, sx, color: room.floor });
+      }
     }
   }
   scene.add(instanceModel(assets.piso, tiles));
@@ -60,6 +66,7 @@ export function buildWorld(scene, assets) {
         rotY: t.rotY,
         open: 0,
         near: false,
+        entrance,
         locked: entrance, // la entrada principal se abre solo al llegar en la Visita
       });
     }
@@ -96,8 +103,10 @@ export function buildWorld(scene, assets) {
 
   // Etiqueta en el piso + rack de cada cuarto
   for (const room of ROOMS) {
-    const label = floorLabel(room.name.toUpperCase());
-    label.position.set((room.x1 + room.x2) / 2, 0.01, room.z1 + 2.6);
+    const at = LABEL_AT[room.id];
+    const label = floorLabel(room.name.toUpperCase(), at?.halo);
+    label.position.set((room.x1 + room.x2) / 2, 0.012, at?.z ?? room.z1 + 2.6);
+    if (at?.scale) label.scale.setScalar(at.scale);
     scene.add(label);
 
     const s = room.server;
@@ -171,14 +180,15 @@ export function buildWorld(scene, assets) {
   // ---------- Equipos del site (modelo o caja provisional) ----------
   let turnstile = null;
   for (const e of EQUIPMENT) {
-    const obj = assets[e.model] ? cloneWithOwnMaterials(assets[e.model]) : placeholderBox(e);
+    const obj = assets[e.model] ? cloneWithOwnMaterials(assets[e.model]) : e.model === 'tablero' ? buildPanel(e) : placeholderBox(e);
     obj.position.set(e.x, 0, e.z);
     obj.rotation.y = e.rotY;
+    if (e.scaleY) obj.scale.y = e.scaleY;
     obj.userData.statusMaterial = findMaterial(obj, 'StatusLight');
     scene.add(obj);
     if (!e.walkThrough) colliders.push(footprint(e.x, e.z, e.w, e.d, e.rotY));
     interactables.push({ kind: 'equipment', id: e.id, roomId: e.room, object: obj, label: INFO_LABEL[e.info] ?? e.id, reach: Math.max(e.w, e.d) / 2, info: e.info });
-    if (e.model === 'torniquete') turnstile = { object: obj, left: obj.getObjectByName('Gate_L'), right: obj.getObjectByName('Gate_R'), open: 0 };
+    if (e.model === 'torniquete') turnstile = { object: obj, left: obj.getObjectByName('Gate_L'), right: obj.getObjectByName('Gate_R'), open: 0, locked: true };
   }
 
   // ---------- Pantalla del NOC: se redibuja desde main.js con datos en vivo ----------
@@ -192,15 +202,42 @@ export function buildWorld(scene, assets) {
   scene.add(noc);
   interactables.push({ kind: 'equipment', id: 'NOC', roomId: 'soc', object: noc, label: 'Pantalla del NOC', reach: 1.2, info: 'noc' });
 
+  const unblock = (box) => {
+    const i = colliders.indexOf(box);
+    if (i >= 0) colliders.splice(i, 1);
+  };
   // Visita: abre la entrada principal (quita la tapa y desbloquea la puerta)
   const openEntrance = () => {
-    const i = colliders.indexOf(entranceBlock);
-    if (i >= 0) colliders.splice(i, 1);
-    for (const d of doors) if (d.locked) d.locked = false;
+    unblock(entranceBlock);
+    for (const d of doors) if (d.entrance) d.locked = false;
+  };
+  // Visita: el guardia de la caseta libera el torniquete perimetral
+  const openTurnstile = () => {
+    unblock(turnstileBlock);
+    if (turnstile) turnstile.locked = false;
+  };
+  // Visita: las puertas interiores solo abren con credencial. Mientras no la tengas,
+  // cada puerta tiene una tapa (una puerta cerrada no tiene colisión propia).
+  const badgeBlocks = [];
+  const lockInteriorDoors = () => {
+    for (const d of doors) {
+      if (d.entrance || d.locked) continue;
+      d.locked = true;
+      d.badge = true;
+      const alongX = Math.abs(Math.cos(d.rotY)) > 0.5;
+      const block = { x: d.x, z: d.z, w: alongX ? 1.2 : 0.3, d: alongX ? 0.3 : 1.2 };
+      badgeBlocks.push(block);
+      colliders.push(block);
+    }
+  };
+  const unlockBadgeDoors = () => {
+    badgeBlocks.splice(0).forEach(unblock);
+    for (const d of doors) if (d.badge) d.locked = false;
   };
 
   return {
-    walls, doors, interactables, colliders, racks, turnstile, openEntrance,
+    walls, doors, interactables, colliders, racks, turnstile, openEntrance, openTurnstile, lockInteriorDoors, unlockBadgeDoors,
+    fpOnly: [...exterior.fpOnly, buildOverhead(scene)],
     noc: { canvas: nocCanvas, ctx: nocCanvas.getContext('2d'), texture: nocTexture },
     // Dispositivo intruso: se pega al frente de un rack durante el sabotaje S_ROGUE
     makeDevice: () => (assets.dispositivo ? cloneWithOwnMaterials(assets.dispositivo) : deviceBox()),
@@ -280,9 +317,16 @@ function prepareFade(piece) {
   }
 }
 
+// Rótulos de cuarto que no van en el lugar de siempre (z1 + 2.6). En la sala fría ese lugar
+// queda debajo de la fila A de racks: el rótulo va entre la fila B y la pared sur, sobre la
+// franja de losas lisas del piso técnico y lo bastante lejos de la pared para verse en iso.
+const LABEL_AT = {
+  servidores: { z: -2.3, scale: 0.85, halo: true },
+};
+
 const INFO_LABEL = {
   crac: 'Aire de precisión (CRAC)', ups: 'UPS y baterías', generador: 'Planta de emergencia',
-  recepcion: 'Recepción', torniquete: 'Torniquete de acceso',
+  recepcion: 'Recepción', torniquete: 'Torniquete de acceso', ats: 'Tablero de transferencia (ATS)',
 };
 
 // Caja provisional para un equipo cuyo modelo todavía no existe.
@@ -295,6 +339,30 @@ function placeholderBox(e) {
   const light = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.02), new THREE.MeshStandardMaterial({ name: 'StatusLight', color: '#3ad7c4', emissive: '#3ad7c4', emissiveIntensity: 0.8 }));
   light.position.set(e.w * 0.3, e.h * 0.8, e.d / 2 + 0.01);
   g.add(box, light);
+  return g;
+}
+
+// Tablero eléctrico (ATS): gabinete gris de dos puertas con pantalla, luces y aviso.
+function buildPanel(e) {
+  const g = new THREE.Group();
+  const m = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...extra });
+  const add = (w, h, d, material, x, y, z) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+    b.position.set(x, y, z);
+    b.castShadow = true;
+    b.receiveShadow = true;
+    g.add(b);
+    return b;
+  };
+  add(e.w, e.h, e.d, m(e.color), 0, e.h / 2, 0);
+  add(e.w + 0.04, 0.08, e.d + 0.04, m('#2f343b'), 0, 0.04, 0); // zoclo
+  add(0.012, e.h - 0.2, 0.01, m('#8d969f'), 0, e.h / 2, e.d / 2 + 0.004); // junta entre puertas
+  for (const x of [-0.08, 0.08]) add(0.025, 0.16, 0.03, m('#2f343b'), x, e.h * 0.55, e.d / 2 + 0.015); // manijas
+  add(0.26, 0.16, 0.012, m('#10161c', { emissive: '#1e6b61', emissiveIntensity: 0.6 }), -0.3, e.h * 0.72, e.d / 2 + 0.006);
+  const warn = add(0.16, 0.14, 0.008, m('#ffb84d'), 0.3, e.h * 0.72, e.d / 2 + 0.004);
+  warn.castShadow = false;
+  const lights = new THREE.MeshStandardMaterial({ name: 'StatusLight', color: '#39d6c3', emissive: '#39d6c3', emissiveIntensity: 1.5 });
+  for (const x of [-0.38, -0.3, -0.22]) add(0.04, 0.04, 0.012, lights, x, e.h * 0.62, e.d / 2 + 0.006);
   return g;
 }
 
@@ -311,7 +379,7 @@ function deviceBox() {
 export function updateTurnstile(t, positions, dt) {
   if (!t?.left || !t?.right) return;
   const o = t.object.position;
-  const near = positions.some((p) => Math.abs(p.x - o.x) < 0.9 && Math.abs(p.z - o.z) < 1.1);
+  const near = !t.locked && positions.some((p) => Math.abs(p.x - o.x) < 0.9 && Math.abs(p.z - o.z) < 1.1);
   t.open = near ? Math.min(1, t.open + dt * 4) : Math.max(0, t.open - dt * 2.5);
   const k = t.open * t.open * (3 - 2 * t.open);
   t.left.rotation.y = k * (Math.PI / 2);
@@ -353,22 +421,30 @@ export function updateDoors(doors, positions, dt) {
   }
 }
 
-function floorLabel(text) {
+// halo = contorno claro para que se lea sobre losas de dos tonos (piso técnico)
+function floorLabel(text, halo = false) {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 128;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = 'rgba(31,42,55,0.28)';
   ctx.font = 'bold 76px system-ui, Segoe UI, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  if (halo) {
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 14;
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.strokeText(text, 512, 64);
+  }
+  ctx.fillStyle = halo ? 'rgba(31,42,55,0.42)' : 'rgba(31,42,55,0.28)';
   ctx.fillText(text, 512, 64);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(8, 1),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
+    // polygonOffset: en primera persona, de lejos, 1 cm sobre el piso no basta y parpadea
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
   );
   mesh.rotation.x = -Math.PI / 2;
   return mesh;
@@ -409,12 +485,14 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+const SUN_OFFSET = new THREE.Vector3(-8, 20, 10);
+
 export function buildLights(scene) {
   const hemi = new THREE.HemisphereLight('#ffffff', '#c9d3dd', 1.6);
   scene.add(hemi);
 
   const sun = new THREE.DirectionalLight('#fff6ea', 2.2);
-  sun.position.set(-8, 20, 10);
+  sun.position.copy(SUN_OFFSET);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   const s = sun.shadow.camera;
@@ -427,6 +505,24 @@ export function buildLights(scene) {
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.02;
   sun.shadow.radius = 4;
-  scene.add(sun);
-  return { sun, hemi };
+  scene.add(sun, sun.target);
+
+  // La zona con sombra (≈ 38 × 32 m) sigue al jugador, así también hay sombras afuera.
+  // El centro se redondea a un texel del mapa de sombras para que no tiemblen al caminar.
+  const axisX = new THREE.Vector3();
+  const axisY = new THREE.Vector3();
+  new THREE.Matrix4().lookAt(SUN_OFFSET, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)).extractBasis(axisX, axisY, new THREE.Vector3());
+  const texelX = (s.right - s.left) / sun.shadow.mapSize.x;
+  const texelY = (s.top - s.bottom) / sun.shadow.mapSize.y;
+  const center = new THREE.Vector3();
+  const follow = (pos) => {
+    const lx = pos.x * axisX.x + pos.z * axisX.z;
+    const ly = pos.x * axisY.x + pos.z * axisY.z;
+    center.set(pos.x, 0, pos.z)
+      .addScaledVector(axisX, Math.round(lx / texelX) * texelX - lx)
+      .addScaledVector(axisY, Math.round(ly / texelY) * texelY - ly);
+    sun.target.position.copy(center);
+    sun.position.copy(center).add(SUN_OFFSET);
+  };
+  return { sun, hemi, follow };
 }

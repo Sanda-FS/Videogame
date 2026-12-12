@@ -17,6 +17,24 @@ export async function loadRobotTemplate(url = '/models/robot.glb') {
   return gltf.scene;
 }
 
+// Carteles de nombre de todos los robots: main.js los separa en pantalla si se enciman.
+export const nameTags = new Set();
+export const NAME_TAG_Y = 1.4;
+
+// robot.glb: el bisel inclinado de la pantalla (material Dark, dentro de Head) cae justo en el
+// mismo plano que el chaflán de la frente (y + z = 0.545) y parpadeaba. Se le da prioridad de
+// profundidad al bisel: se ve como una orilla oscura fija. Llamar una vez sobre la plantilla.
+export function fixRobotTemplate(template) {
+  template.getObjectByName('Head')?.traverse((o) => {
+    if (!o.isMesh || o.material.name !== 'Dark' || o.material.polygonOffset) return;
+    o.material = o.material.clone();
+    o.material.polygonOffset = true;
+    o.material.polygonOffsetFactor = -1;
+    o.material.polygonOffsetUnits = -2;
+  });
+  return template;
+}
+
 export function createRobot(template, { color, name }) {
   const root = template.clone(true);
   root.traverse((o) => {
@@ -44,8 +62,9 @@ export function createRobot(template, { color, name }) {
 
   if (name) {
     const tag = textSprite(name, { bg: 'rgba(255,255,255,0.92)', fg: color, size: 34 });
-    tag.position.y = 1.4;
+    tag.position.y = NAME_TAG_Y;
     root.add(tag);
+    nameTags.add(tag);
   }
 
   let phase = Math.random() * Math.PI * 2;

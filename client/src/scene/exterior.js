@@ -1,0 +1,475 @@
+import * as THREE from 'three';
+import { BOOTH, SITE, TURNSTILE_BLOCK } from './mapData.js';
+import { tubePath } from './overhead.js';
+
+// Exterior del site, low-poly y con geometría de Three.js: pasto, banquetas, calle, barda
+// perimetral con caseta de vigilancia y torniquete, estacionamiento, condensadoras del aire
+// de precisión y un parque con árboles. Casi todo queda al sur y al este del edificio, que
+// es lo que alcanza la cámara isométrica (mira desde el sureste).
+// Las cosas sólidas agregan su caja a `colliders` (mismo formato que world.js: {x, z, w, d}).
+
+const C = {
+  grass: '#b9d59e',
+  concrete: '#dcd8d0',
+  path: '#e6dfcf',
+  asphalt: '#80878f',
+  line: '#f7f5ef',
+  yellow: '#f2c14e',
+  wall: '#f3f0eb',
+  dark: '#2f343b',
+  metal: '#b4bbc4',
+  fence: '#6c7880',
+  glass: '#a9c3cf',
+  wood: '#d9bc92',
+  trunk: '#8d6b4f',
+  leaves: ['#8cbc6f', '#77aa60', '#a1c983', '#6e9f62', '#93b86a'],
+  bush: ['#7fb366', '#8fc273', '#71a35d'],
+  light: '#fff3c4',
+  red: '#e5484d',
+};
+
+const mats = new Map();
+function mat(color, opts = {}) {
+  const key = color + JSON.stringify(opts);
+  if (!mats.has(key)) mats.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true, ...opts }));
+  return mats.get(key);
+}
+
+function mesh(geo, material, x = 0, y = 0, z = 0, { shadow = true } = {}) {
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x, y, z);
+  m.castShadow = shadow;
+  m.receiveShadow = true;
+  return m;
+}
+
+const box = (w, h, d, color, x, y, z, opts) => mesh(new THREE.BoxGeometry(w, h, d), mat(color), x, y, z, opts);
+
+// Generador pseudoaleatorio con semilla: el parque sale igual cada vez.
+function rng(seed) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function buildExterior(scene) {
+  const group = new THREE.Group();
+  group.name = 'Exterior';
+  scene.add(group);
+  const colliders = [];
+  const interactables = [];
+  const fpOnly = []; // se ve solo en primera persona (techo de la caseta)
+  const solid = (x, z, w, d) => colliders.push({ x, z, w, d });
+
+  // ---------- Suelo ----------
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshStandardMaterial({ color: C.grass, roughness: 1 }));
+  grass.rotation.x = -Math.PI / 2;
+  grass.position.y = -0.03;
+  grass.receiveShadow = true;
+  group.add(grass);
+
+  // Losas: cajas delgadas con la cara de arriba en `top`. Ninguna se encima con otra del
+  // mismo nivel (así no hay parpadeo); el asfalto queda 8 mm abajo de la banqueta.
+  const slab = (x1, x2, z1, z2, top, color) => {
+    const m = mesh(new THREE.BoxGeometry(x2 - x1, 0.06, z2 - z1), mat(color, { flatShading: false }), (x1 + x2) / 2, top - 0.03, (z1 + z2) / 2, { shadow: false });
+    group.add(m);
+    return m;
+  };
+  const CONCRETE = 0;
+  const ASPHALT = -0.008;
+  // Banqueta alrededor del edificio (el piso del edificio llega a x = ±15, z = ±10)
+  slab(-16.2, -13.5, 10, 11.2, CONCRETE, C.concrete);
+  slab(-6.5, 16.2, 10, 11.2, CONCRETE, C.concrete);
+  slab(-16.2, 16.2, -11.2, -10, CONCRETE, C.concrete);
+  slab(-16.2, -15, -10, 10, CONCRETE, C.concrete);
+  slab(15, 16.2, -10, 10, CONCRETE, C.concrete);
+  // Plaza de la entrada y andador hasta el torniquete
+  slab(-13.5, -6.5, 10, 13, CONCRETE, C.concrete);
+  slab(-11.4, -8.6, 13, SITE.fenceZ + 0.1, CONCRETE, C.concrete);
+  // Banquetas de la calle (la de este lado se corta en la entrada de autos)
+  slab(-80, -6, SITE.fenceZ + 0.1, SITE.streetZ1, CONCRETE, C.concrete);
+  slab(-2, 80, SITE.fenceZ + 0.1, SITE.streetZ1, CONCRETE, C.concrete);
+  slab(-80, 80, SITE.streetZ2, SITE.streetZ2 + 2, CONCRETE, C.concrete);
+  // Calle, entrada de autos y estacionamiento
+  slab(-80, 80, SITE.streetZ1, SITE.streetZ2, ASPHALT, C.asphalt);
+  slab(-6, -2, 19.5, SITE.streetZ1, ASPHALT, C.asphalt);
+  slab(-6, 14, 12.5, 19.5, ASPHALT, C.asphalt);
+  // Andadores del parque
+  slab(14, 21.4, 15.2, 16.8, CONCRETE, C.path);
+  slab(16.2, 21.4, 5.2, 6.8, CONCRETE, C.path);
+  slab(21.4, 23, -16, 16.8, CONCRETE, C.path);
+
+  // ---------- Pintura en el piso ----------
+  const paint = (x, z, w, d, color, y = ASPHALT + 0.002) => {
+    const p = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, d),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
+    );
+    p.rotation.x = -Math.PI / 2;
+    p.position.set(x, y, z);
+    p.receiveShadow = true;
+    group.add(p);
+  };
+  for (let x = -0.8; x <= 13.7; x += 2.4) paint(x, 14.95, 0.1, 4.5, C.line); // cajones
+  for (let x = -78; x < 78; x += 4) paint(x + 1, (SITE.streetZ1 + SITE.streetZ2) / 2, 2, 0.14, C.yellow); // línea central
+  for (let x = -11.25; x <= -8.7; x += 0.85) paint(x, (SITE.streetZ1 + SITE.streetZ2) / 2, 0.45, SITE.streetZ2 - SITE.streetZ1 - 0.4, C.line); // cebra
+
+  // ---------- Barda perimetral ----------
+  const bars = [];
+  const posts = [];
+  const fence = (x1, z1, x2, z2) => {
+    const len = Math.hypot(x2 - x1, z2 - z1);
+    const ux = (x2 - x1) / len;
+    const uz = (z2 - z1) / len;
+    for (let a = 0.09; a < len; a += 0.18) bars.push([x1 + ux * a, z1 + uz * a]);
+    const n = Math.max(1, Math.round(len / 2.5));
+    for (let i = 0; i <= n; i++) posts.push([x1 + ((x2 - x1) * i) / n, z1 + ((z2 - z1) * i) / n]);
+    const rotY = Math.atan2(uz, ux);
+    for (const y of [0.12, 1.72]) {
+      const rail = box(len, 0.05, 0.05, C.fence, (x1 + x2) / 2, y, (z1 + z2) / 2);
+      rail.rotation.y = -rotY;
+      group.add(rail);
+    }
+    const alongX = Math.abs(ux) > 0.5;
+    solid((x1 + x2) / 2, (z1 + z2) / 2, alongX ? len : 0.2, alongX ? 0.2 : len);
+  };
+  const F = SITE.fenceZ;
+  fence(-30, F, BOOTH.x - BOOTH.w / 2, F);
+  fence(BOOTH.x + BOOTH.w / 2, F, TURNSTILE_BLOCK.x - 0.55, F);
+  fence(TURNSTILE_BLOCK.x + 0.55, F, -6.6, F);
+  fence(-1.8, F, 32, F);
+  fence(SITE.minX, SITE.minZ, SITE.minX, F);
+  fence(SITE.maxX, SITE.minZ, SITE.maxX, F);
+  fence(SITE.minX, SITE.minZ, SITE.maxX, SITE.minZ);
+  group.add(instanced(new THREE.BoxGeometry(0.035, 1.7, 0.035).translate(0, 0.85, 0), mat(C.fence), bars.map(([x, z]) => ({ x, z }))));
+  group.add(instanced(new THREE.BoxGeometry(0.09, 1.9, 0.09).translate(0, 0.95, 0), mat(C.dark), posts.map(([x, z]) => ({ x, z }))));
+  // Límites invisibles de la banqueta y la calle (no se puede salir del mapa)
+  solid(-30, 26.5, 0.4, 13);
+  solid(32, 26.5, 0.4, 13);
+  solid(1, 33, 62, 0.4);
+
+  // Pluma de la entrada de autos: también tapa el paso a pie (los peatones van por el torniquete)
+  group.add(box(0.32, 1.05, 0.32, C.yellow, -6.4, 0.525, F));
+  group.add(box(0.1, 0.8, 0.1, C.dark, -1.95, 0.4, F));
+  for (let i = 0; i < 6; i++) group.add(box(0.72, 0.08, 0.08, i % 2 ? C.line : C.red, -6.2 + 0.36 + i * 0.72, 0.92, F));
+  solid(-4.2, F, 4.8, 0.3);
+
+  // ---------- Caseta de vigilancia (el guardia verifica tu cita y libera el torniquete) ----------
+  const booth = new THREE.Group();
+  booth.position.set(BOOTH.x, 0, BOOTH.z);
+  const bw = BOOTH.w;
+  const bd = BOOTH.d;
+  const T = 0.12;
+  const glassMat = new THREE.MeshStandardMaterial({ color: C.glass, roughness: 0.15, transparent: true, opacity: 0.32, depthWrite: false });
+  // zoclo, cristal y dintel en los cuatro lados. Los lados este y oeste van entre el norte y
+  // el sur (sin encimarse) y los postes sobresalen 1 cm: ninguna cara comparte plano con otra.
+  const sides = [[bw - 0.02, T, 0, bd / 2 - T / 2], [bw - 0.02, T, 0, -bd / 2 + T / 2], [T, bd - 2 * T, bw / 2 - T / 2, 0], [T, bd - 2 * T, -bw / 2 + T / 2, 0]];
+  for (const [w, d, x, z] of sides) {
+    booth.add(box(w, 0.8, d, C.wall, x, 0.4, z));
+    booth.add(box(w, 0.28, d, C.wall, x, 2.31, z));
+    const geo = w > d ? new THREE.BoxGeometry(w - 0.02, 1.37, d * 0.4) : new THREE.BoxGeometry(w * 0.4, 1.37, d - 0.02);
+    const g = mesh(geo, glassMat, x, 1.485, z, { shadow: false });
+    booth.add(g);
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) booth.add(box(0.16, 2.47, 0.16, C.dark, (sx * (bw - 0.14)) / 2, 1.235, (sz * (bd - 0.14)) / 2));
+  booth.add(box(0.8, 2.1, 0.05, C.dark, 0.55, 1.05, -bd / 2 - 0.01)); // puerta (lado del predio)
+  booth.add(box(1.1, 0.05, 0.36, C.wood, 0, 0.82, bd / 2 + 0.16)); // repisa de la ventanilla (lado de la calle)
+  booth.add(box(1.7, 0.6, 0.5, C.wood, 0, 0.3, 0.5)); // escritorio del guardia (a la altura de los robots)
+  booth.add(box(0.5, 0.32, 0.05, C.dark, -0.4, 0.78, 0.6)); // monitor de cámaras
+  const roof = box(bw + 0.5, 0.14, bd + 0.5, C.dark, 0, 2.52, 0);
+  roof.visible = false;
+  booth.add(roof);
+  fpOnly.push(roof);
+  const sign = labelPlane('VIGILANCIA', 1.6, 0.22, '#1f2a37', '#ffffff');
+  sign.position.set(0, 2.31, bd / 2 + 0.006);
+  booth.add(sign);
+  booth.add(cctv(bw / 2 - 0.1, 2.48, bd / 2 - 0.1, Math.PI / 4));
+  group.add(booth);
+  solid(BOOTH.x, BOOTH.z, BOOTH.w, BOOTH.d);
+  interactables.push({ kind: 'equipment', id: 'CASETA', roomId: null, object: booth, label: 'Caseta de vigilancia', reach: 1.3, info: 'caseta' });
+
+  // Letrero del site, en la banqueta
+  const monument = new THREE.Group();
+  monument.add(box(3.4, 1.0, 0.36, C.dark, 0, 0.5, 0));
+  const text = labelPlane('CENTRO DE DATOS', 3.1, 0.42, null, '#ffffff', 'Visitas: regístrate en la caseta');
+  text.position.set(0, 0.55, 0.186);
+  monument.add(text);
+  monument.position.set(-18.5, 0, 21.55);
+  group.add(monument);
+  solid(-18.5, 21.55, 3.4, 0.4);
+
+  // Cámaras de seguridad en las esquinas del edificio que dan a la calle
+  group.add(cctv(15.12, 2.3, 10.12, Math.PI / 4), cctv(-15.12, 2.3, 10.12, -Math.PI / 4));
+
+  // ---------- Condensadoras del aire de precisión (patio de equipos, lado este) ----------
+  slab(16.6, 18.4, -8.2, -0.8, 0.06, C.concrete);
+  solid(17.5, -4.5, 1.8, 7.4);
+  let middle = null;
+  for (const z of [-7, -4.5, -2]) {
+    const unit = new THREE.Group();
+    unit.add(box(1.1, 0.95, 1.7, '#e8eef4', 0, 0.06 + 0.475, 0));
+    for (const fz of [-0.42, 0.42]) {
+      unit.add(mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.03, 16), mat(C.dark), 0, 1.025, fz));
+      unit.add(mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 8), mat(C.metal), 0, 1.04, fz));
+    }
+    for (let i = 0; i < 5; i++) unit.add(box(0.02, 0.05, 1.5, C.metal, 0.56, 0.25 + i * 0.14, 0)); // rejilla
+    const led = box(0.02, 0.05, 0.1, '#39d6c3', -0.56, 0.85, 0.6, { shadow: false });
+    led.material = new THREE.MeshStandardMaterial({ name: 'StatusLight', color: '#39d6c3', emissive: '#39d6c3', emissiveIntensity: 1.5 });
+    unit.add(led);
+    unit.position.set(17.5, 0, z);
+    group.add(unit);
+    if (z === -4.5) middle = unit;
+  }
+  interactables.push({ kind: 'equipment', id: 'CONDENSADORAS', roomId: null, object: middle, label: 'Condensadoras del aire de precisión', reach: 1.2, info: 'condensadores' });
+  // Refrigerante: sale de la pared este a 2.3-2.4 m (viene por el techo desde los CRAC de la
+  // sala fría, ver overhead.js), corre pegado a la pared y baja a cada condensadora.
+  const insul = mat('#2f343b');
+  const copper = mat('#c98a5a', { metalness: 0.6, roughness: 0.4 });
+  // Dos líneas: aislada (negra, arriba y pegada a la pared) y de cobre (abajo y más afuera).
+  // Cada una baja a su propia altura y a su propio lado de la unidad: no se cruzan.
+  const lines = [
+    { y: 2.4, m: insul, r: 0.04, wx: 15.28, dz: 0.38, low: 0.66 },
+    { y: 2.28, m: copper, r: 0.025, wx: 15.44, dz: 0.62, low: 0.48 },
+  ];
+  for (const l of lines) {
+    const zs = [-7, -4.5, -2].map((z) => z + l.dz);
+    group.add(tubePath([[15.0, l.y, -9.84], [l.wx, l.y, -9.84], [l.wx, l.y, zs[zs.length - 1]]], l.r, l.m));
+    for (const z of zs) group.add(tubePath([[l.wx, l.y, z], [l.wx, l.low, z], [16.95, l.low, z]], l.r, l.m));
+  }
+  solid(15.33, -5.4, 0.46, 9.0);
+
+  // ---------- Patio de energía (lado norte, detrás del cuarto de energía) ----------
+  // Luz normal: CFE → transformador → tubo enterrado → tablero ATS (adentro) → UPS → racks.
+  // Si se va la luz, el ATS cambia a la planta de emergencia (la planta está en world.js,
+  // EQUIPMENT GEN-1, con su tanque de diésel aquí al lado).
+  slab(-15.6, -8.6, -14.5, -11.7, CONCRETE, C.concrete);
+  const tank = new THREE.Group();
+  const shell = mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.7, 14), mat('#e9edf1'), 0, 0.58, 0);
+  shell.rotation.x = Math.PI / 2;
+  tank.add(shell);
+  for (const z of [-0.55, 0.55]) tank.add(box(0.7, 0.2, 0.12, C.dark, 0, 0.1, z));
+  const diesel = labelPlane('DIÉSEL', 0.7, 0.2, '#d9a441', '#1f2a37');
+  diesel.position.set(0.425, 0.62, 0);
+  diesel.rotation.y = Math.PI / 2;
+  tank.add(diesel);
+  tank.position.set(-14.8, 0, -13.3);
+  group.add(tank);
+  solid(-14.8, -13.3, 0.9, 1.8);
+  group.add(tubePath([[-14.38, 0.25, -13.3], [-13.6, 0.25, -13.3]], 0.02, mat(C.dark))); // línea de combustible
+
+  const trafo = new THREE.Group();
+  trafo.add(box(1.3, 1.25, 1.1, '#6f9a78', 0, 0.625, 0));
+  trafo.add(box(1.36, 0.06, 1.16, '#5c8466', 0, 1.28, 0));
+  for (let i = -2; i <= 2; i++) trafo.add(box(0.16, 0.9, 0.03, '#5c8466', 0.73, 0.6, i * 0.2)); // aletas de enfriamiento
+  const warn = labelPlane('ALTO VOLTAJE', 0.9, 0.16, '#ffb84d', '#1f2a37');
+  warn.position.set(0, 0.95, 0.553);
+  trafo.add(warn);
+  trafo.position.set(-9.8, 0, -13.2);
+  group.add(trafo);
+  solid(-9.8, -13.2, 1.4, 1.2);
+  interactables.push({ kind: 'equipment', id: 'TRAFO', roomId: null, object: trafo, label: 'Transformador (luz de la CFE)', reach: 0.8, info: 'transformador' });
+
+  // Tubos (conduit) de la planta y del transformador hasta el tablero ATS
+  const conduit = mat('#8d969f');
+  group.add(tubePath([[-12.95, 0.07, -12.85], [-12.95, 0.07, -9.95]], 0.06, conduit));
+  group.add(tubePath([[-9.8, 0.07, -12.6], [-9.8, 0.07, -11.5], [-12.3, 0.07, -11.5], [-12.3, 0.07, -9.95]], 0.06, conduit));
+  for (const [x, z] of [[-15.5, -11.8], [-8.7, -11.8], [-11.2, -11.8]]) group.add(mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.9, 8), mat(C.yellow), x, 0.45, z)); // postes de protección
+
+  // ---------- Estacionamiento: algunos autos ----------
+  const cars = [
+    { x: 0.4, color: '#5b8def', rot: 0 },
+    { x: 2.8, color: '#f4f1ea', rot: Math.PI },
+    { x: 7.6, color: '#e76f51', rot: 0 },
+    { x: 12.4, color: '#2a9d8f', rot: 0 },
+  ];
+  for (const c of cars) {
+    const car = buildCar(c.color);
+    car.position.set(c.x, 0, 14.95);
+    car.rotation.y = c.rot;
+    group.add(car);
+    solid(c.x, 14.95, 1.9, 4.2);
+  }
+
+  // ---------- Bancas y postes de luz ----------
+  for (const z of [-10, -2, 10]) {
+    const bench = buildBench();
+    bench.position.set(20.75, 0, z);
+    bench.rotation.y = Math.PI / 2; // mira al andador (+X)
+    group.add(bench);
+    solid(20.75, z, 0.55, 1.6);
+  }
+  const lamps = [[-11.75, 14.4], [-11.75, 17.6], [-8.25, 16.0], [-21, 22.2], [3, 22.2], [17, 22.2], [23.5, -12], [23.5, 0], [23.5, 12], [16.6, 9]];
+  for (const [x, z] of lamps) {
+    group.add(buildLamp(x, z));
+    solid(x, z, 0.25, 0.25);
+  }
+
+  // ---------- Arbustos junto a la fachada sur y la plaza ----------
+  const bushes = [];
+  for (let x = -5.6; x <= 15.6; x += 1.5) bushes.push({ x, z: 11.85 });
+  for (let x = -16.2; x <= -14; x += 1.2) bushes.push({ x, z: 11.85 });
+  for (const z of [13.6, 15.2, 16.8, 18.4]) bushes.push({ x: -12.25, z }, { x: -7.75, z });
+  const rnd = rng(7);
+  const bushT = bushes.map((b, i) => ({ ...b, rotY: rnd() * 6, s: 0.8 + rnd() * 0.45, color: C.bush[i % C.bush.length] }));
+  group.add(instanced(new THREE.IcosahedronGeometry(0.5, 0).scale(1, 0.72, 1).translate(0, 0.3, 0), mat('#ffffff'), bushT));
+  for (const b of bushT) solid(b.x, b.z, 0.75 * b.s, 0.75 * b.s);
+
+  // ---------- Árboles ----------
+  const trees = scatterTrees(rng(2026));
+  const round = trees.filter((t) => t.kind === 0);
+  const pine = trees.filter((t) => t.kind === 1);
+  const trunkMat = mat(C.trunk);
+  const leafMat = mat('#ffffff');
+  group.add(instanced(new THREE.CylinderGeometry(0.1, 0.15, 1.2, 6).translate(0, 0.6, 0), trunkMat, round.map((t) => ({ ...t, color: null }))));
+  group.add(instanced(new THREE.IcosahedronGeometry(1, 0).scale(0.95, 1.05, 0.95).translate(0, 1.85, 0), leafMat, round));
+  group.add(instanced(new THREE.CylinderGeometry(0.09, 0.13, 0.7, 6).translate(0, 0.35, 0), trunkMat, pine.map((t) => ({ ...t, color: null }))));
+  group.add(instanced(new THREE.ConeGeometry(0.95, 1.5, 7).translate(0, 1.3, 0), leafMat, pine));
+  group.add(instanced(new THREE.ConeGeometry(0.68, 1.15, 7).translate(0, 2.1, 0), leafMat, pine));
+  // Solo chocan los que están donde se puede caminar (dentro de la barda o junto a la calle)
+  for (const t of trees) if (t.z < 34) solid(t.x, t.z, 0.4 * t.s, 0.4 * t.s);
+
+  return { colliders, interactables, fpOnly };
+}
+
+// Árboles repartidos con una distancia mínima entre ellos, fuera de caminos y construcciones.
+function scatterTrees(rand) {
+  const keepOut = [
+    [-17.6, 17.6, -12.6, 12.6], // edificio y su banqueta
+    [-12.8, -7.2, 12.4, 20.6], // plaza y andador
+    [-7, 15, 12, 23], // estacionamiento y entrada de autos
+    [16, 19.6, -9, 0.2], // condensadoras
+    [-16.8, -7.4, -15.6, -10.8], // patio de energía
+    [13.6, 24, 4.4, 7.6], [13.6, 22, 14.4, 17.6], [20.4, 24, -17, 17.6], // andadores del parque
+    [-15.8, -10.6, 17.6, 21.6], // caseta
+    [-21, -16, 20, 23], // letrero
+    [-90, 90, 18.8, 33.6], // barda sur, banquetas y calle
+  ];
+  const zones = [
+    { x1: -25, x2: 27, z1: -19, z2: 18.6, gap: 2.5, weight: 5 }, // dentro del predio
+    { x1: -45, x2: 45, z1: 34, z2: 52, gap: 3.2, weight: 3 }, // del otro lado de la calle
+    { x1: 29, x2: 50, z1: -35, z2: 18.6, gap: 3.4, weight: 2 }, // más allá de la barda este
+    { x1: -50, x2: -27, z1: -35, z2: 18.6, gap: 3.4, weight: 1 },
+    { x1: -27, x2: 29, z1: -40, z2: -21, gap: 3.4, weight: 1 },
+  ];
+  const fenceLines = (x, z) => Math.abs(x + 26) < 1 || Math.abs(x - 28) < 1 || Math.abs(z + 20) < 1;
+  const trees = [];
+  for (const zone of zones) {
+    const tries = zone.weight * 260;
+    for (let i = 0; i < tries; i++) {
+      const x = zone.x1 + rand() * (zone.x2 - zone.x1);
+      const z = zone.z1 + rand() * (zone.z2 - zone.z1);
+      if (keepOut.some(([a, b, c, d]) => x > a && x < b && z > c && z < d)) continue;
+      if (fenceLines(x, z)) continue;
+      if (trees.some((t) => Math.hypot(t.x - x, t.z - z) < zone.gap)) continue;
+      const kind = rand() < 0.62 ? 0 : 1;
+      trees.push({ x, z, kind, rotY: rand() * Math.PI * 2, s: 0.8 + rand() * 0.5, color: C.leaves[Math.floor(rand() * C.leaves.length)] });
+    }
+  }
+  return trees;
+}
+
+// Muchas copias de una geometría: [{ x, z, rotY?, s?, color? }]
+function instanced(geo, material, list) {
+  const inst = new THREE.InstancedMesh(geo, material, Math.max(1, list.length));
+  inst.count = list.length;
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  const color = new THREE.Color();
+  list.forEach((t, i) => {
+    q.setFromAxisAngle(up, t.rotY ?? 0);
+    const s = t.s ?? 1;
+    m.compose(new THREE.Vector3(t.x, 0, t.z), q, new THREE.Vector3(s, s, s));
+    inst.setMatrixAt(i, m);
+    if (t.color) inst.setColorAt(i, color.set(t.color));
+  });
+  if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+  inst.castShadow = true;
+  inst.receiveShadow = true;
+  return inst;
+}
+
+function buildCar(color) {
+  const car = new THREE.Group();
+  car.add(box(1.8, 0.55, 4.1, color, 0, 0.6, 0));
+  car.add(box(1.56, 0.5, 2.1, '#3d4f5c', 0, 1.12, -0.25));
+  car.add(box(1.6, 0.07, 1.9, color, 0, 1.4, -0.25));
+  for (const sx of [-1, 1]) {
+    car.add(box(0.32, 0.12, 0.04, C.light, sx * 0.6, 0.68, 2.06, { shadow: false }));
+    car.add(box(0.32, 0.1, 0.04, C.red, sx * 0.6, 0.7, -2.06, { shadow: false }));
+    for (const sz of [-1.3, 1.3]) {
+      const wheel = mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.24, 10), mat(C.dark), sx * 0.82, 0.33, sz);
+      wheel.rotation.z = Math.PI / 2;
+      car.add(wheel);
+    }
+  }
+  return car;
+}
+
+function buildBench() {
+  const b = new THREE.Group();
+  b.add(box(1.5, 0.06, 0.45, C.wood, 0, 0.45, 0));
+  b.add(box(1.5, 0.32, 0.05, C.wood, 0, 0.72, -0.21));
+  for (const x of [-0.62, 0.62]) b.add(box(0.06, 0.45, 0.42, C.dark, x, 0.225, 0));
+  return b;
+}
+
+function buildLamp(x, z) {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.CylinderGeometry(0.05, 0.07, 3.2, 8), mat(C.dark), 0, 1.6, 0));
+  g.add(box(0.5, 0.1, 0.22, C.dark, 0.18, 3.22, 0));
+  const bulb = box(0.4, 0.03, 0.16, C.light, 0.2, 3.155, 0, { shadow: false });
+  bulb.material = new THREE.MeshStandardMaterial({ color: C.light, emissive: C.light, emissiveIntensity: 0.6 });
+  g.add(bulb);
+  g.position.set(x, 0, z);
+  return g;
+}
+
+// Cámara de vigilancia: soporte + cuerpo + lente, apuntando hacia rotY.
+function cctv(x, y, z, rotY) {
+  const g = new THREE.Group();
+  g.add(box(0.06, 0.18, 0.06, C.dark, 0, -0.09, 0, { shadow: false }));
+  const body = box(0.14, 0.13, 0.32, '#f4f6f8', 0, -0.2, 0.12, { shadow: false });
+  body.rotation.x = 0.35;
+  g.add(body);
+  const lens = mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 10), mat(C.dark), 0, -0.26, 0.29, { shadow: false });
+  lens.rotation.x = Math.PI / 2 + 0.35;
+  g.add(lens);
+  g.position.set(x, y, z);
+  g.rotation.y = rotY;
+  return g;
+}
+
+// Placa con texto (letreros). bg = null deja el fondo transparente.
+function labelPlane(text, w, h, bg, fg, sub = null) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = Math.round((1024 * h) / w) * (sub ? 2 : 1);
+  const ctx = canvas.getContext('2d');
+  if (bg) {
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  ctx.fillStyle = fg;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const main = sub ? canvas.height * 0.36 : canvas.height * 0.7;
+  ctx.font = `800 ${Math.round(main)}px system-ui, Segoe UI, sans-serif`;
+  ctx.fillText(text, 512, sub ? canvas.height * 0.33 : canvas.height / 2, 980);
+  if (sub) {
+    ctx.globalAlpha = 0.8;
+    ctx.font = `600 ${Math.round(canvas.height * 0.2)}px system-ui, Segoe UI, sans-serif`;
+    ctx.fillText(sub, 512, canvas.height * 0.75, 980);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return new THREE.Mesh(
+    new THREE.PlaneGeometry(w, sub ? h * 2 : h),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: !bg }),
+  );
+}

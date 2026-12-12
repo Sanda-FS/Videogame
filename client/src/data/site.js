@@ -2,17 +2,29 @@
 // recorrido del Modo Visita. Se muestra al interactuar con los equipos y en la visita.
 
 export const INFO = {
+  caseta: {
+    title: 'Caseta de vigilancia',
+    short: 'El primer filtro está afuera: un guardia revisa que tengas cita antes de dejarte pasar la barda.',
+    detail:
+      'Los centros de datos tienen barda perimetral, cámaras que graban las 24 horas y una sola entrada para personas. Las visitas se agendan con anticipación: el guardia busca tu nombre en la lista del día y, si no estás, no entras. Desde la caseta también se vigilan las cámaras y se controla la pluma de los autos.',
+  },
   recepcion: {
     title: 'Recepción y registro de visitas',
-    short: 'Nadie entra sin identificarse: se registra quién eres, a quién visitas y a qué hora.',
+    short: 'Nadie entra sin identificarse: se registra quién eres, a qué vienes y a qué hora.',
     detail:
-      'En un centro de datos real, el primer filtro de seguridad es humano. El guardia compara tu identificación con una lista de visitas autorizadas, te toma foto y te da una credencial temporal que solo abre ciertas puertas. Todo queda en una bitácora: si algo pasa, se sabe quién estaba dentro.',
+      'En un centro de datos real te piden identificación, te toman foto y te dan una credencial temporal que solo abre las puertas que necesitas, y casi siempre acompañado. Todo queda en una bitácora: si algo pasa, se sabe quién estaba dentro, dónde y a qué hora. Al salir, la credencial se devuelve y se desactiva.',
   },
   torniquete: {
-    title: 'Torniquete de control de acceso',
-    short: 'Solo pasa una persona por tarjeta: así se evita que alguien se cuele detrás de otro.',
+    title: 'Torniquete perimetral',
+    short: 'Solo pasa una persona por vuelta: así nadie se cuela detrás de otro.',
     detail:
-      'Colarse detrás de alguien que sí tiene acceso se llama «tailgating» y es uno de los ataques físicos más comunes. Los torniquetes, las esclusas de doble puerta (mantrap) y las cámaras lo evitan. Cada paso con tarjeta queda en un log de accesos, igual que los logs de red.',
+      'Colarse detrás de alguien que sí tiene acceso se llama «tailgating» y es uno de los ataques físicos más comunes. Los torniquetes, las esclusas de doble puerta (mantrap) y las cámaras lo evitan. Cada paso queda en un log de accesos, igual que los logs de red.',
+  },
+  condensadores: {
+    title: 'Condensadoras del aire de precisión',
+    short: 'El calor que los servidores sueltan adentro sale aquí afuera, por estos ventiladores.',
+    detail:
+      'El aire de precisión (CRAC) enfría la sala, pero ese calor tiene que ir a algún lado: un refrigerante lo lleva por tubos hasta las condensadoras del patio, que lo sueltan al aire. Por eso están afuera, en un patio cercado y con unidades de sobra: si una falla, las demás aguantan la carga.',
   },
   oficina: {
     title: 'Oficina',
@@ -52,10 +64,23 @@ export const INFO = {
   },
   generador: {
     title: 'Planta de emergencia (generador)',
-    short: 'Un motor diésel que da energía por horas o días si la luz no regresa.',
+    short: 'Un motor diésel que da energía por horas o días si la luz no regresa. Va afuera: hace ruido, saca humo y necesita aire.',
     detail:
-      'Se prueba cada mes con carga real, porque un generador que no arranca el día del apagón no sirve de nada. Los centros de datos guardan combustible para 24 a 72 horas y tienen contratos de reabastecimiento de emergencia.',
+      'Se prueba cada mes con carga real, porque un generador que no arranca el día del apagón no sirve de nada. Junto a ella está su tanque de diésel, con combustible para 24 a 72 horas, y hay contratos de reabastecimiento de emergencia. Su cable llega por un tubo enterrado al tablero de transferencia (ATS) del cuarto de energía.',
   },
+  ats: {
+    title: 'Tablero de transferencia (ATS)',
+    short: 'Decide de dónde toma la luz el edificio: de la CFE o de la planta de emergencia.',
+    detail:
+      'Aquí llegan dos cables por tubos enterrados: el del transformador de la CFE y el de la planta. Si la luz normal falla, el ATS (Automatic Transfer Switch) arranca la planta y cambia la carga en segundos; mientras, la UPS sostiene todo con sus baterías. El camino completo es: CFE → transformador → ATS → UPS → racks (por la charola negra del techo).',
+  },
+  transformador: {
+    title: 'Transformador',
+    short: 'Baja el alto voltaje de la línea de la CFE al voltaje que usa el edificio.',
+    detail:
+      'Es la entrada de la luz normal. Un centro de datos grande suele tener dos acometidas de subestaciones distintas, para que una falla en la calle no deje sin energía al edificio. Por eso tiene aviso de alto voltaje y postes que lo protegen de los autos.',
+  },
+
   respaldo: {
     title: 'Respaldos: regla 3-2-1',
     short: '3 copias de tus datos, en 2 medios distintos, con 1 fuera del edificio.',
@@ -101,16 +126,26 @@ export const INFO = {
 };
 
 // Modo Visita: cada paso se muestra al llegar a su punto; goal = la siguiente parada.
+// action: 'turnstile' = el guardia libera el torniquete y la puerta principal;
+// 'register' = abre el registro de recepción y da la credencial (la meta aparece después).
 export const TOUR = [
   {
     title: 'Bienvenido al centro de datos',
-    short: 'Llegaste a la entrada. Antes de pasar hay que registrarse: camina a la recepción (el marcador del piso).',
+    short: 'Estás en la banqueta, afuera de la barda. Para entrar hay que pasar por la caseta de vigilancia: camina a la ventanilla (el marcador del piso).',
     detail:
-      'Un centro de datos guarda la información y los sistemas de muchas empresas: páginas web, correos, bancos, tiendas en línea. Por eso la seguridad empieza afuera: cámaras, bardas, guardias y una sola entrada controlada.',
-    goal: { x: -11.9, z: 8.3 },
+      'Un centro de datos guarda la información y los sistemas de muchas empresas: páginas web, correos, bancos, tiendas en línea. Por eso la seguridad empieza afuera, antes del edificio: barda perimetral, cámaras, guardias las 24 horas y una sola entrada para personas.',
+    goal: { x: -13.2, z: 21.6 },
   },
-  { info: 'recepcion', goal: { x: -10, z: 6.6 }, title: 'Recepción', short: 'El guardia revisó tu identificación y te dio una credencial de visitante. Pasa por el torniquete.' },
-  { info: 'torniquete', goal: { x: -6, z: 1.6 }, title: 'Torniquete', short: 'Tu credencial abrió el torniquete y quedó registrado en el log de accesos. Ve a la consola de correo de la oficina.' },
+  { info: 'caseta', action: 'turnstile', goal: { x: -10, z: 18.4 }, title: 'Caseta de vigilancia', short: 'El guardia encontró tu nombre en la lista de visitas del día y liberó el torniquete. Pasa por él.' },
+  { info: 'torniquete', goal: { x: -11.9, z: 8.3 }, title: 'Torniquete perimetral', short: 'Giró una sola vez y quedó en el log de accesos. Sigue el andador hasta la puerta principal y ve a recepción.' },
+  {
+    info: 'recepcion',
+    action: 'register',
+    goal: { x: -6, z: 1.6 },
+    title: 'Recepción',
+    short: 'Para darte tu credencial primero tienes que registrarte.',
+    done: 'Ya tienes tu credencial de visitante: solo abre las puertas del recorrido. Ve a la consola de correo de la oficina.',
+  },
   { info: 'oficina', goal: { x: 2.6, z: 1.4 }, title: 'Oficina', short: 'Aquí trabaja el personal. Sigue al NOC / SOC: la pantalla grande de la pared.' },
   { info: 'noc', goal: { x: 5.5, z: 1.6 }, title: 'NOC / SOC', short: 'La pantalla muestra temperatura, energía y alertas en vivo. Sigue a la consola del firewall.' },
   { info: 'firewall', goal: { x: 7.5, z: -8.4 }, title: 'Firewall', short: 'Cada conexión que entra o sale pasa por aquí. Sigue al cuarto de red (MDF), junto al switch.' },
@@ -118,7 +153,12 @@ export const TOUR = [
   { info: 'piso_tecnico', goal: { x: 0, z: -5 }, title: 'Sala fría', short: 'Bajo tus pies corre el aire frío. Párate en el pasillo frío, entre las dos filas de racks.' },
   { info: 'rack', goal: { x: -3.3, z: -8.3 }, title: 'Pasillo frío', short: 'Ve al aire de precisión (CRAC) del fondo.' },
   { info: 'crac', goal: { x: -7, z: -8.4 }, title: 'Aire de precisión', short: 'Sin él la sala se calentaría en minutos. Sigue al cuarto de energía: la UPS.' },
-  { info: 'ups', goal: { x: -13.2, z: -8.2 }, title: 'Energía', short: 'Si se va la luz, nada se apaga. Ahora la planta de emergencia.' },
-  { info: 'generador', goal: { x: -10, z: -8.5 }, title: 'Planta de emergencia', short: 'Por último, el rack de respaldos.' },
+  { info: 'ups', goal: { x: -12.6, z: -8.7 }, title: 'Energía', short: 'Si se va la luz, nada se apaga. Ahora ve al tablero gris de la pared: el ATS.' },
+  {
+    info: 'ats',
+    goal: { x: -10, z: -8.5 },
+    title: 'Tablero de transferencia',
+    short: 'Del otro lado de esta pared, afuera, están la planta de emergencia con su tanque de diésel y el transformador de la CFE: sus cables llegan aquí por tubos enterrados. Por último, el rack de respaldos.',
+  },
   { info: 'respaldo', goal: null, title: 'Respaldos', short: '¡Terminaste el recorrido! Ya sabes cómo funciona un centro de datos por dentro. ¿Lo defiendes?' },
 ];

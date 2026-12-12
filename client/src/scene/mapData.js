@@ -41,13 +41,19 @@ export const PROPS = [
 
 // Equipos del site (decoración con colisión e información). model = .glb opcional; si no
 // existe se dibuja una caja. info = clave en data/site.js. Igual que en server/game/botNav.js.
+// scaleY: los muebles a escala humana se achatan para los robots (miden 0.9 m): así el
+// mostrador y el torniquete no tapan la vista en primera persona.
 export const EQUIPMENT = [
   { id: 'CRAC-1', model: 'crac', info: 'crac', room: 'servidores', x: -3.3, z: -9.45, rotY: 0, w: 1.8, d: 0.9, h: 2.0, color: '#e8eef4' },
   { id: 'CRAC-2', model: 'crac', info: 'crac', room: 'servidores', x: 3.3, z: -9.45, rotY: 0, w: 1.8, d: 0.9, h: 2.0, color: '#e8eef4' },
   { id: 'UPS-1', model: 'ups', info: 'ups', room: 'respaldos', x: -7, z: -9.5, rotY: 0, w: 1.6, d: 0.8, h: 1.9, color: '#3b4656' },
-  { id: 'GEN-1', model: 'generador', info: 'generador', room: 'respaldos', x: -13.2, z: -9.4, rotY: 0, w: 2.0, d: 1.0, h: 1.4, color: '#d9a441' },
-  { id: 'RECEPCION', model: 'recepcion', info: 'recepcion', room: 'oficina', x: -13, z: 8.3, rotY: Math.PI / 2, w: 2.4, d: 0.9, h: 1.1, color: '#c8a77e' },
-  { id: 'TORNIQUETE', model: 'torniquete', info: 'torniquete', room: 'oficina', x: -10, z: 7.6, rotY: 0, w: 1.0, d: 0.4, h: 1.0, color: '#9aa6b2', walkThrough: true },
+  // La planta de emergencia va afuera (ruido, escape, diésel), detrás del cuarto de energía; su
+  // cable llega por tubo enterrado al tablero de transferencia (ATS), que va adentro.
+  { id: 'GEN-1', model: 'generador', info: 'generador', room: null, x: -12.6, z: -13.4, rotY: 0, w: 2.0, d: 1.0, h: 1.4, color: '#d9a441' },
+  { id: 'ATS-1', model: 'tablero', info: 'ats', room: 'respaldos', x: -12.6, z: -9.72, rotY: 0, w: 1.2, d: 0.4, h: 1.7, color: '#cfd6de' },
+  { id: 'RECEPCION', model: 'recepcion', info: 'recepcion', room: 'oficina', x: -13, z: 8.3, rotY: Math.PI / 2, w: 2.4, d: 0.9, h: 1.1, color: '#c8a77e', scaleY: 0.65 },
+  // Afuera, en la barda perimetral (control de acceso perimetral, junto a la caseta). Ver exterior.js.
+  { id: 'TORNIQUETE', model: 'torniquete', info: 'torniquete', room: null, x: -10, z: 20, rotY: 0, w: 1.0, d: 0.4, h: 1.0, color: '#9aa6b2', walkThrough: true, scaleY: 0.8 },
 ];
 
 // Racks de la sala fría: dos filas frente a frente con el pasillo frío en medio (z = -5).
@@ -63,8 +69,16 @@ export const NOC_SCREEN = { x: 2.6, z: 0.12, y: 1.55, w: 2.6, h: 1.3 };
 // Puerta principal: cerrada en las partidas (ENTRANCE_BLOCK tapa el hueco); se abre en la Visita.
 export const ENTRANCE = { x: -10, z: 10 };
 export const ENTRANCE_BLOCK = { x: -10, z: 10, w: 1.2, d: 0.3 };
-export const VISIT_SPAWN = { x: -10, z: 12.2 };
+// Visita: llegas a la banqueta, afuera de la barda; el guardia está en la caseta y la
+// recepcionista detrás del mostrador.
+export const VISIT_SPAWN = { x: -10, z: 21.7 };
 export const GUARD_SPOT = { x: -13.9, z: 8.3, rot: Math.PI / 2 };
+export const BOOTH = { x: -13.2, z: 20, w: 2.4, d: 2.0 }; // caseta de vigilancia
+export const BOOTH_GUARD = { x: -13.2, z: 19.75, rot: 0 };
+// Torniquete perimetral: cerrado hasta que el guardia lo libera (solo se llega en la Visita).
+export const TURNSTILE_BLOCK = { x: -10, z: 20, w: 1.1, d: 0.3 };
+// Barda del predio y calle (exterior.js)
+export const SITE = { minX: -26, maxX: 28, minZ: -20, fenceZ: 20, streetZ1: 22.5, streetZ2: 30.5 };
 
 // Huella en el suelo de algo rotado en múltiplos de 90°.
 export function footprint(x, z, w, d, rotY = 0) {

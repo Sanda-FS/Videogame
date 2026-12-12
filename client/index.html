@@ -55,6 +55,14 @@
 
       <div id="banner" class="hidden" role="status"></div>
 
+      <div id="badge" class="hidden" aria-label="Tu credencial de visitante">
+        <div class="badge-card">
+          <img id="badge-photo" alt="Foto de tu robot" />
+          <div id="badge-name"></div>
+        </div>
+        <div id="badge-status" class="hud-chip" role="status"></div>
+      </div>
+
 
       <div id="side-right">
         <section id="tour-panel" class="side-card hidden" aria-live="polite">
@@ -141,6 +149,33 @@
           </form>
         </section>
       </div>
+    </div>
+
+    <div id="register" class="overlay hidden">
+      <form class="card register-card" autocomplete="off" role="dialog" aria-modal="true" aria-labelledby="register-title">
+        <div class="info-kicker">Recepción · registro de visitantes</div>
+        <h2 id="register-title">Regístrate para entrar</h2>
+        <p class="subtitle">Todo el que entra queda en la bitácora: quién es, a qué viene y a qué hora.</p>
+        <div class="register-row">
+          <figure class="register-photo">
+            <img id="register-photo" alt="Foto de tu robot para la credencial" />
+            <figcaption>Foto para tu credencial</figcaption>
+          </figure>
+          <div class="register-fields">
+            <label for="register-name">Nombre</label>
+            <input id="register-name" maxlength="20" required />
+            <label for="register-reason">Motivo de la visita</label>
+            <select id="register-reason">
+              <option>Recorrido educativo</option>
+              <option>Entrevista de trabajo</option>
+              <option>Proveedor / mantenimiento</option>
+            </select>
+            <div class="register-time">Hora de entrada: <strong id="register-time">--:--</strong> <span>(se anota sola)</span></div>
+          </div>
+        </div>
+        <label class="register-check"><input type="checkbox" id="register-rules" required /> Seguiré a mi guía y no tocaré los equipos sin permiso.</label>
+        <button type="submit" class="primary">Registrarme y recibir mi credencial</button>
+      </form>
     </div>
 
     <div id="gameover" class="overlay hidden">
