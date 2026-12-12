@@ -56,14 +56,30 @@ export function buildWorld(scene, assets) {
     }
   }
 
-  // Postes en esquinas y uniones
+  // Postes en esquinas y uniones: tapan el hueco de 0.2 × 0.2 donde terminan dos tramos.
+  // Mismo perfil que la pared (cuerpo 0.2, zoclo y tapa 0.22) con 1 mm de diferencia: el
+  // cuerpo queda 1 mm adentro de las paredes y el zoclo y la tapa 1 mm afuera. Así ninguna
+  // cara comparte plano con otra (parpadeo) y no sobresale ningún escalón visible.
   const wallMat = findMaterial(assets.pared, 'Wall') ?? new THREE.MeshStandardMaterial({ color: '#f3f0eb' });
-  const postGeo = new THREE.BoxGeometry(WALL_T, WALL_H, WALL_T);
+  const darkMat = findMaterial(assets.pared, 'Dark') ?? new THREE.MeshStandardMaterial({ color: '#1f2a37' });
+  const metalMat = findMaterial(assets.pared, 'Metal') ?? new THREE.MeshStandardMaterial({ color: '#c9d3dd' });
+  const CAP_Y = WALL_H - 0.04; // la tapa de pared.glb va de 2.46 a 2.50
+  const postParts = [
+    // [ancho, desde, hasta, material]
+    [WALL_T - 0.002, 0, CAP_Y, wallMat],
+    [0.222, 0, 0.101, darkMat],
+    [0.222, CAP_Y - 0.001, WALL_H + 0.001, metalMat],
+  ].map(([w, y0, y1, mat]) => [new THREE.BoxGeometry(w, y1 - y0, w), mat, (y0 + y1) / 2]);
   for (const j of wallJoints()) {
-    const post = new THREE.Mesh(postGeo, wallMat.clone());
-    post.position.set(j.x, WALL_H / 2, j.z);
-    post.castShadow = true;
-    post.receiveShadow = true;
+    const post = new THREE.Group();
+    for (const [geo, mat, y] of postParts) {
+      const m = new THREE.Mesh(geo, mat.clone());
+      m.position.y = y;
+      m.castShadow = true;
+      m.receiveShadow = true;
+      post.add(m);
+    }
+    post.position.set(j.x, 0, j.z);
     prepareFade(post);
     scene.add(post);
     walls.push(post);
@@ -121,30 +137,77 @@ export function buildWorld(scene, assets) {
   return { walls, doors, interactables, colliders };
 }
 
-// Materiales propios y transparentes para poder desvanecer esta pieza sola.
-function prepareFade(piece) {
-  const mats = [];
-  piece.traverse((o) => {
-    if (!o.isMesh) return;
-    o.userData.fadeRoot = piece;
-    const list = Array.isArray(o.material) ? o.material : [o.material];
-    for (const m of list) {
-      m.transparent = true;
-      mats.push(m);
-    }
-  });
-  piece.userData.fadeMaterials = [...new Set(mats)];
-  piece.userData.fade = 1;
+// Desvanecido de paredes: un hueco suave alrededor del robot, calculado por píxel en el
+// shader. Así todas las piezas (tramos, postes, puertas) se desvanecen juntas y por igual,
+// sin bordes opacos entre una pieza y la de al lado. Solo afecta lo que queda entre la
+// cámara y el robot. main.js mueve estos valores cada cuadro (updateWallFade).
+export const wallFade = {
+  center: { value: new THREE.Vector2() }, // centro del hueco, en píxeles del lienzo
+  radius: { value: new THREE.Vector2(1, 1) }, // radios del hueco, en píxeles
+  depth: { value: 0 }, // profundidad (0..1) a partir de la cual ya no se desvanece
+  soft: { value: 0.001 }, // transición suave en profundidad
+  amount: { value: 0 }, // 0 = sin hueco; 0.75 = opacidad 0.25 en el centro
+};
+
+const FADE_PARS = /* glsl */ `
+uniform vec2 uFadeCenter;
+uniform vec2 uFadeRadius;
+uniform float uFadeDepth;
+uniform float uFadeSoft;
+uniform float uFadeAmount;
+`;
+const FADE_FRAGMENT = /* glsl */ `
+{
+  float fadeR = length((gl_FragCoord.xy - uFadeCenter) / uFadeRadius);
+  float fadeIn = 1.0 - smoothstep(0.55, 1.0, fadeR);
+  float fadeFront = smoothstep(0.0, uFadeSoft, uFadeDepth - gl_FragCoord.z);
+  diffuseColor.a *= 1.0 - uFadeAmount * fadeIn * fadeFront;
+}
+`;
+
+function addFade(m) {
+  if (m.userData.wallFade) return;
+  m.userData.wallFade = true;
+  m.side = THREE.FrontSide;
+  m.transparent = true; // siempre: con opacidad 1 se ve igual que opaca
+  m.depthWrite = true;
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uFadeCenter = wallFade.center;
+    shader.uniforms.uFadeRadius = wallFade.radius;
+    shader.uniforms.uFadeDepth = wallFade.depth;
+    shader.uniforms.uFadeSoft = wallFade.soft;
+    shader.uniforms.uFadeAmount = wallFade.amount;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${FADE_PARS}`)
+      .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>\n${FADE_FRAGMENT}`);
+  };
+  m.customProgramCacheKey = () => 'wallFade';
 }
 
-export function setFade(piece, opacity) {
-  for (const m of piece.userData.fadeMaterials) {
-    m.opacity = opacity;
-    m.depthWrite = opacity > 0.95;
-  }
+// Pasada previa de profundidad: cada malla de pared tiene una gemela que solo escribe
+// profundidad y se dibuja antes que todas las paredes (renderOrder 1 < 2). Al dibujar el
+// color, solo pasa la cara más cercana a la cámara: lo desvanecido se ve como una sola
+// capa, sin las caras internas (zoclo dentro del muro, extremos de cada tramo, postes).
+// Lo opaco (robots, muebles, piso) ya se dibujó antes y se ve a través.
+const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, depthWrite: true });
+const noRaycast = () => {};
+
+function prepareFade(piece) {
+  const meshes = [];
   piece.traverse((o) => {
-    if (o.isMesh) o.castShadow = opacity > 0.95;
+    if (o.isMesh) meshes.push(o);
   });
+  for (const o of meshes) {
+    o.userData.fadeRoot = piece;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) addFade(m);
+    o.renderOrder = 2;
+    const twin = new THREE.Mesh(o.geometry, depthOnly);
+    twin.renderOrder = 1;
+    twin.raycast = noRaycast;
+    twin.castShadow = false;
+    twin.receiveShadow = false;
+    o.add(twin); // hijo: sigue a las hojas de las puertas al moverse
+  }
 }
 
 // Abre las puertas cuando hay un robot cerca.

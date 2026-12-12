@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildWorld, buildLights, setFade, updateDoors } from './scene/world.js';
+import { buildWorld, buildLights, updateDoors, wallFade } from './scene/world.js';
 import { loadAssets } from './scene/assets.js';
 import { createIsoCamera } from './scene/camera.js';
 import { createFirstPerson, buildCeiling } from './scene/firstPerson.js';
@@ -508,24 +508,50 @@ function tick(now) {
   requestAnimationFrame(tick);
 }
 
+// Si alguna pared tapa al robot (rayos hacia la cámara a varias alturas), se abre en las
+// paredes un hueco suave a su alrededor (ver wallFade en world.js).
+const FADE_RAYS = [0.25, 0.6, 1.0]; // alturas desde las que se busca una pared que lo tape
+const FADE_RADIUS = new THREE.Vector2(1.2, 1.45); // radios del hueco en metros
+const FADE_FRONT = 0.25; // solo se desvanece lo que está al menos así de cerca de la cámara
+const fadePoint = new THREE.Vector3();
+const toCamera = new THREE.Vector3();
+const bufferSize = new THREE.Vector2();
+
 function updateWallFade(dt) {
-  const hits = new Set();
-  if (state.player && view === 'iso') {
-    iso.camera.getWorldDirection(camDir);
-    eye.copy(state.player.root.position).setY(0.6);
-    raycaster.set(eye, camDir.negate());
-    for (const h of raycaster.intersectObjects(world.walls, true)) {
-      hits.add(h.object.userData.fadeRoot ?? h.object);
+  const amount = wallFade.amount;
+  if (!state.player || view !== 'iso') {
+    amount.value = 0;
+    return;
+  }
+  const cam = iso.camera;
+  cam.getWorldDirection(camDir);
+  toCamera.copy(camDir).negate();
+  let hidden = false;
+  for (const y of FADE_RAYS) {
+    eye.copy(state.player.root.position).setY(y);
+    raycaster.set(eye, toCamera);
+    if (raycaster.intersectObjects(world.walls, true).length) {
+      hidden = true;
+      break;
     }
   }
-  const k = Math.min(1, dt * 10);
-  for (const wall of world.walls) {
-    const target = hits.has(wall) ? 0.25 : 1;
-    const prev = wall.userData.fade;
-    if (Math.abs(prev - target) < 0.005) continue;
-    wall.userData.fade = Math.abs(target - prev) < 0.01 ? target : prev + (target - prev) * k;
-    setFade(wall, wall.userData.fade);
-  }
+  const target = hidden ? 0.75 : 0; // 0.75 = opacidad 0.25 en el centro del hueco
+  amount.value += (target - amount.value) * Math.min(1, dt * 10);
+  if (Math.abs(target - amount.value) < 0.005) amount.value = target;
+  if (amount.value === 0) return;
+
+  renderer.getDrawingBufferSize(bufferSize);
+  const center = fadePoint.copy(state.player.root.position).setY(0.6).project(cam);
+  wallFade.center.value.set((center.x * 0.5 + 0.5) * bufferSize.x, (center.y * 0.5 + 0.5) * bufferSize.y);
+  const pxPerMeter = (bufferSize.y * cam.zoom) / (cam.top - cam.bottom);
+  wallFade.radius.value.copy(FADE_RADIUS).multiplyScalar(pxPerMeter);
+  // Profundidad (0..1) de un punto FADE_FRONT m delante del robot, y la transición
+  // de otros 0.3 m hacia la cámara
+  const depthAt = (dist) =>
+    fadePoint.copy(state.player.root.position).setY(0.6).addScaledVector(camDir, -dist).project(cam).z * 0.5 + 0.5;
+  const near = depthAt(FADE_FRONT);
+  wallFade.depth.value = near;
+  wallFade.soft.value = Math.max(1e-6, near - depthAt(FADE_FRONT + 0.3));
 }
 
 // S_WEB_DOWN: mientras la ventana está abierta, sigo sosteniendo la consola.
@@ -655,7 +681,7 @@ window.addEventListener('resize', () => {
   fp.resize();
 });
 
-if (import.meta.env.DEV) window.__game = { state, remotes, world, renderer, net, fp, setView: (v) => setView(v) };
+if (import.meta.env.DEV) window.__game = { state, remotes, world, renderer, net, fp, iso, setView: (v) => setView(v) };
 
 hud.room.textContent = 'Oficina';
 if (localStorage.getItem('intruso.view') === 'fp') setView('fp');
