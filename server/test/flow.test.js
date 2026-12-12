@@ -77,7 +77,15 @@ test('partida completa: tareas, secuestro, reporte, chat, voto y victoria', asyn
     assert.equal(JSON.stringify(roles[admin1]).includes('answer'), false, 'la respuesta no viaja al cliente');
 
     // Tarea: en el cuarto equivocado falla, en el correcto con respuesta mala falla, con la buena pasa
-    const task = roles[admin1].tasks.find((t) => t.room !== 'oficina'); // todos empiezan en la oficina
+    // Todos empiezan en la oficina; las tareas de terminal se validan por comando (sin respuesta fija)
+    let task = roles[admin1].tasks.find((t) => t.room !== 'oficina' && t.data.kind !== 'terminal');
+    if (!task) {
+      // Si le tocaron solo tareas de oficina o de terminal, le damos una de respuesta fija.
+      const { TASKS } = await import('../game/tasks.js');
+      const me = (await db.listPlayers(code)).find((p) => p.id === admin1);
+      await db.updatePlayer(code, admin1, { tasks: [...me.tasks, { id: 'T_FIREWALL', ...TASKS.T_FIREWALL.make(Math.random), done: false }] });
+      task = { id: 'T_FIREWALL', room: 'soc' };
+    }
     const stored = (await db.listPlayers(code)).find((p) => p.id === admin1).tasks.find((t) => t.id === task.id);
     clients[admin1].send('completeTask', { taskId: task.id, answer: stored.answer });
     assert.equal((await clients[admin1].next('taskResult')).ok, false, 'cuarto equivocado');
