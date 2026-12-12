@@ -114,7 +114,7 @@ test('partida completa: tareas, secuestro, reporte, chat, voto y victoria', asyn
     assert.equal(hijackLine.actor, 'BOT-???');
     const hackerIp = (await db.listPlayers(code)).find((p) => p.id === hackerId).ip;
     assert.equal(hijackLine.ip, hackerIp, 'muestra la IP real del hacker');
-    assert.ok(meeting.logs.some((l) => l.action === 'enter' && l.target === 'CUARTO-RED'), 'logs de movimiento');
+    assert.ok(meeting.logs.some((l) => l.action === 'enter' && l.target === 'MDF'), 'logs de movimiento');
 
     // Chat y votos (antes de terminar la discusión no se aceptan)
     clients[admin1].send('chat', { text: 'La IP del hijack es la de alguien...' });

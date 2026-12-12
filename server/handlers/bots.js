@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { MAX_PLAYERS, pickColor, spawnPoint } from '../game/rooms.js';
 import { botLabel, botIp } from '../game/logs.js';
 import { TASKS } from '../game/tasks.js';
-import { SABOTAGES } from '../game/sabotage.js';
+import { SABOTAGES, randomExternalIp } from '../game/sabotage.js';
 import { planPath, sampleAt, randomSpot, navRoomAt, STANDS, NAV_ROOMS } from '../game/botNav.js';
 import { sendToRoom, broadcastRoomState } from './broadcast.js';
 import {
@@ -107,6 +107,15 @@ export async function tickRoom(ctx, code) {
     await endSabotage(ctx, s, { fixed: false });
     if (await finishIfWon(ctx, code)) return;
     s = await loadRoom(ctx, code);
+  }
+  if (s.meta.mode === 'defensa') {
+    // Fin del turno: si resistieron, ganan.
+    if (await finishIfWon(ctx, code)) return;
+    // Director de ataques: un ataque externo a la vez.
+    if (!s.meta.sabotage && s.now >= (s.meta.nextAttackAt ?? Infinity)) {
+      await doSabotage(ctx, s, { external: true, ip: randomExternalIp() }, pick(Object.keys(SABOTAGES)));
+      s = await loadRoom(ctx, code);
+    }
   }
   await runBots(ctx, s);
 }
@@ -218,6 +227,13 @@ async function stepBot(ctx, s, bot) {
             return go(ctx, s, bot, pos, STANDS[other], { mode: 'goFix', sabotage: sab.type, consoleId: other });
           }
           return save(ctx, s, bot, pos);
+        }
+        if (sab.type === 'S_ROGUE' && b.consoleId !== sab.answer) {
+          // Aquí no está: revisa otro rack que no haya visto.
+          const seen = [...(b.searched ?? []), b.consoleId];
+          const left = SABOTAGES.S_ROGUE.consoles.filter((c) => !seen.includes(c));
+          const next = pick(left.length ? left : SABOTAGES.S_ROGUE.consoles);
+          return go(ctx, s, bot, pos, STANDS[next], { mode: 'goFix', sabotage: sab.type, consoleId: next, searched: seen, wait: between(800, 1600) });
         }
         b.mode = 'fix';
         b.until = now + between(2000, 3500);

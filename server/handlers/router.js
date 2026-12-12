@@ -1,3 +1,4 @@
+import { normalizeMode } from '../game/match.js';
 import { randomUUID } from 'node:crypto';
 import {
   MAX_PLAYERS,
@@ -43,6 +44,7 @@ const ACTIONS = {
     await db.putRoom({
       code,
       status: 'lobby',
+      mode: normalizeMode(msg.mode),
       hostId: playerId,
       createdAt: Date.now(),
       ttl: Math.floor(Date.now() / 1000) + 2 * 60 * 60,
