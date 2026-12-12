@@ -109,3 +109,33 @@ test('dispositivo intruso: se busca rack por rack; tarea de terminal acepta el c
     server.close();
   }
 });
+
+test('sala de espera: el anfitrión cambia el modo y salir libera la conexión', async () => {
+  const server = startDevServer(PORT + 2);
+  try {
+    const host = await client(PORT + 2);
+    host.send('createRoom', { nickname: 'Ana', mode: 'intruso' });
+    const created = await host.next('roomState');
+    const guest = await client(PORT + 2);
+    guest.send('joinRoom', { roomCode: created.code, nickname: 'Beto' });
+    await host.next('roomState', (m) => m.players.length === 2);
+
+    guest.send('setMode', { mode: 'defensa' });
+    assert.match((await guest.next('error')).message, /anfitrión/);
+    host.send('setMode', { mode: 'defensa' });
+    assert.equal((await guest.next('roomState', (m) => m.mode === 'defensa')).mode, 'defensa');
+
+    // El anfitrión sale: Beto queda de anfitrión; Ana puede crear otra sala con la misma conexión
+    host.send('leaveRoom');
+    assert.equal((await host.next('leftRoom')).code, created.code);
+    const after = await guest.next('roomState', (m) => m.players.length === 1);
+    assert.equal(after.hostId, after.you);
+    host.send('createRoom', { nickname: 'Ana', mode: 'visita' });
+    const again = await host.next('roomState', (m) => m.code !== created.code);
+    assert.equal(again.mode, 'intruso', 'visita no es un modo en línea');
+    host.close();
+    guest.close();
+  } finally {
+    server.close();
+  }
+});

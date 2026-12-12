@@ -1,0 +1,124 @@
+// Contenido educativo del centro de datos: qué es cada cosa (corto y detallado) y el
+// recorrido del Modo Visita. Se muestra al interactuar con los equipos y en la visita.
+
+export const INFO = {
+  recepcion: {
+    title: 'Recepción y registro de visitas',
+    short: 'Nadie entra sin identificarse: se registra quién eres, a quién visitas y a qué hora.',
+    detail:
+      'En un centro de datos real, el primer filtro de seguridad es humano. El guardia compara tu identificación con una lista de visitas autorizadas, te toma foto y te da una credencial temporal que solo abre ciertas puertas. Todo queda en una bitácora: si algo pasa, se sabe quién estaba dentro.',
+  },
+  torniquete: {
+    title: 'Torniquete de control de acceso',
+    short: 'Solo pasa una persona por tarjeta: así se evita que alguien se cuele detrás de otro.',
+    detail:
+      'Colarse detrás de alguien que sí tiene acceso se llama «tailgating» y es uno de los ataques físicos más comunes. Los torniquetes, las esclusas de doble puerta (mantrap) y las cámaras lo evitan. Cada paso con tarjeta queda en un log de accesos, igual que los logs de red.',
+  },
+  oficina: {
+    title: 'Oficina',
+    short: 'Aquí trabaja la gente, y aquí llegan los correos de phishing.',
+    detail:
+      'La mayoría de los ataques empiezan con una persona, no con una máquina: un correo falso que pide la contraseña o un archivo adjunto con malware. Por eso las empresas capacitan a su personal para revisar el remitente, desconfiar de la urgencia y reportar en lugar de dar clic.',
+  },
+  server_rack: {
+    title: 'Rack de servidores',
+    short: 'Un gabinete estándar de 19 pulgadas donde se atornillan servidores, switches y discos.',
+    detail:
+      'La altura de un rack se mide en unidades (1U = 4.45 cm); uno típico tiene 42U. Cada servidor tiene dos fuentes de poder conectadas a circuitos distintos (A y B), para que un corte de un lado no lo apague. Las luces del frente avisan si un disco o un ventilador fallan.',
+  },
+  rack: {
+    title: 'Fila de racks y pasillo frío',
+    short: 'Los racks se ponen en filas que se miran de frente: el aire frío entra por delante y sale caliente por detrás.',
+    detail:
+      'Este acomodo se llama pasillo frío / pasillo caliente. El aire frío sale por las losas perforadas del piso técnico al pasillo frío, los servidores lo aspiran por el frente y lo expulsan por atrás al pasillo caliente, de donde regresa al aire acondicionado. Mezclar los dos aires desperdicia energía y calienta los equipos.',
+  },
+  piso_tecnico: {
+    title: 'Piso técnico elevado',
+    short: 'Un piso de losas removibles a unos 60 cm del suelo real: abajo corren el aire frío y los cables.',
+    detail:
+      'Debajo del piso técnico viaja el aire frío que empuja el aire de precisión, además de bandejas de cables eléctricos y de datos. Las losas perforadas se colocan solo en el pasillo frío, justo frente a los servidores que necesitan enfriarse.',
+  },
+  crac: {
+    title: 'Aire de precisión (CRAC)',
+    short: 'Mantiene la sala entre 18 y 27 °C y controla la humedad, las 24 horas.',
+    detail:
+      'Un CRAC (Computer Room Air Conditioner) no es un aire acondicionado de casa: trabaja sin parar, controla la humedad (muy seca genera estática, muy húmeda condensa agua) y siempre hay unidades de sobra (redundancia N+1). Si falla y nadie reacciona, en pocos minutos los servidores se apagan solos para no quemarse.',
+  },
+  ups: {
+    title: 'UPS y banco de baterías',
+    short: 'Si se va la luz, las baterías mantienen todo encendido mientras arranca el generador.',
+    detail:
+      'La UPS (Uninterruptible Power Supply) está siempre entre la red eléctrica y los servidores, así que un corte no se nota ni un milisegundo. Sus baterías aguantan solo unos minutos: lo suficiente para que el generador diésel arranque y tome la carga a través de un interruptor de transferencia automática (ATS).',
+  },
+  generador: {
+    title: 'Planta de emergencia (generador)',
+    short: 'Un motor diésel que da energía por horas o días si la luz no regresa.',
+    detail:
+      'Se prueba cada mes con carga real, porque un generador que no arranca el día del apagón no sirve de nada. Los centros de datos guardan combustible para 24 a 72 horas y tienen contratos de reabastecimiento de emergencia.',
+  },
+  respaldo: {
+    title: 'Respaldos: regla 3-2-1',
+    short: '3 copias de tus datos, en 2 medios distintos, con 1 fuera del edificio.',
+    detail:
+      'Un respaldo que nunca se ha probado restaurar no es un respaldo. Contra el ransomware se usan copias inmutables o desconectadas de la red, porque el atacante intenta borrar los respaldos antes de cifrar los datos.',
+  },
+  switch: {
+    title: 'Switch y cableado estructurado (MDF)',
+    short: 'El cuarto principal de telecomunicaciones: de aquí sale la red a todo el edificio.',
+    detail:
+      'El MDF (Main Distribution Frame) concentra los switches principales y la llegada de los proveedores de internet. Los cables se etiquetan y se ordenan por colores y VLANs (redes virtuales que separan, por ejemplo, la red de oficina de la de servidores). Un cable mal conectado puede tirar un servicio entero.',
+  },
+  router: {
+    title: 'Router de borde',
+    short: 'Conecta la red de la empresa con internet y decide por dónde viaja cada paquete.',
+    detail:
+      'Herramientas como ping y nslookup ayudan a diagnosticar: ping comprueba si un equipo responde y cuánto tarda; nslookup traduce un nombre (como un sitio web) a su dirección IP. Casi siempre hay dos proveedores de internet distintos, por si uno falla.',
+  },
+  firewall: {
+    title: 'Firewall',
+    short: 'Decide qué conexiones pueden entrar y salir, puerto por puerto.',
+    detail:
+      'La regla de oro es negar todo y abrir solo lo necesario: por ejemplo HTTPS (443) al público y SSH (22) solo desde la red interna. Servicios viejos sin cifrado, como telnet (23), nunca deberían estar abiertos a internet.',
+  },
+  noc: {
+    title: 'NOC / SOC: el centro de monitoreo',
+    short: 'Pantallas que muestran en tiempo real la temperatura, la energía, la red y las alertas de seguridad.',
+    detail:
+      'El NOC (Network Operations Center) vigila que todo funcione; el SOC (Security Operations Center) busca ataques en los logs. Trabajan 24/7 con turnos, y cada alerta sigue un procedimiento: detectar, contener, erradicar, recuperar y documentar lo aprendido.',
+  },
+  terminal: {
+    title: 'Consola de administración',
+    short: 'Desde aquí los administradores entran a los servidores Linux por SSH.',
+    detail:
+      'Casi todos los servidores de internet usan Linux. Los administradores trabajan con comandos: systemctl maneja servicios, df y du muestran el espacio en disco, top muestra qué consume la CPU y crontab programa tareas automáticas (que un atacante también puede usar para volver a entrar).',
+  },
+  emergencia: {
+    title: 'Botón de emergencia',
+    short: 'Convoca a todo el equipo a una reunión para revisar los logs juntos.',
+    detail:
+      'En un incidente real se abre un «cuarto de guerra»: el equipo se reúne, comparte lo que sabe y decide qué contener primero. Revisar los logs con calma es la forma de encontrar al responsable.',
+  },
+};
+
+// Modo Visita: cada paso se muestra al llegar a su punto; goal = la siguiente parada.
+export const TOUR = [
+  {
+    title: 'Bienvenido al centro de datos',
+    short: 'Llegaste a la entrada. Antes de pasar hay que registrarse: camina a la recepción (el marcador del piso).',
+    detail:
+      'Un centro de datos guarda la información y los sistemas de muchas empresas: páginas web, correos, bancos, tiendas en línea. Por eso la seguridad empieza afuera: cámaras, bardas, guardias y una sola entrada controlada.',
+    goal: { x: -11.9, z: 8.3 },
+  },
+  { info: 'recepcion', goal: { x: -10, z: 6.6 }, title: 'Recepción', short: 'El guardia revisó tu identificación y te dio una credencial de visitante. Pasa por el torniquete.' },
+  { info: 'torniquete', goal: { x: -6, z: 1.6 }, title: 'Torniquete', short: 'Tu credencial abrió el torniquete y quedó registrado en el log de accesos. Ve a la consola de correo de la oficina.' },
+  { info: 'oficina', goal: { x: 2.6, z: 1.4 }, title: 'Oficina', short: 'Aquí trabaja el personal. Sigue al NOC / SOC: la pantalla grande de la pared.' },
+  { info: 'noc', goal: { x: 5.5, z: 1.6 }, title: 'NOC / SOC', short: 'La pantalla muestra temperatura, energía y alertas en vivo. Sigue a la consola del firewall.' },
+  { info: 'firewall', goal: { x: 7.5, z: -8.4 }, title: 'Firewall', short: 'Cada conexión que entra o sale pasa por aquí. Sigue al cuarto de red (MDF), junto al switch.' },
+  { info: 'switch', goal: { x: 3.4, z: -5 }, title: 'MDF / Cuarto de red', short: 'De aquí sale la red a todo el edificio. Entra a la sala fría.' },
+  { info: 'piso_tecnico', goal: { x: 0, z: -5 }, title: 'Sala fría', short: 'Bajo tus pies corre el aire frío. Párate en el pasillo frío, entre las dos filas de racks.' },
+  { info: 'rack', goal: { x: -3.3, z: -8.3 }, title: 'Pasillo frío', short: 'Ve al aire de precisión (CRAC) del fondo.' },
+  { info: 'crac', goal: { x: -7, z: -8.4 }, title: 'Aire de precisión', short: 'Sin él la sala se calentaría en minutos. Sigue al cuarto de energía: la UPS.' },
+  { info: 'ups', goal: { x: -13.2, z: -8.2 }, title: 'Energía', short: 'Si se va la luz, nada se apaga. Ahora la planta de emergencia.' },
+  { info: 'generador', goal: { x: -10, z: -8.5 }, title: 'Planta de emergencia', short: 'Por último, el rack de respaldos.' },
+  { info: 'respaldo', goal: null, title: 'Respaldos', short: '¡Terminaste el recorrido! Ya sabes cómo funciona un centro de datos por dentro. ¿Lo defiendes?' },
+];

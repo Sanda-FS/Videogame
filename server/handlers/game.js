@@ -480,7 +480,7 @@ export const GAME_ACTIONS = {
         role: null, tasks: [], alive: true, frozenUntil: 0, room: 'oficina', brain: null, x: seat.x, z: seat.z, rot: seat.rot,
       });
     }
-    await ctx.db.updateRoom(code, { status: 'lobby', meeting: null, sabotage: null, compromised: [], hackerId: null, round: 0 });
+    await ctx.db.updateRoom(code, { status: 'lobby', meeting: null, sabotage: null, compromised: [], hackerId: null, round: 0, wave: 0, endsAt: null, nextAttackAt: null });
     await ctx.db.clearLogs(code);
     await broadcastRoomState(ctx, code);
   },

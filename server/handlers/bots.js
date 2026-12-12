@@ -200,7 +200,9 @@ async function stepBot(ctx, s, bot) {
   }
 
   // Un admin que ve un sabotaje deja lo que hace y va a arreglarlo.
-  if (bot.role === 'admin' && sab && b.mode !== 'goFix' && b.mode !== 'fix') {
+  // En Defensa los bots tardan en reaccionar: los humanos tienen la primera oportunidad
+  // y los bots son el respaldo si nadie se mueve.
+  if (bot.role === 'admin' && sab && b.mode !== 'goFix' && b.mode !== 'fix' && now >= reactAt(s, bot, sab)) {
     return goFix(ctx, s, bot, pos);
   }
   if (now < (b.until ?? 0)) return save(ctx, s, bot, pos, done.length > 0);
@@ -309,6 +311,13 @@ async function decide(ctx, s, bot, pos) {
     return go(ctx, s, bot, pos, STANDS[task.id], { mode: 'goTask', taskId: task.id });
   }
   return go(ctx, s, bot, pos, randomSpot(pick(Object.keys(NAV_ROOMS))), { mode: 'wander', wait: between(1000, 3000) });
+}
+
+function reactAt(s, bot, sab) {
+  if (s.meta.mode !== 'defensa') return 0;
+  const bots = s.players.filter((p) => p.isBot);
+  const k = bots.length > 1 ? bots.indexOf(bot) / (bots.length - 1) : 0;
+  return sab.startedAt + SABOTAGES[sab.type].durationMs * (0.35 + 0.25 * k);
 }
 
 async function goFix(ctx, s, bot, pos) {

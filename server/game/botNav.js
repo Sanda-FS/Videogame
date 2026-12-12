@@ -60,7 +60,8 @@ const OBSTACLES = [
   { x1: -4.7, x2: -1.9, z1: -10, z2: -8.5 }, // CRAC-1
   { x1: 1.9, x2: 4.7, z1: -10, z2: -8.5 }, // CRAC-2
   { x1: -8.3, x2: -5.7, z1: -10, z2: -8.6 }, // UPS
-  { x1: -14.2, x2: -10.8, z1: 7.4, z2: 9.6 }, // mostrador de recepción
+  { x1: -13.7, x2: -12.3, z1: 7.0, z2: 9.6 }, // mostrador de recepción
+  { x1: -14.7, x2: -11.7, z1: -10, z2: -8.4 }, // planta de emergencia
 ];
 
 export function navRoomAt(x, z) {

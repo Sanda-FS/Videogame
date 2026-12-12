@@ -83,8 +83,22 @@ kbd {
   position: fixed;
   top: 16px;
   right: 16px;
-  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
+#leave-button {
+  margin-left: 6px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: #e9eef3;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+#leave-button:hover { background: #ffe1e1; color: #a12a2a; }
 #hud-sala strong { letter-spacing: 2px; }
 
 .overlay {
@@ -396,6 +410,27 @@ kbd {
   #progress .bar { width: 90px; }
 }
 
+/* Terminal Linux de las tareas */
+.term-live {
+  height: 210px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  margin-bottom: 0;
+  border-radius: 10px 10px 0 0;
+}
+.term-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 0;
+  border-top: 1px solid #2b3a4d;
+  border-radius: 0 0 10px 10px;
+  background: #1f2a37;
+  color: #8ff0d4;
+  padding: 10px 12px;
+  font-size: 14px;
+  outline: none;
+}
+
 /* Primera persona */
 #crosshair {
   position: fixed;
@@ -435,3 +470,112 @@ kbd {
   #hud-sala { top: 56px; left: 16px; right: auto; }
   #hud-interact { bottom: 24px; white-space: nowrap; }
 }
+
+/* ---------- Modos de juego (lobby) ---------- */
+.modes { display: grid; gap: 6px; }
+.card button.mode {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: 9px 12px;
+  border: 2px solid #dde4ea;
+  background: #f6f8fa;
+  font-weight: 400;
+}
+.card button.mode strong { font-size: 14px; }
+.card button.mode span { font-size: 12px; color: #5b6b7b; }
+.card button.mode.selected { border-color: var(--ok); background: #e9fbf8; }
+
+/* ---------- Defensa ---------- */
+#defense-hud { margin: -2px 0 8px; padding: 6px 10px; border-radius: 10px; background: #e9fbf8; font-weight: 700; line-height: 1.4; }
+#defense-hud.warn { background: #fff3df; }
+
+/* ---------- Fichas laterales: visita guiada y «¿Sabías que?» ---------- */
+#side-right {
+  position: absolute;
+  top: 64px;
+  right: 16px;
+  width: 330px;
+  display: grid;
+  gap: 10px;
+  pointer-events: none;
+}
+.side-card {
+  pointer-events: auto;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 4px 18px rgba(31, 42, 55, 0.16);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.side-card h3 { margin: 2px 0 6px; font-size: 16px; }
+.side-card p { margin: 0 0 8px; }
+.info-kicker { font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #1f9e8f; }
+#info-detail, #tour-detail { color: #3d4b5a; }
+.info-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.info-actions button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #e9eef3;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.info-actions button.primary { background: var(--ok); color: #0b3b36; }
+#tour-end { margin-top: 6px; }
+@media (max-width: 900px) {
+  #side-right { width: auto; left: 16px; top: auto; bottom: 64px; }
+}
+
+/* ---------- Bienvenida y regreso ---------- */
+.welcome-card { width: min(470px, 100%); gap: 12px; }
+.welcome-kicker { font-size: 12px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: #1f9e8f; }
+.welcome-card h1 { font-size: 32px; }
+.welcome-pitch { margin: 0; color: #3d4b5a; font-size: 15px; line-height: 1.5; }
+.welcome-list { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 10px; }
+.welcome-list li { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; color: #3d4b5a; line-height: 1.4; }
+.welcome-list li span { font-size: 22px; line-height: 1; }
+.welcome-list strong { display: block; color: var(--ink); }
+.card button.primary#welcome-start { padding: 13px; font-size: 16px; }
+.welcome-foot { margin: 0; text-align: center; font-size: 12px; color: #6b7a89; }
+.card button.link-back {
+  align-self: flex-start;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: #5b6b7b;
+  font-weight: 600;
+  font-size: 13px;
+}
+.card button.link-back:hover { color: var(--ink); }
+.note { margin: 0; padding: 8px 12px; border-radius: 10px; background: #e9fbf8; color: #145e55; font-size: 13px; font-weight: 600; }
+
+/* Sala de espera: modo */
+#room-mode { display: flex; padding: 4px; border-radius: 999px; background: var(--panel); box-shadow: 0 2px 10px rgba(31, 42, 55, 0.12); }
+#room-mode button {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #5b6b7b;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+#room-mode button.selected { background: var(--ok); color: #0b3b36; }
+#room-mode button:disabled { cursor: default; }
+#room-mode button:disabled:not(.selected) { opacity: 0.45; }
+#go-leave {
+  border: 0;
+  border-radius: 10px;
+  padding: 10px;
+  background: #e9eef3;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+#start-bar { flex-wrap: wrap; justify-content: center; max-width: calc(100% - 32px); }
+#start-bar button { white-space: nowrap; }

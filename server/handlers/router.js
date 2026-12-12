@@ -12,6 +12,7 @@ import { botLabel, botIp } from '../game/logs.js';
 import { broadcastRoomState } from './broadcast.js';
 import { GAME_ACTIONS, logRoomChange } from './game.js';
 import { BOT_ACTIONS } from './bots.js';
+import { removePlayer } from './disconnect.js';
 
 // Ruta $default de API Gateway WebSocket.
 // event: { requestContext: { connectionId }, body }
@@ -99,6 +100,26 @@ const ACTIONS = {
         .filter((p) => p.id !== me.id && p.connectionId)
         .map((p) => ctx.send(p.connectionId, payload)),
     );
+  },
+
+  // Salir de la sala sin cerrar la conexión (vuelve al menú).
+  async leaveRoom(_msg, connectionId, ctx) {
+    const conn = await ctx.db.getConn(connectionId);
+    if (!conn) return;
+    await removePlayer(ctx, connectionId);
+    await reply(ctx, connectionId, { type: 'leftRoom', code: conn.roomCode });
+  },
+
+  // El anfitrión cambia el modo mientras esperan en la sala.
+  async setMode(msg, connectionId, ctx) {
+    const { db } = ctx;
+    const conn = await db.getConn(connectionId);
+    if (!conn) return;
+    const meta = await db.getRoom(conn.roomCode);
+    if (!meta || meta.hostId !== conn.playerId) return reply(ctx, connectionId, { type: 'error', message: 'Solo el anfitrión cambia el modo' });
+    if (meta.status !== 'lobby') return reply(ctx, connectionId, { type: 'error', message: 'El modo se cambia antes de iniciar' });
+    await db.updateRoom(conn.roomCode, { mode: normalizeMode(msg.mode) });
+    await broadcastRoomState(ctx, conn.roomCode);
   },
 
   ...GAME_ACTIONS,

@@ -20,11 +20,11 @@ export const BOUNDS = { minX: -15, maxX: 15, minZ: -10, maxZ: 10 };
 // floor = tinte que se multiplica sobre el material Floor de piso.glb.
 // server = rack del cuarto (rack.glb mide 0.62 × 0.95; rotY 0 = frente hacia +Z).
 export const ROOMS = [
-  { id: 'respaldos',  name: 'Respaldos',          x1: -15, x2: -5, z1: -10, z2: 0,  floor: '#f1f6fb', server: { id: 'SRV-BACKUP', x: -10,   z: -9.4, rotY: 0 } },
-  { id: 'servidores', name: 'Sala de servidores', x1: -5,  x2: 5,  z1: -10, z2: 0,  floor: '#eef4fd', server: { id: 'SRV-WEB',    x: 0,     z: -9.4, rotY: 0 } },
-  { id: 'red',        name: 'Cuarto de red',      x1: 5,   x2: 15, z1: -10, z2: 0,  floor: '#eef9f6', server: { id: 'SW-CORE',    x: 10,    z: -9.4, rotY: 0 } },
-  { id: 'oficina',    name: 'Oficina',            x1: -15, x2: 0,  z1: 0,   z2: 10, floor: '#ffffff', server: { id: 'SRV-MAIL',   x: -14.4, z: 1.6,  rotY: Math.PI / 2 } },
-  { id: 'soc',        name: 'SOC / Firewall',     x1: 0,   x2: 15, z1: 0,   z2: 10, floor: '#f4f2fd', server: { id: 'FW-01',      x: 13,    z: 0.63, rotY: 0 } },
+  { id: 'respaldos',  name: 'Energía y respaldos',x1: -15, x2: -5, z1: -10, z2: 0,  floor: '#f1f6fb', server: { id: 'SRV-BACKUP', x: -10,   z: -9.4, rotY: 0 } },
+  { id: 'servidores', name: 'Sala fría',          x1: -5,  x2: 5,  z1: -10, z2: 0,  floor: '#eef4fd', server: { id: 'SRV-WEB',    x: 0,     z: -9.4, rotY: 0 } },
+  { id: 'red',        name: 'MDF / Red',          x1: 5,   x2: 15, z1: -10, z2: 0,  floor: '#eef9f6', server: { id: 'SW-CORE',    x: 10,    z: -9.4, rotY: 0 } },
+  { id: 'oficina',    name: 'Recepción y oficina',x1: -15, x2: 0,  z1: 0,   z2: 10, floor: '#ffffff', server: { id: 'SRV-MAIL',   x: -14.4, z: 1.6,  rotY: Math.PI / 2 } },
+  { id: 'soc',        name: 'NOC / SOC',          x1: 0,   x2: 15, z1: 0,   z2: 10, floor: '#f4f2fd', server: { id: 'FW-01',      x: 13,    z: 0.63, rotY: 0 } },
 ];
 
 // Consolas de tareas (PROYECTO.md 2.4). w × d = huella sin rotar (X × Z).
@@ -39,6 +39,33 @@ export const PROPS = [
   { model: 'terminal', task: 'T_PHISH_CHECK', label: 'Revisar correo',      x: -6,    z: 0.5,   rotY: 0,           w: 1.4, d: 0.7 },
 ];
 
+// Equipos del site (decoración con colisión e información). model = .glb opcional; si no
+// existe se dibuja una caja. info = clave en data/site.js. Igual que en server/game/botNav.js.
+export const EQUIPMENT = [
+  { id: 'CRAC-1', model: 'crac', info: 'crac', room: 'servidores', x: -3.3, z: -9.45, rotY: 0, w: 1.8, d: 0.9, h: 2.0, color: '#e8eef4' },
+  { id: 'CRAC-2', model: 'crac', info: 'crac', room: 'servidores', x: 3.3, z: -9.45, rotY: 0, w: 1.8, d: 0.9, h: 2.0, color: '#e8eef4' },
+  { id: 'UPS-1', model: 'ups', info: 'ups', room: 'respaldos', x: -7, z: -9.5, rotY: 0, w: 1.6, d: 0.8, h: 1.9, color: '#3b4656' },
+  { id: 'GEN-1', model: 'generador', info: 'generador', room: 'respaldos', x: -13.2, z: -9.4, rotY: 0, w: 2.0, d: 1.0, h: 1.4, color: '#d9a441' },
+  { id: 'RECEPCION', model: 'recepcion', info: 'recepcion', room: 'oficina', x: -13, z: 8.3, rotY: Math.PI / 2, w: 2.4, d: 0.9, h: 1.1, color: '#c8a77e' },
+  { id: 'TORNIQUETE', model: 'torniquete', info: 'torniquete', room: 'oficina', x: -10, z: 7.6, rotY: 0, w: 1.0, d: 0.4, h: 1.0, color: '#9aa6b2', walkThrough: true },
+];
+
+// Racks de la sala fría: dos filas frente a frente con el pasillo frío en medio (z = -5).
+export const RACK_ROWS = { A: { z: -6.6, rotY: 0 }, B: { z: -3.4, rotY: Math.PI } };
+export const RACK_XS = [-1.24, -0.62, 0, 0.62, 1.24];
+export const RACKS = Object.entries(RACK_ROWS).flatMap(([row, r]) =>
+  RACK_XS.map((x, i) => ({ id: `R-${row}${i + 1}`, x, z: r.z, rotY: r.rotY })),
+);
+export const COLD_AISLE = { x1: -1.55, x2: 1.55, z1: -6.12, z2: -3.88 };
+
+// Pantalla del NOC (en la pared norte del NOC).
+export const NOC_SCREEN = { x: 2.6, z: 0.12, y: 1.55, w: 2.6, h: 1.3 };
+// Puerta principal: cerrada en las partidas (ENTRANCE_BLOCK tapa el hueco); se abre en la Visita.
+export const ENTRANCE = { x: -10, z: 10 };
+export const ENTRANCE_BLOCK = { x: -10, z: 10, w: 1.2, d: 0.3 };
+export const VISIT_SPAWN = { x: -10, z: 12.2 };
+export const GUARD_SPOT = { x: -13.9, z: 8.3, rot: Math.PI / 2 };
+
 // Huella en el suelo de algo rotado en múltiplos de 90°.
 export function footprint(x, z, w, d, rotY = 0) {
   const quarter = Math.round(rotY / (Math.PI / 2));
@@ -50,7 +77,7 @@ export function footprint(x, z, w, d, rotY = 0) {
 // axis 'z' = corre a lo largo de Z (en x = at). doors = huecos [desde, hasta].
 export const WALLS = [
   { axis: 'x', at: -10, from: -15, to: 15 },
-  { axis: 'x', at: 10,  from: -15, to: 15 },
+  { axis: 'x', at: 10,  from: -15, to: 15, doors: [[-11, -9]] }, // entrada principal (ENTRANCE)
   { axis: 'z', at: -15, from: -10, to: 10 },
   { axis: 'z', at: 15,  from: -10, to: 10 },
   { axis: 'x', at: 0,   from: -15, to: 15, doors: [[-11, -9], [-3, -1], [9, 11]] },

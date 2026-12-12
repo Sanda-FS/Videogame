@@ -62,6 +62,9 @@ export function createTaskModal() {
     } else if (task.data?.kind === 'phish') {
       prompt.textContent = task.data.prompt;
       renderPhish(task.data);
+    } else if (task.data?.kind === 'terminal') {
+      prompt.textContent = 'Escribe comandos de Linux. «help» muestra una pista.';
+      renderTerminal(task.data);
     } else {
       prompt.textContent = 'Esta tarea todavía no está disponible en la demo.';
     }
@@ -167,9 +170,47 @@ export function createTaskModal() {
     body.append(...cards, send);
   }
 
+  // Terminal Linux simulada: los comandos de diagnóstico responden aquí; cualquier otro
+  // se manda al servidor, que decide si resolvió el problema.
+  function renderTerminal(data) {
+    const out = el('pre', { className: 'term term-live' });
+    const host = `admin@${data.host}:~$`;
+    const print = (...lines) => {
+      out.textContent += `${lines.join('\n')}\n`;
+      out.scrollTop = out.scrollHeight;
+    };
+    print(...data.intro, '');
+    const input = el('input', { className: 'term-input mono', spellcheck: false, autocomplete: 'off', placeholder: 'escribe un comando y Enter' });
+    const history = [];
+    let hIndex = 0;
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation(); // que WASD/E no muevan al robot mientras escribe
+      if (e.key === 'ArrowUp' && history.length) {
+        hIndex = Math.max(0, hIndex - 1);
+        input.value = history[hIndex];
+        return;
+      }
+      if (e.key !== 'Enter') return;
+      const raw = input.value.trim();
+      input.value = '';
+      if (!raw) return;
+      history.push(raw);
+      hIndex = history.length;
+      print(`${host} ${raw}`);
+      const cmd = raw.replace(/\s+/g, ' ').toLowerCase();
+      if (cmd === 'clear') out.textContent = '';
+      else if (cmd === 'help') print(data.hint);
+      else if (data.commands[cmd]) print(...data.commands[cmd]);
+      else if (/\brm\s+-rf?\s+\/(\s|$)|\bmkfs\b|\bshutdown\b|\breboot\b/.test(cmd)) print('✋ Eso dejaría el servidor fuera de servicio. En producción nunca se hace a ciegas.');
+      else answer(raw);
+    });
+    body.append(out, input);
+    setTimeout(() => input.focus(), 50);
+  }
+
   // Sabotajes (PROYECTO.md 2.5): se arreglan en una consola del cuarto afectado.
-  function openSabotage(sab, { onFix }) {
-    current = { task: { id: sab.type, label: `⚠ ${sab.label}` }, onAnswer: onFix };
+  function openSabotage(sab, { onFix, consoleId = null }) {
+    current = { task: { id: sab.type, label: `⚠ ${sab.label}` }, onAnswer: onFix, consoleId };
     title.textContent = `⚠ ${sab.label}`;
     feedback.className = 'hidden';
     body.replaceChildren();
@@ -202,6 +243,18 @@ export function createTaskModal() {
           button('🎣 Reportar como phishing', () => answer('phish')),
           button('✔ Es legítimo', () => answer('legit')),
         ),
+      );
+    } else if (sab.type === 'S_COOLING') {
+      prompt.textContent = `${sab.data.unit}: ${sab.data.alarm}. Arriba de 35 °C los servidores se apagan solos para no quemarse. ¿Qué haces?`;
+      body.append(el('div', { className: 'options' }, ...sab.data.options.map((o) => button(o.text, () => answer(o.id)))));
+    } else if (sab.type === 'S_ROGUE') {
+      prompt.textContent = `El switch reporta una MAC desconocida (${sab.data.mac}, fabricante: Raspberry Pi) en el puerto ${sab.data.port}. Revisa este rack: frente, bahías y puertos.`;
+      body.append(el('div', { className: 'options' }, button('🔍 Revisar este rack', () => answer(current.consoleId))));
+    } else if (sab.type === 'S_BRUTE') {
+      prompt.textContent = 'Muchos intentos fallidos de entrar por SSH. Lee /var/log/auth.log y bloquea la IP atacante en el firewall.';
+      body.append(
+        el('pre', { className: 'term', textContent: sab.data.lines.join('\n') }),
+        el('div', { className: 'options' }, ...sab.data.options.map((ip) => button(`$ sudo ufw deny from ${ip}`, () => answer(ip)))),
       );
     } else {
       prompt.textContent = 'Mantén esta consola abierta. Otro robot debe sostener la otra consola de la sala al mismo tiempo.';

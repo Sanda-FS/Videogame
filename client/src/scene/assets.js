@@ -7,11 +7,19 @@ const MODELS = [
   'mesa_juntas', 'boton_emergencia', 'piso', 'pared', 'puerta',
 ];
 
+// Equipos del site: si un modelo todavía no existe, se usa una caja (ver world.js).
+const OPTIONAL = ['crac', 'ups', 'generador', 'recepcion', 'torniquete', 'piso_tecnico', 'dispositivo', 'extintor'];
+
 export async function loadAssets(base = '/models/') {
   const loader = new GLTFLoader();
   const entries = await Promise.all(
-    MODELS.map(async (name) => {
-      const gltf = await loader.loadAsync(`${base}${name}.glb`);
+    [...MODELS, ...OPTIONAL].map(async (name) => {
+      const optional = OPTIONAL.includes(name);
+      const gltf = await loader.loadAsync(`${base}${name}.glb`).catch((err) => {
+        if (optional) return null;
+        throw err;
+      });
+      if (!gltf) return [name, null];
       gltf.scene.traverse((o) => {
         if (o.isMesh) {
           o.castShadow = true;

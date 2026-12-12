@@ -8,11 +8,21 @@ Proyecto para el hackathon **AWS desde Cero** (Código Facilito, Reto 4: Videoju
 
 ## Estado actual
 
-Demo local jugable de principio a fin:
+Demo local jugable de principio a fin, con **3 modos**:
 
+| Modo | De qué trata |
+|---|---|
+| 🏢 **Visita guiada** | Llegas a la empresa, te registras en recepción, pasas el torniquete y recorres el site con un guía: oficina, NOC/SOC, firewall, MDF, sala fría (pasillo frío, piso técnico, aire de precisión), UPS, planta de emergencia y respaldos. Cada parada tiene una explicación corta y otra detallada. Es solo, sin servidor, y sirve de tutorial. |
+| 🕵️ **Intruso** | El modo original: uno de los robots es un hacker que sabotea desde dentro; hay que descubrirlo leyendo los logs. |
+| 🛡️ **Defensa** | Todos son admins y cooperan contra ataques externos (actor `INTERNET`) que llegan en oleadas cada vez más seguidas. Ganan si resisten el turno; pierden si comprometen 3 servidores o vence un ataque crítico. |
+
+- Salas de un centro de datos real: Recepción y oficina, NOC / SOC, MDF / Red, Sala fría (dos filas de racks con pasillo frío, piso técnico y aires de precisión) y Energía y respaldos (UPS y planta de emergencia).
+- Fichas «¿Sabías que?»: con `E` sobre cualquier equipo (rack, CRAC, UPS, torniquete…) aparece qué es, en corto y en detalle.
 - Lobby con código de sala, multijugador en tiempo real (WebSocket) y bots que completan la sala hasta 4.
-- 6 tareas (firewall, reiniciar servicio, cables por VLAN, ping/nslookup, respaldo, revisar phishing).
-- Hacker: secuestrar sesión, 3 sabotajes y borrar logs (deja `[LOG PURGED]`).
+- 9 tareas: firewall, reiniciar servicio, cables por VLAN, ping/nslookup, respaldo, revisar phishing y 3 en una **terminal Linux** donde se escriben comandos (disco lleno con `journalctl`, minero de criptomonedas con `top`/`kill`, cron malicioso con `crontab`).
+- 6 sabotajes / ataques: tumbar la web, phishing, puerto 23 abierto, **falla de refrigeración** (la sala fría se calienta hasta 35 °C), **dispositivo intruso** escondido en un rack (hay que buscarlo rack por rack) y **fuerza bruta contra SSH** (leer `auth.log` y bloquear la IP).
+- Pantalla del NOC en vivo con temperatura, energía, servidores comprometidos y alertas.
+- Hacker: secuestrar sesión, sabotajes y borrar logs (deja `[LOG PURGED]`).
 - Reuniones con log de red, chat y votación; pantalla final con las pistas que delataban al hacker.
 - Bots que caminan, hacen tareas, arreglan sabotajes, reportan y opinan en la reunión (heurística; Bedrock pendiente).
 
@@ -23,10 +33,10 @@ Pendiente: despliegue en AWS (Lambda + API Gateway WebSocket + DynamoDB + Amplif
 | Tecla | Acción |
 |---|---|
 | `WASD` / flechas | Moverse |
-| `E` | Interactuar (tareas, sabotajes, botón de emergencia) |
+| `E` | Interactuar (tareas, sabotajes, botón de emergencia, fichas «¿Sabías que?») |
 | `R` | Reportar a un robot congelado |
 | `Q` | Secuestrar sesión (hacker) |
-| `1` `2` `3` | Sabotajes (hacker) |
+| `1` `2` `3` `5` `6` `7` | Sabotajes (hacker) |
 | `4` | Borrar logs (hacker) |
 | `V` | Cambiar entre vista isométrica y primera persona (en primera persona: clic para mirar con el ratón, `Esc` lo suelta) |
 
