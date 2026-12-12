@@ -1,0 +1,536 @@
+// Acciones de la partida. El servidor es autoritativo: valida rol, cuarto,
+// enfriamientos y fase antes de aceptar cualquier cosa (PROYECTO.md 4.1).
+// Las funciones do* tienen la lógica y las usan tanto los humanos como los bots.
+import { RULES, assignRoles, taskProgress, checkWin, tallyVotes, buildClues } from '../game/match.js';
+import { TASKS, publicTask } from '../game/tasks.js';
+import { ROOMS, isRoom, botLabel, botIp, logEntry, purgeEntry } from '../game/logs.js';
+import { SABOTAGES, startSabotage, publicSabotage, holdsComplete, HOLD_WINDOW_MS } from '../game/sabotage.js';
+import { seatPosition } from '../game/rooms.js';
+import { sampleAt, navRoomAt } from '../game/botNav.js';
+import { heuristicMeetingLine } from '../ai/heuristic.js';
+import { sendToRoom, broadcastRoomState } from './broadcast.js';
+import { fillWithBots } from './bots.js';
+
+// Carga lo que casi todas las acciones necesitan.
+export async function load(ctx, connectionId) {
+  const conn = await ctx.db.getConn(connectionId);
+  if (!conn) return null;
+  const s = await loadRoom(ctx, conn.roomCode);
+  if (!s) return null;
+  s.me = s.players.find((p) => p.id === conn.playerId);
+  return s.me ? s : null;
+}
+
+export async function loadRoom(ctx, code) {
+  const [meta, players] = await Promise.all([ctx.db.getRoom(code), ctx.db.listPlayers(code)]);
+  if (!meta) return null;
+  return { code, meta, players, now: Date.now() };
+}
+
+export const isFrozen = (p, now) => (p.frozenUntil ?? 0) > now;
+const canAct = (s, p) => s.meta.status === 'playing' && p.alive && !isFrozen(p, s.now);
+
+export async function addLog(ctx, code, entry) {
+  await ctx.db.putLog(code, entry);
+}
+
+// Enfriamientos del hacker (solo le llegan a él).
+export async function sendHackerState(ctx, hacker, meta, now = Date.now()) {
+  if (!hacker?.connectionId) return;
+  await ctx.send(hacker.connectionId, {
+    type: 'hackerState',
+    hijackReadyAt: hacker.hijackReadyAt ?? 0,
+    sabotageReadyAt: hacker.sabotageReadyAt ?? 0,
+    wipeReadyAt: hacker.wipeReadyAt ?? 0,
+    compromised: (meta.compromised ?? []).length,
+    now,
+  });
+}
+
+// Corta la ruta de un bot donde va (al congelarlo o al empezar una reunión).
+function stopBot(bot, at, until, pos = sampleAt(bot.brain?.plan, at) ?? { x: bot.x, z: bot.z }) {
+  bot.x = pos.x;
+  bot.z = pos.z;
+  bot.room = navRoomAt(pos.x, pos.z) ?? bot.room;
+  bot.brain = { mode: 'idle', until, plan: [{ x: pos.x, z: pos.z, t: at }], enters: [] };
+}
+
+// ---------- Lógica compartida ----------
+
+export async function doCompleteTask(ctx, s, me, task, at = s.now) {
+  const def = TASKS[task.id];
+  task.done = true;
+  await ctx.db.updatePlayer(s.code, me.id, { tasks: me.tasks });
+  await addLog(ctx, s.code, logEntry({ actor: me.label, ip: me.ip, target: def.target, action: `task ${task.id} done`, room: def.room, kind: 'task' }, at));
+  await sendToRoom(ctx, s.players, { type: 'taskProgress', ...taskProgress(s.players) });
+  return finishIfWon(ctx, s.code);
+}
+
+export async function doHijack(ctx, s, me, target) {
+  const { code, meta, now } = s;
+  const server = ROOMS[me.room].server;
+  const frozenUntil = now + RULES.freezeMs;
+  me.hijackReadyAt = now + RULES.hijackCooldownMs;
+  target.frozenUntil = frozenUntil;
+  if (target.isBot) {
+    stopBot(target, now, frozenUntil);
+    await ctx.db.updatePlayer(code, target.id, { frozenUntil, brain: target.brain, x: target.x, z: target.z, room: target.room });
+    await sendToRoom(ctx, s.players, { type: 'botPlan', id: target.id, points: target.brain.plan });
+  } else {
+    await ctx.db.updatePlayer(code, target.id, { frozenUntil });
+  }
+  await ctx.db.updatePlayer(code, me.id, { hijackReadyAt: me.hijackReadyAt, hijacksSinceWipe: (me.hijacksSinceWipe ?? 0) + 1 });
+  const compromised = meta.compromised.includes(server) ? meta.compromised : [...meta.compromised, server];
+  meta.compromised = compromised;
+  await ctx.db.updateRoom(code, { compromised });
+  // La línea del secuestro no muestra al autor, pero sí su IP real.
+  await addLog(ctx, code, logEntry({ actor: 'BOT-???', ip: me.ip, target: server, action: 'session hijack', room: me.room, kind: 'hijack' }, now));
+
+  await sendToRoom(ctx, s.players, { type: 'playerFrozen', id: target.id, until: frozenUntil, now });
+  await sendHackerState(ctx, me, meta, now);
+  return finishIfWon(ctx, code);
+}
+
+export async function doCallMeeting(ctx, s, me, reason, reportedId = null) {
+  const { code, meta, players, now } = s;
+  const round = (meta.round ?? 0) + 1;
+  const meeting = {
+    round,
+    reason,
+    calledBy: me.id,
+    reportedId,
+    discussionEndsAt: now + RULES.discussionMs,
+    votingEndsAt: now + RULES.discussionMs + RULES.votingMs,
+  };
+
+  // Todos vuelven a la mesa y se descongelan; un sabotaje activo se cancela.
+  const positions = [];
+  for (const p of players) {
+    const seat = seatPosition(p.seat);
+    positions.push({ id: p.id, x: seat.x, z: seat.z, rot: seat.rot });
+    const patch = { frozenUntil: 0, room: 'oficina', x: seat.x, z: seat.z, rot: seat.rot };
+    if (p.isBot) {
+      stopBot(p, now, meeting.votingEndsAt + 1500, seat);
+      patch.brain = p.brain;
+    }
+    Object.assign(p, patch);
+    await ctx.db.updatePlayer(code, p.id, patch);
+  }
+  const logs = await ctx.db.listLogs(code, 40);
+  meeting.botQueue = scheduleBots(players, logs, meeting, now);
+  await ctx.db.updateRoom(code, { status: 'meeting', round, meeting, sabotage: null });
+  await addLog(ctx, code, logEntry({ actor: me.label, ip: me.ip, target: 'ALL', action: reason === 'report' ? 'reporte de robot congelado' : 'reunión de emergencia', room: 'oficina', kind: 'meeting' }, now));
+
+  const { botQueue: _q, ...publicMeeting } = meeting;
+  await sendToRoom(ctx, players, {
+    type: 'meetingStarted',
+    ...publicMeeting,
+    logs,
+    compromised: (meta.compromised ?? []).length,
+    positions,
+    now,
+  });
+}
+
+// Qué dirá y votará cada bot, y cuándo (se ejecuta en el tick).
+function scheduleBots(players, logs, meeting, now) {
+  const queue = [];
+  const bots = players.filter((p) => p.isBot && p.alive);
+  const discussion = meeting.discussionEndsAt - now;
+  const voting = meeting.votingEndsAt - meeting.discussionEndsAt;
+  bots.forEach((bot, i) => {
+    const line = heuristicMeetingLine({ bot, players, logs });
+    const chatAt = now + Math.min(discussion * 0.8, 2500 + i * 3000 + Math.random() * 2000);
+    const voteAt = meeting.discussionEndsAt + Math.min(voting * 0.6, 1000 + Math.random() * 4000);
+    queue.push({ t: Math.round(chatAt), botId: bot.id, kind: 'chat', text: line.message });
+    queue.push({ t: Math.round(voteAt), botId: bot.id, kind: 'vote', targetId: line.vote });
+  });
+  return queue.sort((a, b) => a.t - b.t);
+}
+
+export async function castVote(ctx, s, voter, targetId) {
+  const m = s.meta.meeting;
+  const accepted = await ctx.db.putVote(s.code, m.round, voter.id, targetId);
+  if (!accepted) return;
+  await sendToRoom(ctx, s.players, { type: 'voteCast', voterId: voter.id });
+  const votes = await ctx.db.listVotes(s.code, m.round);
+  const alive = s.players.filter((p) => p.alive).length;
+  if (votes.length >= alive) await resolveMeeting(ctx, s.code, m.round);
+}
+
+export async function doSabotage(ctx, s, me, type) {
+  const { code, meta, now } = s;
+  const def = SABOTAGES[type];
+  const sabotage = startSabotage(type, now);
+  meta.sabotage = sabotage;
+  me.sabotageReadyAt = sabotage.deadline + RULES.sabotageCooldownMs; // se ajusta cuando termine
+  await ctx.db.updateRoom(code, { sabotage });
+  await ctx.db.updatePlayer(code, me.id, { sabotageReadyAt: me.sabotageReadyAt });
+  await addLog(ctx, code, logEntry({ actor: 'BOT-???', ip: me.ip, target: def.server, action: def.action, room: def.room, kind: 'sabotage' }, now));
+  await sendToRoom(ctx, s.players, { type: 'sabotageStarted', sabotage: publicSabotage(sabotage), now });
+  await sendHackerState(ctx, me, meta, now);
+}
+
+// Termina el sabotaje activo: arreglado (by = quien lo arregló) o vencido.
+export async function endSabotage(ctx, s, { fixed, by = null }) {
+  const { code, meta, players, now } = s;
+  const sab = meta.sabotage;
+  if (!sab) return;
+  const def = SABOTAGES[sab.type];
+  meta.sabotage = null;
+  const patch = { sabotage: null };
+  if (fixed) {
+    await addLog(ctx, code, logEntry({ actor: by.label, ip: by.ip, target: def.server, action: 'sabotaje resuelto', room: def.room, kind: 'fix' }, now));
+  } else if (!sab.critical) {
+    // El phishing que nadie reportó roba credenciales del servidor de correo.
+    const hacker = players.find((p) => p.id === meta.hackerId);
+    if (!meta.compromised.includes(def.server)) patch.compromised = meta.compromised = [...meta.compromised, def.server];
+    await addLog(ctx, code, logEntry({ actor: 'BOT-???', ip: hacker?.ip ?? '', target: def.server, action: 'credenciales robadas (phishing)', room: def.room, kind: 'hijack' }, now));
+  }
+  await ctx.db.updateRoom(code, patch);
+  const hacker = players.find((p) => p.id === meta.hackerId);
+  if (hacker) {
+    hacker.sabotageReadyAt = now + RULES.sabotageCooldownMs;
+    await ctx.db.updatePlayer(code, hacker.id, { sabotageReadyAt: hacker.sabotageReadyAt });
+    await sendHackerState(ctx, hacker, meta, now);
+  }
+  await sendToRoom(ctx, players, {
+    type: 'sabotageEnded',
+    sabotageType: sab.type,
+    fixed,
+    by: by?.id ?? null,
+    compromised: (meta.compromised ?? []).length,
+    now,
+  });
+  await finishIfWon(ctx, code);
+}
+
+// S_WEB_DOWN: un robot sostiene una consola. Devuelve 'fixed', 'held' o 'taken' (ya la sostiene otro).
+export async function holdConsole(ctx, s, me, consoleId) {
+  const sab = s.meta.sabotage;
+  const current = sab.holds[consoleId];
+  if (current && current.id !== me.id && s.now - current.at <= HOLD_WINDOW_MS) return 'taken';
+  // Un robot solo sostiene una consola a la vez.
+  for (const [id, h] of Object.entries(sab.holds)) if (h.id === me.id) delete sab.holds[id];
+  sab.holds[consoleId] = { id: me.id, at: s.now };
+  if (holdsComplete(sab.holds, s.now)) {
+    await endSabotage(ctx, s, { fixed: true, by: me });
+    return 'fixed';
+  }
+  await ctx.db.updateRoom(s.code, { sabotage: sab });
+  return 'held';
+}
+
+export async function doWipeLogs(ctx, s, me) {
+  const { code, meta, now } = s;
+  const logs = await ctx.db.listLogs(code);
+  const mine = logs.filter((l) => l.ip === me.ip && l.kind !== 'purge').slice(-RULES.wipeCount);
+  if (!mine.length) return false;
+  await ctx.db.deleteLogs(code, mine.map((l) => l.id));
+  await addLog(ctx, code, purgeEntry(now));
+  me.wipeReadyAt = now + RULES.wipeCooldownMs;
+  await ctx.db.updatePlayer(code, me.id, { wipeReadyAt: me.wipeReadyAt, hijacksSinceWipe: 0 });
+  await sendHackerState(ctx, me, meta, now);
+  return true;
+}
+
+// ---------- Acciones de los clientes ----------
+
+export const GAME_ACTIONS = {
+  async startGame(_msg, connectionId, ctx) {
+    let s = await load(ctx, connectionId);
+    if (!s) return;
+    if (s.meta.hostId !== s.me.id || s.meta.status !== 'lobby') return;
+    const humans = s.players.filter((p) => !p.isBot).length;
+    if (humans < RULES.minPlayers) {
+      return ctx.send(connectionId, { type: 'error', message: `Se necesitan al menos ${RULES.minPlayers} robots` });
+    }
+    if (s.players.length < RULES.fillTo) {
+      await fillWithBots(ctx, s.code, RULES.fillTo);
+      s = await load(ctx, connectionId);
+    }
+    if (s.players.length < 2) {
+      return ctx.send(connectionId, { type: 'error', message: 'Se necesitan al menos 2 robots (agrega un bot)' });
+    }
+    const { code, meta, players, now } = s;
+
+    const roles = new Map(assignRoles(players).map((r) => [r.id, r]));
+    await ctx.db.clearLogs(code);
+    for (const p of players) {
+      const r = roles.get(p.id);
+      Object.assign(p, {
+        role: r.role,
+        tasks: r.tasks,
+        alive: true,
+        frozenUntil: 0,
+        hijackReadyAt: now + RULES.firstHijackMs,
+        sabotageReadyAt: now + RULES.firstHijackMs,
+        wipeReadyAt: now + RULES.firstHijackMs,
+        hijacksSinceWipe: 0,
+        label: botLabel(p.color),
+        ip: botIp(p.seat),
+        room: 'oficina',
+        ...seatPosition(p.seat),
+      });
+      if (p.isBot) p.brain = { mode: 'idle', until: now + 2000 + Math.random() * 3000, plan: [{ x: p.x, z: p.z, t: now }], enters: [] };
+      await ctx.db.putPlayer(code, p);
+    }
+    const hacker = players.find((p) => p.role === 'hacker');
+    Object.assign(meta, {
+      status: 'playing',
+      hackerId: hacker.id,
+      compromised: [],
+      round: 0,
+      meeting: null,
+      sabotage: null,
+      buttonReadyAt: now + RULES.buttonCooldownMs,
+      initialAdmins: players.length - 1,
+      startedAt: now,
+    });
+    await ctx.db.putRoom(meta);
+    await addLog(ctx, code, logEntry({ actor: 'SYSTEM', ip: '10.0.0.1', target: 'ALL', action: 'monitoreo iniciado', kind: 'system' }, now));
+
+    await broadcastRoomState(ctx, code);
+    for (const p of players) {
+      if (!p.connectionId) continue;
+      await ctx.send(p.connectionId, {
+        type: 'roleAssigned',
+        role: p.role,
+        tasks: p.tasks.map(publicTask),
+        now,
+      });
+    }
+    await sendHackerState(ctx, hacker, meta, now);
+    await sendToRoom(ctx, players, { type: 'taskProgress', ...taskProgress(players) });
+  },
+
+  async completeTask(msg, connectionId, ctx) {
+    const s = await load(ctx, connectionId);
+    if (!s) return;
+    const { meta, me, now } = s;
+    const task = me.tasks?.find((t) => t.id === msg.taskId);
+    const def = TASKS[msg.taskId];
+    const fail = (reason) => ctx.send(connectionId, { type: 'taskResult', taskId: msg.taskId, ok: false, reason });
+
+    if (meta.status !== 'playing' || me.role !== 'admin' || !me.alive) return fail('No puedes hacer tareas ahora');
+    if (!task || task.fake || task.done || !def) return fail('Esa tarea no es tuya');
+    if (isFrozen(me, now)) return fail('Tu sesión está congelada');
+    if (me.room !== def.room) return fail('Tienes que estar en el cuarto de la tarea');
+    if (String(msg.answer) !== task.answer) return fail('Respuesta incorrecta, inténtalo otra vez');
+
+    await ctx.send(connectionId, { type: 'taskResult', taskId: task.id, ok: true });
+    await doCompleteTask(ctx, s, me, task);
+  },
+
+  async hijack(msg, connectionId, ctx) {
+    const s = await load(ctx, connectionId);
+    if (!s) return;
+    const { players, me, now } = s;
+    if (!canAct(s, me) || me.role !== 'hacker') return;
+    if (now < (me.hijackReadyAt ?? 0)) return;
+    const target = players.find((p) => p.id === msg.targetId);
+    if (!target || target.id === me.id || !target.alive || isFrozen(target, now)) return;
+    // Mismo cuarto. Los bots pueden haber cambiado de cuarto en el camino: se mira su posición real.
+    const targetRoom = target.isBot ? navRoomAt(...xz(sampleAt(target.brain?.plan, now) ?? target)) : target.room;
+    if (!me.room || targetRoom !== me.room) return;
+    if (target.isBot) target.room = targetRoom;
+    await doHijack(ctx, s, me, target);
+  },
+
+  async callMeeting(msg, connectionId, ctx) {
+    const s = await load(ctx, connectionId);
+    if (!s) return;
+    const { meta, players, me, now } = s;
+    if (!canAct(s, me)) return;
+
+    let reportedId = null;
+    if (msg.reason === 'report') {
+      const target = players.find((p) => p.id === msg.targetId);
+      if (!target || !isFrozen(target, now) || target.room !== me.room) return;
+      reportedId = target.id;
+    } else {
+      if (me.room !== 'oficina') return;
+      if (meta.sabotage?.critical) {
+        return ctx.send(connectionId, { type: 'error', message: 'Primero arreglen el sabotaje crítico' });
+      }
+      if (now < (meta.buttonReadyAt ?? 0)) {
+        return ctx.send(connectionId, { type: 'error', message: 'El botón todavía se está recargando' });
+      }
+    }
+    await doCallMeeting(ctx, s, me, msg.reason === 'report' ? 'report' : 'button', reportedId);
+  },
+
+  async chat(msg, connectionId, ctx) {
+    const s = await load(ctx, connectionId);
+    if (!s) return;
+    const { code, meta, players, me, now } = s;
+    if (meta.status !== 'meeting' || !me.alive) return;
+    if (now - (me.lastChatAt ?? 0) < 700) return;
+    const text = String(msg.text ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, RULES.chatMax);
+    if (!text) return;
+    await ctx.db.updatePlayer(code, me.id, { lastChatAt: now });
+    await sendToRoom(ctx, players, { type: 'chatMessage', id: me.id, text, now });
+  },
+
+  async vote(msg, connectionId, ctx) {
+    const s = await load(ctx, connectionId);
+    if (!s) return;
+    const { meta, players, me, now } = s;
+    const m = meta.meeting;
+    if (meta.status !== 'meeting' || !m || !me.alive) return;
+    if (now < m.discussionEndsAt) return;
+    const targetId = msg.targetId === 'skip' ? 'skip' : String(msg.targetId ?? '');
+    if (targetId !== 'skip' && !players.some((p) => p.id === targetId && p.alive)) return;
+    await castVote(ctx, s, me, targetId);
+  },
+
+  // Lambda no tiene temporizadores: cuando a un cliente se le acaba el tiempo
+  // de la votación, avisa, y el servidor cierra la reunión si de verdad terminó.
+  async meetingTimeout(_msg, connectionId, ctx) {
+    const s = await load(ctx, connectionId);
+    if (!s) return;
+    const { code, meta, now } = s;
+    if (meta.status !== 'meeting' || !meta.meeting) return;
+    if (now < meta.meeting.votingEndsAt - 500) return;
+    await resolveMeeting(ctx, code, meta.meeting.round);
+  },
+
+  async sabotage(msg, connectionId, ctx) {
+    const s = await load(ctx, connectionId);
+    if (!s) return;
+    const { meta, me, now } = s;
+    if (!canAct(s, me) || me.role !== 'hacker') return;
+    if (!Object.hasOwn(SABOTAGES, msg.type)) return;
+    if (meta.sabotage) return ctx.send(connectionId, { type: 'error', message: 'Ya hay un sabotaje en curso' });
+    if (now < (me.sabotageReadyAt ?? 0)) return ctx.send(connectionId, { type: 'error', message: 'El sabotaje se está recargando' });
+    await doSabotage(ctx, s, me, msg.type);
+  },
+
+  async fixSabotage(msg, connectionId, ctx) {
+    const s = await load(ctx, connectionId);
+    if (!s) return;
+    const { meta, me } = s;
+    const sab = meta.sabotage;
+    const reply = (ok, reason, extra = {}) => ctx.send(connectionId, { type: 'taskResult', taskId: msg.type, ok, reason, ...extra });
+    if (!sab || sab.type !== msg.type) return reply(false, 'Ese sabotaje ya no está activo');
+    const def = SABOTAGES[sab.type];
+    if (!canAct(s, me)) return reply(false, 'No puedes arreglarlo ahora');
+    if (!def.consoles.includes(msg.consoleId) || me.room !== def.room) return reply(false, 'Esta consola no sirve para eso');
+
+    if (sab.type === 'S_WEB_DOWN') {
+      const result = await holdConsole(ctx, s, me, msg.consoleId);
+      if (result === 'fixed') return;
+      if (result === 'taken') {
+        const other = s.players.find((p) => p.id === sab.holds[msg.consoleId].id);
+        return reply(false, `${other?.label ?? 'Otro robot'} ya sostiene esta consola: ve a la otra de la sala`, { hold: true });
+      }
+      return reply(false, 'Mantén la consola: falta otro robot en la otra consola…', { hold: true });
+    }
+    if (String(msg.answer) !== sab.answer) return reply(false, 'Respuesta incorrecta, inténtalo otra vez');
+    await endSabotage(ctx, s, { fixed: true, by: me });
+  },
+
+  async wipeLogs(_msg, connectionId, ctx) {
+    const s = await load(ctx, connectionId);
+    if (!s) return;
+    const { me, now } = s;
+    if (!canAct(s, me) || me.role !== 'hacker') return;
+    if (now < (me.wipeReadyAt ?? 0)) return ctx.send(connectionId, { type: 'error', message: 'Borrar logs se está recargando' });
+    if (!(await doWipeLogs(ctx, s, me))) {
+      return ctx.send(connectionId, { type: 'error', message: 'No hay entradas tuyas en el log' });
+    }
+    await ctx.send(connectionId, { type: 'notice', message: 'Borraste tus últimas entradas del log: quedó un [LOG PURGED]' });
+  },
+
+  async returnToLobby(_msg, connectionId, ctx) {
+    const s = await load(ctx, connectionId);
+    if (!s) return;
+    const { code, meta, players, me } = s;
+    if (meta.hostId !== me.id || meta.status !== 'ended') return;
+    for (const p of players) {
+      const seat = seatPosition(p.seat);
+      await ctx.db.updatePlayer(code, p.id, {
+        role: null, tasks: [], alive: true, frozenUntil: 0, room: 'oficina', brain: null, x: seat.x, z: seat.z, rot: seat.rot,
+      });
+    }
+    await ctx.db.updateRoom(code, { status: 'lobby', meeting: null, sabotage: null, compromised: [], hackerId: null, round: 0 });
+    await ctx.db.clearLogs(code);
+    await broadcastRoomState(ctx, code);
+  },
+};
+
+const xz = (p) => [p.x, p.z];
+
+// Cambio de cuarto (desde la acción move o la ruta de un bot): deja la línea "enter" en el log.
+export async function logRoomChange(ctx, code, meta, me, room, at = Date.now()) {
+  if (meta.status !== 'playing' || !isRoom(room) || !me.label) return;
+  await addLog(ctx, code, logEntry({ actor: me.label, ip: me.ip, target: ROOMS[room].tag, action: 'enter', room, kind: 'enter' }, at));
+}
+
+export async function resolveMeeting(ctx, code, round) {
+  const { db } = ctx;
+  const meta = await db.getRoom(code);
+  // Idempotente: si ya se resolvió (otro mensaje llegó primero), no hace nada.
+  if (!meta || meta.status !== 'meeting' || meta.meeting?.round !== round) return;
+  await db.updateRoom(code, { status: 'playing', meeting: null });
+
+  const players = await db.listPlayers(code);
+  const votes = await db.listVotes(code, round);
+  const { counts, expelledId } = tallyVotes(votes, players);
+  const now = Date.now();
+  const expelled = players.find((p) => p.id === expelledId);
+  if (expelled) {
+    expelled.alive = false;
+    await db.updatePlayer(code, expelled.id, { alive: false });
+    await addLog(ctx, code, logEntry({ actor: 'SYSTEM', ip: '10.0.0.1', target: expelled.label, action: 'sesión revocada (expulsado)', kind: 'system' }, now));
+  }
+  const hacker = players.find((p) => p.role === 'hacker');
+  if (hacker) {
+    hacker.hijackReadyAt = now + RULES.firstHijackMs;
+    hacker.sabotageReadyAt = Math.max(hacker.sabotageReadyAt ?? 0, now + RULES.firstHijackMs);
+    await db.updatePlayer(code, hacker.id, { hijackReadyAt: hacker.hijackReadyAt, sabotageReadyAt: hacker.sabotageReadyAt });
+  }
+  // Los bots vuelven a moverse en 1–3 s
+  for (const p of players) {
+    if (p.isBot && p.brain) await db.updatePlayer(code, p.id, { brain: { ...p.brain, until: now + 1000 + Math.random() * 2000 } });
+  }
+  await db.updateRoom(code, { buttonReadyAt: now + RULES.buttonCooldownMs });
+
+  await sendToRoom(ctx, players, {
+    type: 'voteResult',
+    expelledId: expelled?.id ?? null,
+    wasHacker: expelled ? expelled.role === 'hacker' : false,
+    counts,
+    now,
+  });
+  await sendHackerState(ctx, hacker, meta, now);
+  await sendToRoom(ctx, players, { type: 'taskProgress', ...taskProgress(players) });
+  if (!(await finishIfWon(ctx, code))) await broadcastRoomState(ctx, code);
+}
+
+export async function finishIfWon(ctx, code) {
+  const { db } = ctx;
+  const meta = await db.getRoom(code);
+  if (!meta || (meta.status !== 'playing' && meta.status !== 'meeting')) return false;
+  const players = await db.listPlayers(code);
+  const result = checkWin(meta, players);
+  if (!result) return false;
+
+  await db.updateRoom(code, { status: 'ended', meeting: null, sabotage: null, winner: result.winner });
+  const hacker = players.find((p) => p.id === meta.hackerId);
+  const logs = await db.listLogs(code);
+  await sendToRoom(ctx, players, {
+    type: 'gameOver',
+    winner: result.winner,
+    reason: result.reason,
+    hackerId: meta.hackerId,
+    hackerLabel: hacker?.label ?? null,
+    hackerNickname: hacker?.nickname ?? null,
+    clues: buildClues(logs, hacker),
+    progress: taskProgress(players),
+    compromised: (meta.compromised ?? []).length,
+    now: Date.now(),
+  });
+  await broadcastRoomState(ctx, code);
+  return true;
+}

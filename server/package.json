@@ -1,0 +1,16 @@
+{
+  "name": "intruso-en-la-red-server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Lambdas del juego (Node.js 22). En local corren detrás de local/devServer.js.",
+  "scripts": {
+    "dev": "node --watch local/devServer.js",
+    "start": "node local/devServer.js",
+    "test": "node --test --test-timeout=20000 test/"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "ws": "^8.18.0"
+  }
+}

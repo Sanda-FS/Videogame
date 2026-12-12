@@ -1,0 +1,86 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// Modelos de Blender (ver assets/blender/). Todos miran a +Z con origen en la base.
+const MODELS = [
+  'robot', 'rack', 'switch', 'router', 'terminal',
+  'mesa_juntas', 'boton_emergencia', 'piso', 'pared', 'puerta',
+];
+
+export async function loadAssets(base = '/models/') {
+  const loader = new GLTFLoader();
+  const entries = await Promise.all(
+    MODELS.map(async (name) => {
+      const gltf = await loader.loadAsync(`${base}${name}.glb`);
+      gltf.scene.traverse((o) => {
+        if (o.isMesh) {
+          o.castShadow = true;
+          o.receiveShadow = true;
+        }
+      });
+      return [name, gltf.scene];
+    }),
+  );
+  return Object.fromEntries(entries);
+}
+
+// Copia de un modelo con materiales propios (para cambiar color o transparencia
+// en una sola instancia sin afectar a las demás).
+export function cloneWithOwnMaterials(template) {
+  const root = template.clone(true);
+  const cache = new Map();
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    const cloned = mats.map((m) => {
+      if (!cache.has(m)) cache.set(m, m.clone());
+      return cache.get(m);
+    });
+    o.material = Array.isArray(o.material) ? cloned : cloned[0];
+  });
+  root.userData.materials = [...cache.values()];
+  return root;
+}
+
+export function findMaterial(root, name) {
+  let found = null;
+  root.traverse((o) => {
+    if (found || !o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    found = mats.find((m) => m.name === name) ?? null;
+  });
+  return found;
+}
+
+// Muchas copias de un modelo estático en pocas llamadas de dibujo (pisos).
+// transforms: [{ x, z, rotY, color? }]
+export function instanceModel(template, transforms) {
+  const group = new THREE.Group();
+  template.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(template.matrixWorld).invert();
+  const local = new THREE.Matrix4();
+  const place = new THREE.Matrix4();
+  const out = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  const color = new THREE.Color();
+
+  template.traverse((o) => {
+    if (!o.isMesh) return;
+    local.multiplyMatrices(inv, o.matrixWorld);
+    const inst = new THREE.InstancedMesh(o.geometry, o.material, transforms.length);
+    inst.castShadow = o.castShadow;
+    inst.receiveShadow = o.receiveShadow;
+    transforms.forEach((t, i) => {
+      q.setFromAxisAngle(up, t.rotY ?? 0);
+      place.compose(new THREE.Vector3(t.x, t.y ?? 0, t.z), q, new THREE.Vector3(1, 1, 1));
+      out.multiplyMatrices(place, local);
+      inst.setMatrixAt(i, out);
+      if (t.color) inst.setColorAt(i, color.set(t.color));
+    });
+    inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+    group.add(inst);
+  });
+  return group;
+}

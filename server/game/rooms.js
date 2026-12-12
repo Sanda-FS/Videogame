@@ -1,0 +1,85 @@
+import { publicSabotage } from './sabotage.js';
+
+// Lógica pura de salas (sin red ni base de datos), fácil de probar.
+
+export const MAX_PLAYERS = 8;
+
+export const TEAM_COLORS = [
+  '#3b82f6', '#ef4444', '#22c55e', '#facc15',
+  '#a855f7', '#f97316', '#ec4899', '#06b6d4',
+];
+
+// Lugares alrededor de la mesa de juntas (Oficina). Mesa en (-7.5, 5).
+const TABLE = { x: -7.5, z: 5 };
+const SEATS = [
+  [-1.2, -1.5], [0, -1.5], [1.2, -1.5],
+  [-1.2, 1.5], [0, 1.5], [1.2, 1.5],
+  [-2.4, 0], [2.4, 0],
+];
+
+// Sin letras que se confunden (I, O)
+const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+export function randomRoomCode(rand = Math.random) {
+  let code = '';
+  for (let i = 0; i < 4; i++) code += CODE_LETTERS[Math.floor(rand() * CODE_LETTERS.length)];
+  return code;
+}
+
+export function normalizeRoomCode(code) {
+  return String(code ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+}
+
+export function cleanNickname(nickname) {
+  const clean = String(nickname ?? '')
+    .replace(/[\u0000-\u001f<>]/g, '')
+    .trim()
+    .slice(0, 14);
+  return clean || 'Robot';
+}
+
+export function pickColor(players) {
+  const used = new Set(players.map((p) => p.color));
+  return TEAM_COLORS.find((c) => !used.has(c)) ?? TEAM_COLORS[players.length % TEAM_COLORS.length];
+}
+
+export function spawnPoint(players) {
+  const taken = new Set(players.map((p) => p.seat));
+  const seat = SEATS.findIndex((_, i) => !taken.has(i));
+  return seatPosition(seat === -1 ? players.length % SEATS.length : seat);
+}
+
+export function seatPosition(i) {
+  const [dx, dz] = SEATS[i % SEATS.length];
+  const x = TABLE.x + dx;
+  const z = TABLE.z + dz;
+  // Mirando hacia la mesa (el robot mira a +Z cuando rot = 0)
+  const rot = Math.atan2(TABLE.x - x, TABLE.z - z);
+  return { seat: i, x, z, rot };
+}
+
+// Vista pública de la sala que se manda a los clientes.
+export function publicRoomState(meta, players, youId) {
+  return {
+    type: 'roomState',
+    code: meta.code,
+    status: meta.status,
+    hostId: meta.hostId,
+    you: youId,
+    compromised: (meta.compromised ?? []).length,
+    sabotage: publicSabotage(meta.sabotage),
+    now: Date.now(),
+    players: players.map((p) => ({
+      id: p.id,
+      nickname: p.nickname,
+      label: p.label,
+      color: p.color,
+      isBot: !!p.isBot,
+      x: p.x,
+      z: p.z,
+      rot: p.rot,
+      alive: p.alive !== false,
+      frozenUntil: p.frozenUntil ?? 0,
+    })),
+  };
+}

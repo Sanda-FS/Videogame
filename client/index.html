@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Intruso en la Red</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+
+    <div id="hud">
+      <div id="hud-room" class="hud-chip">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="hud-room-name">Cargando…</span>
+      </div>
+      <div id="hud-interact" class="hud-chip hidden">
+        <kbd>E</kbd> <span id="hud-interact-text"></span>
+      </div>
+      <div id="hud-action" class="hud-chip hidden">
+        <kbd id="hud-action-key">Q</kbd> <span id="hud-action-text"></span>
+      </div>
+      <div id="hud-help" class="hud-chip">
+        <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> moverse · <kbd>E</kbd> interactuar · <kbd>R</kbd> reportar
+      </div>
+
+      <div id="progress" class="hidden" aria-label="Progreso de tareas">
+        <span>Tareas</span>
+        <div class="bar"><div id="progress-fill"></div></div>
+        <span id="progress-text">0/0</span>
+      </div>
+
+      <aside id="role-panel" class="panel hidden">
+        <div id="role-title"></div>
+        <ul id="task-list"></ul>
+        <div id="hacker-info" class="hidden">
+          <div>Servidores comprometidos: <strong id="hacker-compromised">0/3</strong></div>
+          <div><kbd>Q</kbd> Secuestrar sesión: <strong id="hacker-cooldown">—</strong></div>
+          <div class="hk-title">Sabotajes: <strong id="sab-cooldown">—</strong></div>
+          <div class="hk-buttons">
+            <button type="button" data-sab="S_WEB_DOWN"><kbd>1</kbd> Tumbar web</button>
+            <button type="button" data-sab="S_PHISHING"><kbd>2</kbd> Phishing</button>
+            <button type="button" data-sab="S_PORT_OPEN"><kbd>3</kbd> Abrir puerto 23</button>
+          </div>
+          <button type="button" id="wipe-button"><kbd>4</kbd> Borrar logs: <strong id="wipe-cooldown">—</strong></button>
+        </div>
+      </aside>
+
+      <div id="banner" class="hidden" role="status"></div>
+    </div>
+
+    <div id="start-bar" class="hidden">
+      <button id="bot-remove" type="button" class="bot-btn" title="Quitar un bot">− Bot</button>
+      <button id="start-button" type="button">Iniciar partida</button>
+      <button id="bot-add" type="button" class="bot-btn" title="Agregar un bot">+ Bot</button>
+      <span id="start-wait">Esperando a que el anfitrión inicie la partida…</span>
+    </div>
+
+    <div id="toast" class="hidden" role="status"></div>
+
+    <div id="role-reveal" class="overlay hidden">
+      <div class="reveal-card">
+        <div id="reveal-kicker">Tu rol es</div>
+        <div id="reveal-role"></div>
+        <p id="reveal-text"></p>
+      </div>
+    </div>
+
+    <div id="task-modal" class="overlay hidden">
+      <div class="card task-card" role="dialog" aria-modal="true" aria-labelledby="task-title">
+        <div class="task-head">
+          <h2 id="task-title"></h2>
+          <button type="button" class="close" data-close aria-label="Cerrar">✕</button>
+        </div>
+        <p id="task-prompt"></p>
+        <div id="task-body"></div>
+        <p id="task-feedback" class="hidden"></p>
+      </div>
+    </div>
+
+    <div id="meeting" class="overlay hidden">
+      <div class="meeting-card" role="dialog" aria-modal="true" aria-labelledby="meeting-title">
+        <header>
+          <div>
+            <h2 id="meeting-title">Reunión de emergencia</h2>
+            <div id="meeting-sub"></div>
+          </div>
+          <div id="meeting-timer"><span id="meeting-phase"></span> <strong id="meeting-clock">0</strong></div>
+        </header>
+        <section class="meeting-logs">
+          <h3>Log de red</h3>
+          <div class="log-scroll"><table id="log-table"><tbody></tbody></table></div>
+        </section>
+        <section class="meeting-side">
+          <h3>Votación</h3>
+          <div id="vote-list"></div>
+          <button id="vote-skip" type="button">Saltar voto</button>
+          <h3>Chat</h3>
+          <div id="chat-log" aria-live="polite"></div>
+          <form id="chat-form" autocomplete="off">
+            <input id="chat-input" maxlength="120" placeholder="Escribe tu sospecha… (Enter)" />
+          </form>
+        </section>
+      </div>
+    </div>
+
+    <div id="gameover" class="overlay hidden">
+      <div class="card gameover-card">
+        <div id="go-kicker">Fin de la partida</div>
+        <h2 id="go-title"></h2>
+        <p id="go-reason"></p>
+        <p id="go-hacker"></p>
+        <h3>¿Qué delataba al hacker en los logs?</h3>
+        <ul id="go-clues"></ul>
+        <button id="go-lobby" type="button" class="primary">Volver a la sala</button>
+        <p id="go-wait">El anfitrión puede volver a la sala para otra partida.</p>
+      </div>
+    </div>
+
+    <div id="hud-sala" class="hud-chip hidden">
+      Sala <strong id="hud-sala-code"></strong> · <span id="hud-sala-count"></span>
+    </div>
+
+    <div id="lobby" class="overlay">
+      <form class="card" autocomplete="off">
+        <h1>Intruso en la Red</h1>
+        <p class="subtitle">Uno de los robots es un hacker. Lee los logs y descúbrelo.</p>
+
+        <label for="lobby-nickname">Tu apodo</label>
+        <input id="lobby-nickname" maxlength="14" placeholder="Ej. Ana" required />
+
+        <button type="submit" value="create" class="primary">Crear sala</button>
+
+        <div class="divider"><span>o únete con un código</span></div>
+
+        <div class="row">
+          <input id="lobby-code" maxlength="4" placeholder="ABCD" aria-label="Código de sala" />
+          <button type="submit" value="join">Unirse</button>
+        </div>
+
+        <p id="lobby-error" class="error hidden" role="alert"></p>
+      </form>
+    </div>
+
+    <div id="loading">Cargando data center…</div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.aws-sam/
+*.blend1
+.env
+.env.*
+
+# Referencias de personajes (no se publican)
+pjs/
+
+# Ajustes locales de Claude Code
+.claude/settings.local.json
