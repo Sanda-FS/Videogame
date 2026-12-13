@@ -480,17 +480,44 @@ net.on('meetingStarted', (msg) => {
 net.on('chatMessage', (msg) => meeting.chat(msg.id, msg.text));
 net.on('voteCast', (msg) => meeting.voteCast(msg.voterId));
 
+let voteRevealTimer = null;
+let pendingGameOver = null;
 net.on('voteResult', (msg) => {
   syncClock(msg);
-  meeting.close();
+  meeting.revealVotes(msg.counts);
   const p = msg.expelledId ? state.players.get(msg.expelledId) : null;
-  if (!p) return gameUi.toast('Nadie fue expulsado (empate o se saltó el voto).', 4500);
-  const text = `${p.label} (${p.nickname}) fue expulsado. ${msg.wasHacker ? 'Era el hacker.' : 'No era el hacker.'}`;
-  // El tornado se lo lleva; después queda el aviso por si alguien la saltó
-  cinematics.eject({ color: p.color, label: p.label, nickname: p.nickname, wasHacker: msg.wasHacker }).then(() => gameUi.toast(text, 3500));
+  const text = p ? `${p.label} (${p.nickname}) fue expulsado. ${msg.wasHacker ? 'Era el hacker.' : 'No era el hacker.'}` : 'Nadie fue expulsado (empate o se saltó el voto).';
+  // Se dejan visibles los votos revelados un instante antes de cerrar la reunión.
+  clearTimeout(voteRevealTimer);
+  voteRevealTimer = setTimeout(() => {
+    voteRevealTimer = null;
+    meeting.close();
+    if (pendingGameOver) {
+      const result = pendingGameOver;
+      pendingGameOver = null;
+      if (p) {
+        cinematics.eject({ color: p.color, label: p.label, nickname: p.nickname, wasHacker: msg.wasHacker })
+          .then(() => showFinale(result));
+      } else {
+        showFinale(result);
+      }
+      return;
+    }
+    if (!p) return gameUi.toast(text, 4500);
+    // El tornado se lo lleva; después queda el aviso por si alguien la saltó
+    cinematics.eject({ color: p.color, label: p.label, nickname: p.nickname, wasHacker: msg.wasHacker }).then(() => gameUi.toast(text, 3500));
+  }, 2200);
 });
 
 net.on('gameOver', (msg) => {
+  if (voteRevealTimer) {
+    pendingGameOver = msg;
+    return;
+  }
+  showFinale(msg);
+});
+
+function showFinale(msg) {
   syncClock(msg);
   state.status = 'ended';
   meeting.close();
@@ -515,7 +542,7 @@ net.on('gameOver', (msg) => {
     .then(() => {
       if (state.status === 'ended') gameUi.gameOver(msg, state.hostId === state.youId, state.youId, state.mode);
     });
-});
+}
 
 net.on('playerMoved', (msg) => remotes.moved(msg));
 

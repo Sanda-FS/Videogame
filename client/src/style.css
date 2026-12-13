@@ -454,8 +454,11 @@ kbd {
 }
 .vote-btn:disabled { cursor: default; opacity: 0.55; }
 .vote-btn.mine { border-color: var(--ok); }
-.vote-btn .swatch { width: 14px; height: 14px; border-radius: 50%; flex: none; }
-.vote-btn .voted { margin-left: auto; font-size: 11px; color: #1f9e8f; }
+.vote-btn .vote-robot { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; flex: none; background: var(--robot-color); color: #fff; }
+.vote-btn .vote-robot .ico { width: 18px; height: 18px; }
+.vote-btn .voted { margin-left: auto; font-size: 19px; line-height: 1; color: #168b43; }
+.vote-btn .vote-tally { margin-left: auto; color: #111; font-size: 18px; line-height: 1; letter-spacing: -2px; white-space: nowrap; }
+.vote-btn .voted + .vote-tally { margin-left: 0; }
 .vote-btn.dead { text-decoration: line-through; }
 #vote-skip { margin: 8px 0 12px; padding: 8px; border: 0; border-radius: 10px; background: #e3eaf1; font: inherit; font-weight: 700; cursor: pointer; }
 #vote-skip:disabled { opacity: 0.55; cursor: default; }
@@ -995,9 +998,14 @@ kbd {
   top: auto;
   left: auto;
   width: 100%;
-  max-height: 42vh;
+  max-height: calc(100% - 210px);
   flex: none;
   overflow-y: auto;
+  min-height: 0;
+  pointer-events: auto;
+  touch-action: pan-y;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
 }
 #hud-left #badge {
   position: relative;
@@ -1214,7 +1222,7 @@ body.cine-on #role-reveal {
 /* La información del HUD comparte una sola columna en el lado izquierdo. */
 @media (max-width: 640px) {
   #hud-left { top: 104px; bottom: 10px; left: 10px; width: min(220px, calc(100vw - 20px)); gap: 7px; }
-  #hud-left #role-panel { max-height: 34vh; padding: 9px 10px; font-size: 12px; }
+  #hud-left #role-panel { max-height: calc(100% - 180px); padding: 9px 10px; font-size: 12px; }
   #hud-left #badge { gap: 6px; }
   #hud-left .badge-card { width: 66px; padding: 10px 5px 5px; border-top-width: 4px; }
   #hud-left #badge-photo { width: 54px; height: 66px; }
@@ -1226,7 +1234,7 @@ body.cine-on #role-reveal {
 }
 @media (max-height: 620px) {
   #hud-left { top: 58px; bottom: 8px; gap: 6px; }
-  #hud-left #role-panel { max-height: 34vh; padding: 8px 10px; }
+  #hud-left #role-panel { max-height: calc(100% - 180px); padding: 8px 10px; }
   #hud-left .badge-card { width: 66px; padding: 10px 5px 5px; border-top-width: 4px; }
   #hud-left #badge-photo { width: 54px; height: 66px; }
   #hud-left #badge-name { margin-top: 4px; font-size: 10px; }

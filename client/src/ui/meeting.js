@@ -19,7 +19,7 @@ export function createMeeting({ onVote, onChat, onTimeout }) {
   const chatForm = $('chat-form');
   const chatInput = $('chat-input');
 
-  let m = null; // { meeting, players, youId, myVote, voted:Set, alive }
+  let m = null; // { meeting, players, youId, myVote, voted:Set, alive, revealedCounts }
   let timeoutSentAt = 0;
 
   skip.addEventListener('click', () => vote('skip'));
@@ -40,7 +40,7 @@ export function createMeeting({ onVote, onChat, onTimeout }) {
 
   function open(meeting, players, youId) {
     const me = players.get(youId);
-    m = { meeting, players, youId, myVote: null, voted: new Set(), alive: me?.alive !== false, votingOpen: false };
+    m = { meeting, players, youId, myVote: null, voted: new Set(), alive: me?.alive !== false, votingOpen: false, revealedCounts: null };
     timeoutSentAt = 0;
     const caller = players.get(meeting.calledBy);
     const reported = meeting.reportedId ? players.get(meeting.reportedId) : null;
@@ -75,14 +75,16 @@ export function createMeeting({ onVote, onChat, onTimeout }) {
 
   function renderVotes() {
     if (!m) return;
-    const canVote = m.alive && m.votingOpen && !m.myVote;
+    const canVote = m.alive && m.votingOpen && !m.myVote && m.revealedCounts === null;
     voteList.replaceChildren(
       ...[...m.players.entries()].map(([id, p]) => {
         const b = el('button', { type: 'button', className: 'vote-btn' },
-          el('span', { className: 'swatch', style: `background:${p.color}` }),
+          robotIcon(p.color),
           el('span', { textContent: `${p.label}${id === m.youId ? ' (tú)' : ''}` }),
         );
-        if (m.voted.has(id)) b.append(el('span', { className: 'voted', textContent: '✔ votó' }));
+        if (m.voted.has(id)) b.append(el('span', { className: 'voted', textContent: '✓', title: 'Ya votó', 'aria-label': 'Ya votó' }));
+        const received = m.revealedCounts?.[id] ?? 0;
+        if (received > 0) b.append(el('span', { className: 'vote-tally', textContent: '× '.repeat(received).trim(), title: `${received} ${received === 1 ? 'voto recibido' : 'votos recibidos'}`, 'aria-label': `${received} votos recibidos` }));
         if (p.alive === false) b.classList.add('dead');
         if (m.myVote === id) b.classList.add('mine');
         b.title = p.nickname;
@@ -92,7 +94,9 @@ export function createMeeting({ onVote, onChat, onTimeout }) {
       }),
     );
     skip.disabled = !canVote;
-    skip.textContent = m.myVote === 'skip' ? 'Saltaste el voto ✔' : 'Saltar voto';
+    skip.textContent = m.myVote === 'skip' ? 'Saltaste el voto ✓' : 'Saltar voto';
+    const skipped = m.revealedCounts?.skip ?? 0;
+    if (skipped > 0) skip.textContent += ` · ${'× '.repeat(skipped).trim()}`;
   }
 
   return {
@@ -107,6 +111,13 @@ export function createMeeting({ onVote, onChat, onTimeout }) {
     voteCast(voterId) {
       if (!m) return;
       m.voted.add(voterId);
+      renderVotes();
+    },
+    revealVotes(counts) {
+      if (!m) return;
+      m.revealedCounts = counts ?? {};
+      phase.textContent = 'Resultado';
+      clock.textContent = 'Votos revelados';
       renderVotes();
     },
     chat(from, text) {
@@ -138,4 +149,10 @@ export function createMeeting({ onVote, onChat, onTimeout }) {
       }
     },
   };
+}
+
+function robotIcon(color) {
+  const wrap = el('span', { className: 'vote-robot', style: `--robot-color:${color}` });
+  wrap.innerHTML = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="3"/><path d="M12 2v4M9 11h.01M15 11h.01M9 15h6"/></svg>';
+  return wrap;
 }
