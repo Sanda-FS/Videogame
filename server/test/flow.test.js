@@ -8,6 +8,8 @@ process.env.DISCUSSION_S = '0.5';
 process.env.VOTING_S = '1';
 process.env.FILL_BOTS = '0'; // estas pruebas son solo con humanos
 process.env.MIN_PLAYERS = '2';
+process.env.INTRO_S = '0'; // sin las pausas de las animaciones
+process.env.EJECT_S = '0';
 const { startDevServer } = await import('../local/devServer.js');
 
 const PORT = 18080;

@@ -29,14 +29,14 @@ Hacer una experiencia multijugador en el navegador que sea divertida y que adem�
 
 ### 2.1 Flujo de partida (6–8 min)
 
-1. **Lobby:** el jugador escribe un apodo y crea o se une a una sala con un código de 4 letras. La sala admite de 4 a 8 jugadores, y si faltan se completan con bots al empezar (el host también puede agregar o quitar bots en el lobby; basta 1 persona para jugar).
-2. **Asignación de roles:** 1 hacker en secreto; los demás son admins.
+1. **Lobby:** el jugador escribe un apodo y crea o se une a una sala con un código de 4 letras. La sala admite de 4 a 8 jugadores, y si faltan se completan con bots al empezar (el host también puede agregar o quitar bots en el lobby; basta 1 persona para jugar). Mientras esperan, los robots están en la **parada del camión** del personal, afuera de la barda.
+2. **Llegada y roles:** al empezar, el camión recoge a los robots, los deja en la entrada del site y cruzan el torniquete (animación de ~6 s; se salta con un botón o `Esc`). Después se revela el rol: 1 hacker en secreto; los demás son admins. Mientras corre la animación el servidor pausa la partida (`pausedUntil`), así que saltarla no da ventaja.
 3. **Fase de trabajo:** los admins hacen tareas y el hacker sabotea y finge que trabaja.
 4. **Reunión:** se convoca con el botón de emergencia en la mesa de juntas o al encontrar a un robot congelado.
 5. **Discusión (60 s):** todos ven el **log de red** reciente y debaten en un **chat de texto** (solo activo durante la reunión, máximo 120 caracteres por mensaje). Los bots también escriben ahí.
-6. **Votación (30 s):** se vota por un jugador o se salta. El más votado es expulsado.
+6. **Votación (30 s):** se vota por un jugador o se salta. El más votado es expulsado: un **tornado** se lo lleva y se dice si era el hacker o un admin (~4.5 s, la partida se pausa igual que en la llegada).
 7. Si nadie ha ganado, vuelve la fase de trabajo.
-8. **Resultado y aprendizaje:** al terminar la partida se revela quién era el hacker y una **pantalla final educativa** explica las pistas clave de los logs que lo delataban (o que se pasaron por alto).
+8. **Resultado y aprendizaje:** primero una escena corta según quién ganó (los admins festejan con confeti y el hacker desconectado a un lado, o el hacker se ríe frente a los racks en rojo), y luego se revela quién era el hacker y una **pantalla final educativa** explica las pistas clave de los logs que lo delataban (o que se pasaron por alto).
 
 ### 2.2 Condiciones de victoria
 
@@ -65,7 +65,8 @@ Hacer una experiencia multijugador en el navegador que sea divertida y que adem�
 | `T_CABLES` | Cuarto de red | Conectar los cables del switch por color o VLAN | Redes físicas |
 | `T_PING` | Cuarto de red | Con salidas de `ping` y `nslookup`, elegir la IP que falla | Diagnóstico de red |
 | `T_BACKUP` | Respaldos | Ordenar los pasos de un respaldo | Buenas prácticas |
-| `T_PHISH_CHECK` | Oficina | Revisar 3 correos y marcar cada uno como phishing o legítimo | Phishing |
+| `T_VAULT` | Bóveda | Una de dos, al azar. **Rotar una credencial**: elegir la que se filtró, venció o usó una IP desconocida y poner los pasos en el orden que no tira el servicio (generar → actualizar servicios → probar → revocar la vieja). **Permiso fuera de lugar**: revocar el acceso que sobra sin quitar uno que sí se necesita. Si fallas, te dice qué se hubiera roto | Gestión de secretos / mínimo privilegio |
+| `T_PHISH_CHECK` | Oficina | Revisar 3 correos y marcar cada uno como phishing o legítimo. Al enviar se resaltan las pistas de cada correo; si fallas uno, llegan correos nuevos | Phishing |
 
 > Todas las tareas, comandos y sabotajes son **simulados** dentro del juego; no interactúan con sistemas reales.
 
@@ -130,13 +131,13 @@ Cada acción relevante genera una línea:
 - **Accesibilidad:** el color nunca va solo; cada estado lleva también un icono o una etiqueta. Logs, tareas activas y alertas con buen contraste y fáciles de leer.
 - **Interfaz responsiva:** lobby, HUD, reunión y votación se adaptan a distintos tamaños de pantalla.
 
-### 3.1 Mapa (7 cuartos)
+### 3.1 Mapa (8 cuartos)
 
 ```
        patio de la planta de emergencia
-             ┌─────────────┐
-             │   ENERGÍA   │
-┌────────────┼─────┤ ├─────┼────────────┐
+             ┌─────────────┬────────────┐
+             │   ENERGÍA   │   BÓVEDA   │
+┌────────────┼─────┤ ├─────┼──────┤ ├───┤
 │  RESPALDOS │   SALA DE   │  CUARTO DE │
 │            │  SERVIDORES │    RED     │
 ├────────────┴──────┬──────┴────────────┤
@@ -150,7 +151,9 @@ Cada acción relevante genera una línea:
 
 Se entra al edificio por la recepción y de ahí se pasa a la oficina. En las partidas la entrada principal está cerrada; la recepción se puede recorrer y sale en los logs de movimiento, pero no tiene servidor. El cuarto de energía (UPS y tablero de transferencia) está detrás de la sala de servidores, con la planta de emergencia afuera; tampoco tiene servidor.
 
-Los otros cinco cuartos tienen un servidor que el hacker puede comprometer (necesita 3 de 5):
+La **bóveda de credenciales** es la zona de alta seguridad: está detrás del cuarto de red y solo se entra desde ahí (junto a la puerta hay un lector de gafete con PIN). Adentro hay una pared de cajas fuertes digitales, cuya consola es la tarea `T_VAULT`, y el gabinete de los HSM, que guardan las llaves maestras. Ese gabinete es su servidor, `VAULT-HSM`. Los modelos salen de `assets/blender/build_vault.py`.
+
+Los otros seis cuartos tienen un servidor que el hacker puede comprometer (necesita 3 de 6):
 
 | Cuarto | Servidor |
 |---|---|
@@ -159,6 +162,7 @@ Los otros cinco cuartos tienen un servidor que el hacker puede comprometer (nece
 | Cuarto de red | `SW-CORE` |
 | SOC / Firewall | `FW-01` |
 | Respaldos | `SRV-BACKUP` |
+| Bóveda de credenciales | `VAULT-HSM` |
 
 ### 3.2 Assets
 

@@ -4,11 +4,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // Modelos de Blender (ver assets/blender/). Todos miran a +Z con origen en la base.
 const MODELS = [
   'robot', 'rack', 'switch', 'router', 'terminal',
-  'mesa_juntas', 'boton_emergencia', 'piso', 'pared', 'puerta',
+  'mesa_juntas', 'boton_emergencia', 'piso', 'pared', 'puerta', 'boveda',
 ];
 
 // Equipos del site: si un modelo todavía no existe, se usa una caja (ver world.js).
-const OPTIONAL = ['crac', 'ups', 'generador', 'recepcion', 'torniquete', 'piso_tecnico', 'dispositivo', 'extintor'];
+const OPTIONAL = ['crac', 'ups', 'generador', 'recepcion', 'torniquete', 'piso_tecnico', 'dispositivo', 'extintor', 'lector', 'hsm'];
 
 export async function loadAssets(base = '/models/') {
   const loader = new GLTFLoader();

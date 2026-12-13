@@ -31,6 +31,9 @@ export const RULES = {
   defenseMs: envSeconds('DEFENSE_S', 300) * 1000, // hay que resistir este tiempo
   firstAttackMs: envSeconds('FIRST_ATTACK_S', 15) * 1000,
   attackGapMs: [18_000, 30_000], // pausa entre ataques (se acorta con cada oleada)
+  // Animaciones que ven todos: la partida se pausa mientras duran (el cliente las puede saltar)
+  introMs: envNumber('INTRO_S', 6) * 1000, // el camión llega al centro de datos
+  ejectMs: envNumber('EJECT_S', 4.5) * 1000, // el tornado se lleva al expulsado
 };
 
 export const MODES = ['intruso', 'defensa'];
@@ -50,8 +53,8 @@ export function assignRoles(players, rand = Math.random, mode = 'intruso') {
       id: p.id,
       role: 'admin',
       tasks: ids.map((id) => {
-        const { data, answer, accept } = TASKS[id].make(rand);
-        return { id, data, answer, ...(accept ? { accept } : {}), done: false };
+        const { data, answer, accept, review, why } = TASKS[id].make(rand);
+        return { id, data, answer, ...(accept ? { accept } : {}), ...(review ? { review } : {}), ...(why ? { why } : {}), done: false };
       }),
     };
   });

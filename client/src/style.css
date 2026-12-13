@@ -333,6 +333,21 @@ kbd {
 .mail-subject { font-weight: 800; }
 .mail-body { font-size: 14px; }
 .mail-actions { display: flex; gap: 8px; margin-top: 4px; }
+.mail.reviewed { border-width: 2px; }
+.review-summary { margin-bottom: 8px; padding: 8px 10px; border-radius: 10px; font-weight: 800; }
+.review-summary.ok { background: #e6faf6; color: #0b5d53; }
+.review-summary.bad { background: #ffecec; color: #a12c2c; }
+.mail.right { border-color: var(--ok); background: #f2fcfa; }
+.mail.wrong { border-color: #f36b6b; background: #fff5f5; }
+.mail mark { background: #ffe08a; color: inherit; border-radius: 3px; padding: 0 2px; }
+.mail mark sup { font-size: 9px; font-weight: 800; margin-left: 1px; color: #8a5a00; }
+.mail-verdict { margin-top: 4px; font-size: 14px; }
+.mail-clues { margin: 2px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 12.5px; line-height: 1.35; color: #3c4a58; }
+.mail-clues mark { font-weight: 700; }
+#go-phish { display: grid; gap: 8px; }
+.go-phish-mail { padding: 8px 10px; border: 1px solid #f3c9c9; border-radius: 10px; background: #fff8f8; text-align: left; }
+.go-phish-mail ul { margin: 4px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.35; display: grid; gap: 3px; }
+.go-phish-mail mark { background: #ffe08a; border-radius: 3px; padding: 0 2px; font-weight: 700; }
 #task-feedback { margin: 0; font-weight: 700; }
 #task-feedback.ok { color: #1f9e8f; }
 #task-feedback.bad { color: #b93a3a; }
@@ -668,4 +683,134 @@ kbd {
   .badge-card { width: 78px; padding: 12px 6px 6px; }
   #badge-photo { width: 66px; height: 82px; }
   #badge-name { font-size: 12px; }
+}
+
+/* ---------- Animaciones (camión, tornado, final) ---------- */
+#cine {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+#cine-fade {
+  position: absolute;
+  inset: 0;
+  background: #0d1520;
+  opacity: 0;
+}
+.cine-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 13vh;
+  background: #0d1520;
+  animation: cine-bar-in 0.35s ease-out;
+}
+.cine-bar.top {
+  top: 0;
+}
+.cine-bar.bottom {
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: #ffffff;
+  text-align: center;
+  padding: 0 16px;
+}
+@keyframes cine-bar-in {
+  from {
+    height: 0;
+  }
+}
+#cine-title {
+  font-size: clamp(16px, 2.6vw, 26px);
+  font-weight: 800;
+}
+#cine-sub {
+  font-size: clamp(14px, 2vw, 20px);
+  font-weight: 700;
+  min-height: 1.2em;
+}
+#cine-sub.ok {
+  color: #5fe0b1;
+}
+#cine-sub.bad {
+  color: #ff8a8a;
+}
+#cine-sub:not(:empty) {
+  animation: cine-pop 0.35s ease-out;
+}
+@keyframes cine-pop {
+  from {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+#cine-skip {
+  position: absolute;
+  top: calc(13vh + 12px);
+  right: 16px;
+  pointer-events: auto;
+  background: rgba(13, 21, 32, 0.75);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+#cine-skip kbd {
+  font: inherit;
+  font-size: 0.8em;
+  opacity: 0.75;
+  margin-left: 4px;
+}
+body.cine-on #hud,
+body.cine-on #hud-sala,
+body.cine-on #start-bar,
+body.cine-on #toast,
+body.cine-on #crosshair,
+body.cine-on #look-hint,
+body.cine-on #role-reveal {
+  visibility: hidden;
+}
+
+/* ---------- Bóveda de credenciales (T_VAULT) ---------- */
+.vault-table td .muted,
+.vault-table td.muted {
+  font-size: 12px;
+  color: #6b7a89;
+}
+.vault-table tr.alert td {
+  background: #fff6e5;
+}
+.vault-table tr.selected td {
+  background: #e3f6f3;
+  box-shadow: inset 0 2px 0 #39d6c3, inset 0 -2px 0 #39d6c3;
+}
+.vault-table tr td:last-child button {
+  white-space: nowrap;
+}
+.vault-steps {
+  margin-top: 12px;
+  transition: opacity 0.2s;
+}
+.vault-steps.locked {
+  opacity: 0.45;
+}
+.vault-steps strong {
+  display: block;
+  margin-bottom: 6px;
+}
+.vault-table.rotate button {
+  background: #e3f6f3;
+  color: #17695f;
+}
+.vault-table.rotate tr.selected button {
+  background: #39d6c3;
+  color: #0d2b28;
 }

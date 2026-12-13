@@ -11,6 +11,7 @@ const ROOM_NAMES = {
   soc: 'NOC / SOC',
   respaldos: 'Respaldos',
   energia: 'Energía',
+  boveda: 'Bóveda de credenciales',
 };
 
 const secs = (ms) => (ms > 0 ? `${Math.ceil(ms / 1000)} s` : 'lista');
@@ -178,6 +179,18 @@ export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, 
       $('go-clues-title').textContent = defense ? '¿Qué pasó en el turno?' : '¿Qué delataba al hacker en los logs?';
       const clues = msg.clues?.length ? msg.clues : [defense ? 'Revisa qué ataques vencieron y qué servidor comprometieron.' : 'El hacker no dejó rastros en esta partida.'];
       ui.goClues.replaceChildren(...clues.map((c) => el('li', { textContent: c })));
+      // Repaso de los correos de phishing que mandó el hacker (o internet) en la partida
+      const lessons = msg.phishLessons ?? [];
+      $('go-phish-title').classList.toggle('hidden', !lessons.length);
+      $('go-phish').replaceChildren(
+        ...lessons.map((l) =>
+          el('div', { className: 'go-phish-mail' },
+            el('div', { className: 'mail-from', textContent: `De: ${l.from}` }),
+            el('div', { className: 'mail-subject', textContent: l.subject }),
+            el('ul', {}, ...l.clues.map((c) => el('li', {}, el('mark', { textContent: c.text }), ` ${c.why}`))),
+          ),
+        ),
+      );
       ui.goLobby.classList.toggle('hidden', !isHost);
       ui.goWait.classList.toggle('hidden', isHost);
       ui.gameover.classList.remove('hidden');

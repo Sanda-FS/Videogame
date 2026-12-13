@@ -12,6 +12,7 @@ export const NAV_ROOMS = {
   recepcion: { x1: -15, x2: 0, z1: 10, z2: 16, center: { x: -7.5, z: 13 } },
   soc: { x1: 0, x2: 15, z1: 0, z2: 10, center: { x: 8, z: 5 } },
   energia: { x1: -5, x2: 5, z1: -16, z2: -10, center: { x: 0, z: -13 } },
+  boveda: { x1: 5, x2: 15, z1: -16, z2: -10, center: { x: 10, z: -12.6 } },
 };
 
 // Puertas: centro y normal (dirección de a → b).
@@ -24,18 +25,21 @@ const DOORS = [
   { a: 'oficina', b: 'soc', x: 0, z: 5, nx: 1, nz: 0 },
   { a: 'oficina', b: 'recepcion', x: -10, z: 10, nx: 0, nz: 1 },
   { a: 'servidores', b: 'energia', x: 0, z: -10, nx: 0, nz: -1 },
+  { a: 'red', b: 'boveda', x: 12, z: -10, nx: 0, nz: -1 },
 ];
 
 // Dónde se para un robot para usar cada consola (frente a ella).
 export const STANDS = {
   T_RESTART: { x: -3.5, z: -2 },
   T_CABLES: { x: 7.5, z: -8.6 },
-  T_PING: { x: 13, z: -8.8 },
+  T_PING: { x: 6.3, z: -8.8 },
+  T_VAULT: { x: 8.4, z: -14.5 },
   T_FIREWALL: { x: 5.5, z: 1.5 },
   T_BACKUP: { x: -13.5, z: -5 },
   T_PHISH_CHECK: { x: -6, z: 1.5 },
   'SRV-WEB': { x: 1.6, z: -8.3 },
   'SW-CORE': { x: 10, z: -8.3 },
+  'VAULT-HSM': { x: 12.6, z: -14.2 },
   'SRV-BACKUP': { x: -10, z: -8.3 },
   'FW-01': { x: 13, z: 1.7 },
   'SRV-MAIL': { x: -13.3, z: 1.6 },
@@ -66,6 +70,8 @@ const OBSTACLES = [
   { x1: 1.9, x2: 4.7, z1: -10, z2: -8.5 }, // CRAC-2
   { x1: 0.9, x2: 3.1, z1: -16, z2: -14.8 }, // UPS (cuarto de energía)
   { x1: -3.4, x2: -1.6, z1: -16, z2: -15.2 }, // tablero ATS (la planta de emergencia está afuera)
+  { x1: 6.9, x2: 9.9, z1: -16, z2: -14.9 }, // pared de cajas fuertes (bóveda)
+  { x1: 11.9, x2: 13.3, z1: -16, z2: -14.6 }, // gabinete de los HSM (bóveda)
 ];
 
 export function navRoomAt(x, z) {

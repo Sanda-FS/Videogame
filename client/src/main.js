@@ -10,6 +10,7 @@ import { createControls } from './player/controls.js';
 import { createRemotePlayers } from './player/remotePlayers.js';
 import { createNet } from './net/client.js';
 import { createLobby } from './ui/lobby.js';
+import { createCinematics } from './ui/cinematics.js';
 import { createGameUi } from './ui/gameUi.js';
 import { createTaskModal } from './ui/taskModal.js';
 import { createMeeting } from './ui/meeting.js';
@@ -59,6 +60,8 @@ const hud = {
 
 const template = fixRobotTemplate(assets.robot);
 const remotes = createRemotePlayers(scene, template);
+const cinematics = createCinematics({ scene, iso, template, assets, renderer });
+let pendingReveal = false; // la tarjeta del rol espera a que el camión llegue
 
 // Vista: 'iso' (isométrica) o 'fp' (primera persona). Se cambia con V.
 const robotHeight = new THREE.Box3().setFromObject(template).max.y;
@@ -311,6 +314,7 @@ net.on('roomState', (msg) => {
 
   // Al empezar o volver a la sala, todos aparecen en su lugar de la mesa
   const reseat = (prevStatus === 'lobby' && msg.status === 'playing') || (prevStatus === 'ended' && msg.status === 'lobby');
+  if (prevStatus === 'lobby' && msg.status === 'playing') playIntro(msg.players);
   if (reseat) teleportAll(msg.players);
 
   if (msg.status === 'lobby' && prevStatus && prevStatus !== 'lobby') resetMatchUi();
@@ -334,16 +338,40 @@ net.on('roleAssigned', (msg) => {
   state.role = msg.role;
   state.tasks = msg.tasks;
   gameUi.tasks(state.role, state.tasks);
-  gameUi.revealRole(state.role, state.mode);
   infoCard.hide();
+  if (cinematics.active) pendingReveal = true;
+  else gameUi.revealRole(state.role, state.mode);
 });
+
+// Llegada en camión: los robots esperan en la parada (lobby), suben y bajan en la entrada.
+function playIntro(players) {
+  const robots = players.map((p, i) => ({
+    color: p.color,
+    x: 23.3 - 1.8 + (i % 4) * 1.2, // igual que lobbyPosition en server/game/rooms.js
+    z: 29.85 + (i < 4 ? -0.35 : 0.35),
+  }));
+  taskModal.close();
+  cinematics.intro(robots).then(() => {
+    if (state.player) iso.follow(state.player.root.position, 0, true);
+    if (pendingReveal && state.role && state.status !== 'lobby') gameUi.revealRole(state.role, state.mode);
+    pendingReveal = false;
+  });
+}
 
 net.on('taskProgress', (msg) => gameUi.progress(msg.done, msg.total));
 
 net.on('taskResult', (msg) => {
   if (taskModal.taskId !== msg.taskId) return;
-  if (msg.taskId.startsWith('S_')) return taskModal.showResult(false, msg.reason, { hold: msg.hold });
-  taskModal.showResult(msg.ok, msg.reason);
+  if (msg.taskId.startsWith('S_')) {
+    if (msg.ok && msg.review) return taskModal.showReview({ email: msg.review }, { ok: true });
+    return taskModal.showResult(false, msg.reason, { hold: msg.hold });
+  }
+  if (msg.review) taskModal.showReview(msg.review, { ok: msg.ok, reason: msg.reason, next: msg.next });
+  else taskModal.showResult(msg.ok, msg.reason);
+  if (msg.next) {
+    const t = state.tasks.find((x) => x.id === msg.taskId);
+    if (t) t.data = msg.next.data; // otros correos para el siguiente intento
+  }
   if (msg.ok) {
     const t = state.tasks.find((x) => x.id === msg.taskId);
     if (t) t.done = true;
@@ -427,12 +455,10 @@ net.on('voteResult', (msg) => {
   syncClock(msg);
   meeting.close();
   const p = msg.expelledId ? state.players.get(msg.expelledId) : null;
-  gameUi.toast(
-    p
-      ? `${p.label} (${p.nickname}) fue expulsado. ${msg.wasHacker ? 'Era el hacker.' : 'No era el hacker.'}`
-      : 'Nadie fue expulsado (empate o se saltó el voto).',
-    4500,
-  );
+  if (!p) return gameUi.toast('Nadie fue expulsado (empate o se saltó el voto).', 4500);
+  const text = `${p.label} (${p.nickname}) fue expulsado. ${msg.wasHacker ? 'Era el hacker.' : 'No era el hacker.'}`;
+  // El tornado se lo lleva; después queda el aviso por si alguien la saltó
+  cinematics.eject({ color: p.color, label: p.label, nickname: p.nickname, wasHacker: msg.wasHacker }).then(() => gameUi.toast(text, 3500));
 });
 
 net.on('gameOver', (msg) => {
@@ -441,7 +467,25 @@ net.on('gameOver', (msg) => {
   meeting.close();
   taskModal.close();
   placeRogueDevice(null);
-  gameUi.gameOver(msg, state.hostId === state.youId, state.youId, state.mode);
+  // Escena del final (robots festejando o el hacker riéndose) y luego la pantalla de pistas
+  const all = [...state.players.values()];
+  const defense = state.mode === 'defensa';
+  const hackerWon = msg.winner === 'hacker';
+  const hacker = all.find((p) => p.id === msg.hackerId);
+  cinematics
+    .finale({
+      winner: msg.winner,
+      mode: state.mode,
+      admins: all.filter((p) => p.id !== msg.hackerId).slice(0, 7),
+      hacker,
+      titleText: defense
+        ? hackerWon ? 'Los atacantes tiraron los servidores' : '¡El centro de datos resistió!'
+        : hackerWon ? 'El hacker se salió con la suya' : '¡Los admins atraparon al hacker!',
+      subText: msg.reason,
+    })
+    .then(() => {
+      if (state.status === 'ended') gameUi.gameOver(msg, state.hostId === state.youId, state.youId, state.mode);
+    });
 });
 
 net.on('playerMoved', (msg) => remotes.moved(msg));
@@ -474,6 +518,8 @@ function backToMenu(message) {
   meeting.close();
   taskModal.close();
   infoCard.hide();
+  cinematics.stop();
+  pendingReveal = false;
   resetMatchUi();
   gameUi.lobby({ status: null });
   hud.sala.classList.add('hidden');
@@ -540,7 +586,7 @@ function tick(now) {
   if (player) {
     player.setFrozen(state.frozenUntil > sNow);
     const canMove =
-      state.alive && !player.frozen && !taskModal.isOpen && !meeting.isOpen && !visitorBadge?.isOpen && state.status !== 'meeting';
+      state.alive && !player.frozen && !cinematics.active && !taskModal.isOpen && !meeting.isOpen && !visitorBadge?.isOpen && state.status !== 'meeting';
     const a = canMove ? controls.axis() : { x: 0, y: 0 };
     const isFp = view === 'fp';
     if (isFp) {
@@ -557,12 +603,12 @@ function tick(now) {
       moveWithCollisions(player.root.position, move.clone().multiplyScalar(SPEED * dt), world.colliders);
     }
     player.animate(dt, moving ? 1 : 0);
-    iso.follow(player.root.position, dt);
+    if (!cinematics.inWorld) iso.follow(player.root.position, dt);
     if (isFp) fp.follow(player.root.position);
     if (canMove && state.status !== 'visit') sendMoveIfNeeded(now);
     if (infoAt && infoCard.isOpen && player.root.position.distanceTo(infoAt) > 3.5) infoCard.hide();
     // Con una ventana abierta se suelta el ratón
-    const modalOpen = taskModal.isOpen || meeting.isOpen || !!visitorBadge?.isOpen;
+    const modalOpen = taskModal.isOpen || meeting.isOpen || !!visitorBadge?.isOpen || cinematics.active;
     if (isFp && modalOpen) fp.unlock();
     lookHint.classList.toggle('hidden', !isFp || fp.locked || modalOpen);
   }
@@ -580,14 +626,24 @@ function tick(now) {
     tour.update(dt, now / 1000, player.root.position);
     robotPositions.push(guide.root.position);
   }
-  lights.follow(player ? player.root.position : iso.target);
+  lights.follow(player && !cinematics.inWorld ? player.root.position : iso.target);
   updateRogueDevice(sNow);
   drawNoc(sNow);
   updateWallFade(dt);
   layoutNameTags(dt);
   updateHud(sNow);
 
-  renderer.render(scene, view === 'fp' ? fp.camera : iso.camera);
+  // Animación: escena aparte (tornado, final) o el mapa visto desde la cámara isométrica (camión)
+  const cine = cinematics.update(dt);
+  if (cine) renderer.render(cine.scene, cine.camera);
+  else if (cinematics.inWorld) {
+    const isFp = view === 'fp';
+    ceiling.visible = false;
+    for (const o of world.fpOnly) o.visible = false;
+    renderer.render(scene, iso.camera);
+    ceiling.visible = isFp;
+    for (const o of world.fpOnly) o.visible = isFp;
+  } else renderer.render(scene, view === 'fp' ? fp.camera : iso.camera);
   requestAnimationFrame(tick);
 }
 
@@ -946,9 +1002,10 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
   iso.resize();
   fp.resize();
+  cinematics.resize();
 });
 
-if (import.meta.env.DEV) window.__game = { state, remotes, world, renderer, net, fp, iso, sky, setView: (v) => setView(v), placeRogueDevice: (sab) => placeRogueDevice(sab) };
+if (import.meta.env.DEV) window.__game = { state, remotes, world, renderer, net, fp, iso, sky, setView: (v) => setView(v), placeRogueDevice: (sab) => placeRogueDevice(sab), cinematics };
 
 hud.room.textContent = 'Oficina';
 if (localStorage.getItem('intruso.view') === 'fp') setView('fp');

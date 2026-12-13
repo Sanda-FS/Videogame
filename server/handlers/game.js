@@ -5,7 +5,7 @@ import { RULES, assignRoles, taskProgress, checkWin, tallyVotes, buildClues } fr
 import { taskSolved, TASKS, publicTask } from '../game/tasks.js';
 import { ROOMS, isRoom, botLabel, botIp, logEntry, purgeEntry } from '../game/logs.js';
 import { SABOTAGES, startSabotage, publicSabotage, holdsComplete, HOLD_WINDOW_MS } from '../game/sabotage.js';
-import { seatPosition } from '../game/rooms.js';
+import { seatPosition, lobbyPosition } from '../game/rooms.js';
 import { sampleAt, navRoomAt } from '../game/botNav.js';
 import { heuristicMeetingLine } from '../ai/heuristic.js';
 import { sendToRoom, broadcastRoomState } from './broadcast.js';
@@ -28,7 +28,8 @@ export async function loadRoom(ctx, code) {
 }
 
 export const isFrozen = (p, now) => (p.frozenUntil ?? 0) > now;
-const canAct = (s, p) => s.meta.status === 'playing' && p.alive && !isFrozen(p, s.now);
+// pausedUntil: mientras corre una animación para todos (llegada en camión, expulsión) nadie actúa.
+const canAct = (s, p) => s.meta.status === 'playing' && p.alive && !isFrozen(p, s.now) && s.now >= (s.meta.pausedUntil ?? 0);
 
 export async function addLog(ctx, code, entry) {
   await ctx.db.putLog(code, entry);
@@ -172,6 +173,11 @@ export async function doSabotage(ctx, s, me, type) {
     sabotage.attackerIp = me.ip;
     meta.wave = patch.wave = (meta.wave ?? 0) + 1;
   }
+  // Los correos de phishing de la partida se repasan en la pantalla final
+  if (type === 'S_PHISHING' && sabotage.review) {
+    const { email } = sabotage.data;
+    patch.phishLessons = meta.phishLessons = [...(meta.phishLessons ?? []), { from: email.from, subject: email.subject, clues: sabotage.review.clues }];
+  }
   await ctx.db.updateRoom(code, patch);
   const actor = me.external ? 'INTERNET' : 'BOT-???';
   await addLog(ctx, code, logEntry({ actor, ip: me.ip, target: def.server, action: def.action, room: def.room, kind: 'sabotage' }, now));
@@ -284,16 +290,16 @@ export const GAME_ACTIONS = {
         tasks: r.tasks,
         alive: true,
         frozenUntil: 0,
-        hijackReadyAt: now + RULES.firstHijackMs,
-        sabotageReadyAt: now + RULES.firstHijackMs,
-        wipeReadyAt: now + RULES.firstHijackMs,
+        hijackReadyAt: now + RULES.introMs + RULES.firstHijackMs,
+        sabotageReadyAt: now + RULES.introMs + RULES.firstHijackMs,
+        wipeReadyAt: now + RULES.introMs + RULES.firstHijackMs,
         hijacksSinceWipe: 0,
         label: botLabel(p.color),
         ip: botIp(p.seat),
         room: 'oficina',
         ...seatPosition(p.seat),
       });
-      if (p.isBot) p.brain = { mode: 'idle', until: now + 2000 + Math.random() * 3000, plan: [{ x: p.x, z: p.z, t: now }], enters: [] };
+      if (p.isBot) p.brain = { mode: 'idle', until: now + RULES.introMs + 2000 + Math.random() * 3000, plan: [{ x: p.x, z: p.z, t: now }], enters: [] };
       await ctx.db.putPlayer(code, p);
     }
     const hacker = players.find((p) => p.role === 'hacker') ?? null;
@@ -301,13 +307,15 @@ export const GAME_ACTIONS = {
       status: 'playing',
       hackerId: hacker?.id ?? null,
       wave: 0,
-      endsAt: defense ? now + RULES.defenseMs : null,
-      nextAttackAt: defense ? now + RULES.firstAttackMs : null,
+      endsAt: defense ? now + RULES.introMs + RULES.defenseMs : null,
+      nextAttackAt: defense ? now + RULES.introMs + RULES.firstAttackMs : null,
       compromised: [],
+      phishLessons: [],
+      pausedUntil: now + RULES.introMs, // llegada en camión (animación del cliente)
       round: 0,
       meeting: null,
       sabotage: null,
-      buttonReadyAt: now + RULES.buttonCooldownMs,
+      buttonReadyAt: now + RULES.introMs + RULES.buttonCooldownMs,
       initialAdmins: defense ? players.length : players.length - 1,
       startedAt: now,
     });
@@ -341,10 +349,21 @@ export const GAME_ACTIONS = {
     if (isFrozen(me, now)) return fail('Tu sesión está congelada');
     if (me.room !== def.room) return fail('Tienes que estar en el cuarto de la tarea');
     if (!taskSolved(task, msg.answer)) {
+      if (def.reroll && task.review) {
+        // Phishing: te enseña en qué fallaste (con las pistas) y te da otros correos
+        const review = task.review;
+        const next = def.make(Math.random);
+        Object.assign(task, { data: next.data, answer: next.answer, review: next.review });
+        await ctx.db.updatePlayer(s.code, me.id, { tasks: me.tasks });
+        return ctx.send(connectionId, {
+          type: 'taskResult', taskId: task.id, ok: false, reason: 'Fallaste en al menos un correo: revisa las pistas', review, next: publicTask(task),
+        });
+      }
+      if (def.explain) return fail(def.explain(task, msg.answer)); // p. ej. la bóveda: qué se hubiera roto
       return fail(task.accept ? 'Ese comando no resolvió el problema' : 'Respuesta incorrecta, inténtalo otra vez');
     }
 
-    await ctx.send(connectionId, { type: 'taskResult', taskId: task.id, ok: true });
+    await ctx.send(connectionId, { type: 'taskResult', taskId: task.id, ok: true, ...(task.review ? { review: task.review } : {}) });
     await doCompleteTask(ctx, s, me, task);
   },
 
@@ -457,6 +476,8 @@ export const GAME_ACTIONS = {
       return reply(false, `Nada raro en ${msg.consoleId}: revisa otro rack`);
     }
     if (String(msg.answer) !== sab.answer) return reply(false, 'Respuesta incorrecta, inténtalo otra vez');
+    // Phishing: quien lo reporta ve las pistas de por qué era falso
+    if (sab.review) await reply(true, null, { review: sab.review });
     await endSabotage(ctx, s, { fixed: true, by: me });
   },
 
@@ -478,12 +499,12 @@ export const GAME_ACTIONS = {
     const { code, meta, players, me } = s;
     if (meta.hostId !== me.id || meta.status !== 'ended') return;
     for (const p of players) {
-      const seat = seatPosition(p.seat);
+      const seat = lobbyPosition(p.seat);
       await ctx.db.updatePlayer(code, p.id, {
         role: null, tasks: [], alive: true, frozenUntil: 0, room: 'oficina', brain: null, x: seat.x, z: seat.z, rot: seat.rot,
       });
     }
-    await ctx.db.updateRoom(code, { status: 'lobby', meeting: null, sabotage: null, compromised: [], hackerId: null, round: 0, wave: 0, endsAt: null, nextAttackAt: null });
+    await ctx.db.updateRoom(code, { status: 'lobby', meeting: null, sabotage: null, compromised: [], hackerId: null, round: 0, wave: 0, endsAt: null, nextAttackAt: null, phishLessons: [] });
     await ctx.db.clearLogs(code);
     await broadcastRoomState(ctx, code);
   },
@@ -514,17 +535,20 @@ export async function resolveMeeting(ctx, code, round) {
     await db.updatePlayer(code, expelled.id, { alive: false });
     await addLog(ctx, code, logEntry({ actor: 'SYSTEM', ip: '10.0.0.1', target: expelled.label, action: 'sesión revocada (expulsado)', kind: 'system' }, now));
   }
+  // Si alguien sale, todos ven el tornado: la partida se pausa mientras dura
+  const pause = expelled ? RULES.ejectMs : 0;
+  if (pause) await db.updateRoom(code, { pausedUntil: now + pause });
   const hacker = players.find((p) => p.role === 'hacker');
   if (hacker) {
-    hacker.hijackReadyAt = now + RULES.firstHijackMs;
-    hacker.sabotageReadyAt = Math.max(hacker.sabotageReadyAt ?? 0, now + RULES.firstHijackMs);
+    hacker.hijackReadyAt = now + pause + RULES.firstHijackMs;
+    hacker.sabotageReadyAt = Math.max(hacker.sabotageReadyAt ?? 0, now + pause + RULES.firstHijackMs);
     await db.updatePlayer(code, hacker.id, { hijackReadyAt: hacker.hijackReadyAt, sabotageReadyAt: hacker.sabotageReadyAt });
   }
   // Los bots vuelven a moverse en 1–3 s
   for (const p of players) {
-    if (p.isBot && p.brain) await db.updatePlayer(code, p.id, { brain: { ...p.brain, until: now + 1000 + Math.random() * 2000 } });
+    if (p.isBot && p.brain) await db.updatePlayer(code, p.id, { brain: { ...p.brain, until: now + pause + 1000 + Math.random() * 2000 } });
   }
-  await db.updateRoom(code, { buttonReadyAt: now + RULES.buttonCooldownMs });
+  await db.updateRoom(code, { buttonReadyAt: now + pause + RULES.buttonCooldownMs });
 
   await sendToRoom(ctx, players, {
     type: 'voteResult',
@@ -557,6 +581,7 @@ export async function finishIfWon(ctx, code) {
     hackerLabel: hacker?.label ?? null,
     hackerNickname: hacker?.nickname ?? null,
     clues: buildClues(logs, hacker),
+    phishLessons: meta.phishLessons ?? [],
     progress: taskProgress(players),
     compromised: (meta.compromised ?? []).length,
     now: Date.now(),

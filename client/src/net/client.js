@@ -35,6 +35,7 @@ export function createNet(url = import.meta.env.VITE_WS_URL || DEFAULT_URL) {
 
   return {
     connect,
+    emit, // simula un mensaje del servidor (pruebas con window.__game en desarrollo)
     on(type, fn) {
       if (!handlers.has(type)) handlers.set(type, new Set());
       handlers.get(type).add(fn);

@@ -94,9 +94,9 @@ export function buildExterior(scene) {
   slab(0, 1.2, 10, 17.2, CONCRETE, C.concrete); // lado este de la recepción
   slab(-15, 0, 16, 17.2, CONCRETE, C.concrete); // fachada de la recepción
   slab(-16.2, -5, -11.2, -10, CONCRETE, C.concrete); // atrás (el cuarto de energía sale de x -5 a 5)
-  slab(5, 16.2, -11.2, -10, CONCRETE, C.concrete);
-  slab(-6.2, -5, -16, -10, CONCRETE, C.concrete); // a los lados del cuarto de energía
-  slab(5, 6.2, -16, -10, CONCRETE, C.concrete);
+  slab(15, 16.2, -17.2, -10, CONCRETE, C.concrete); // lado este de la bóveda
+  slab(-6.2, -5, -16, -10, CONCRETE, C.concrete); // al oeste del cuarto de energía
+  slab(6, 16.2, -17.2, -16, CONCRETE, C.concrete); // atrás de la bóveda (el patio de energía llega a x = 6)
   slab(-16.2, -15, -10, 17.2, CONCRETE, C.concrete);
   slab(15, 16.2, -10, 10, CONCRETE, C.concrete);
   // Plaza frente a la recepción y andador hasta el torniquete
@@ -216,6 +216,26 @@ export function buildExterior(scene) {
   monument.position.set(-18.5, 0, F + 1.55);
   group.add(monument);
   solid(-18.5, F + 1.55, 3.4, 0.4);
+
+  // Parada del camión del personal (el lobby espera aquí; ver lobbyPosition en server/game/rooms.js)
+  const stop = new THREE.Group();
+  stop.position.set(23.3, 0, F);
+  const stopGlass = new THREE.MeshStandardMaterial({ color: C.glass, roughness: 0.15, transparent: true, opacity: 0.35, depthWrite: false });
+  stop.add(mesh(new THREE.BoxGeometry(3.6, 1.7, 0.04), stopGlass, 0, 1.15, 0.36, { shadow: false })); // vidrio de atrás
+  for (const x of [-1.85, 1.85]) {
+    stop.add(box(0.08, 2.3, 0.08, C.dark, x, 1.15, 0.36));
+    stop.add(box(0.08, 2.3, 0.08, C.dark, x, 1.15, 1.25));
+  }
+  stop.add(box(4.0, 0.08, 1.2, '#2bb5a3', 0, 2.34, 0.8)); // techo
+  const bench = buildBench();
+  bench.position.set(0, 0, 0.66);
+  stop.add(bench);
+  const stopSign = labelPlane('PARADA', 1.2, 0.3, '#2bb5a3', '#ffffff', 'Transporte del personal');
+  stopSign.position.set(0, 1.98, 0.39);
+  stop.add(stopSign);
+  group.add(stop);
+  solid(23.3, F + 0.36, 3.8, 0.2);
+  solid(23.3, F + 0.66, 1.5, 0.45);
 
   // Cámaras de seguridad en las esquinas del edificio que dan a la calle
   group.add(cctv(15.12, 2.3, 10.12, Math.PI / 4), cctv(-15.12, 2.3, 16.12, -Math.PI / 4));
@@ -366,7 +386,7 @@ function scatterTrees(rand) {
     [-16, 1.2, 16, 28.6], // plaza, andador y jardín del frente
     [0.5, 15, 12, 31], // estacionamiento y entrada de autos
     [16, 19.6, -9, 0.2], // condensadoras
-    [-7.4, 7.4, -17, -12], // cuarto de energía y su banqueta
+    [-7.4, 17.4, -18.4, -12], // cuarto de energía, bóveda y su banqueta
     [-7, 7, -21.6, -15.4], // patio de energía
     [13.6, 24, 4.4, 7.6], [13.6, 22, 14.4, 17.6], [20.4, 24, -17, 17.6], // andadores del parque
     [-15.8, -10.6, 25.6, 29.6], // caseta

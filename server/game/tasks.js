@@ -1,5 +1,7 @@
 // Tareas (minijuegos). El servidor genera los datos y guarda la respuesta;
 // al cliente solo le llega `data` (sin la respuesta). PROYECTO.md 2.4.
+import { makeInbox, publicEmail, emailReview } from './phishing.js';
+import { VAULT_TASK } from './vault.js';
 
 const shuffle = (list, rand) => {
   const a = [...list];
@@ -171,40 +173,30 @@ Object.assign(TASKS, {
     room: 'oficina',
     target: 'SRV-MAIL',
     label: 'Revisar correo',
+    // Si fallas te tocan otros correos (reroll): así no basta con cambiar la respuesta.
+    reroll: true,
     make(rand) {
-      const pool = shuffle(PHISH_POOL, rand);
-      const phish = pool.filter((m) => m.phish);
-      const legit = pool.filter((m) => !m.phish);
       const count = 1 + Math.floor(rand() * 2); // 1 o 2 correos falsos
-      const emails = shuffle([...phish.slice(0, count), ...legit.slice(0, 3 - count)], rand).map((m, i) => ({
-        id: `e${i + 1}`,
-        ...m,
-      }));
+      const emails = shuffle(makeInbox(rand, 3, count), rand).map((m, i) => ({ id: `e${i + 1}`, ...m }));
       const answer = {};
-      for (const m of emails) answer[m.id] = m.phish ? 'p' : 'l';
+      const review = {};
+      for (const m of emails) {
+        answer[m.id] = m.phish ? 'p' : 'l';
+        review[m.id] = emailReview(m);
+      }
       return {
         data: {
           kind: 'phish',
           prompt: 'Revisa los 3 correos y marca cada uno como phishing o legítimo.',
-          emails: emails.map(({ phish: _p, ...m }) => m),
+          emails: emails.map(publicEmail),
         },
         answer: canonical(answer),
+        review,
       };
     },
   },
 });
 
-// Correos de ejemplo. En AWS, Bedrock pre-genera más y se guardan en DynamoDB (PROYECTO.md 2.7).
-export const PHISH_POOL = [
-  { phish: true, from: 'soporte@intrus0-it.com', subject: 'Tu contraseña vence HOY', body: 'Entra en las próximas 2 horas a http://intrus0-it.com/login o perderás el acceso.' },
-  { phish: true, from: 'rrhh@intruso-bonos.net', subject: 'Bono de fin de año aprobado', body: 'Descarga el archivo bono_2026.exe para confirmar tu cuenta bancaria.' },
-  { phish: true, from: 'director.general@gmaii.com', subject: 'Urgente y confidencial', body: 'Necesito que compres 5 tarjetas de regalo y me mandes los códigos. No le digas a nadie.' },
-  { phish: true, from: 'no-reply@paquetes-express.co', subject: 'Paquete retenido', body: 'Paga $25 de aduana en este enlace acortado: bit.ly/xxpaq para liberar tu envío.' },
-  { phish: false, from: 'ti@intruso.local', subject: 'Mantenimiento programado el sábado', body: 'El sábado de 22:00 a 23:00 reiniciaremos los servidores. No necesitas hacer nada.' },
-  { phish: false, from: 'rrhh@intruso.local', subject: 'Calendario de vacaciones', body: 'Ya está disponible el calendario en la intranet. Avísale a tu líder qué días tomarás.' },
-  { phish: false, from: 'soc@intruso.local', subject: 'Resumen semanal de seguridad', body: 'Esta semana bloqueamos 12 intentos de acceso. Recuerda: nunca compartas tu contraseña.' },
-  { phish: false, from: 'cafeteria@intruso.local', subject: 'Menú de la semana', body: 'El viernes hay tacos. Los pedidos se hacen en la intranet como siempre.' },
-];
 
 // Tareas de terminal Linux: el jugador escribe comandos. `commands` simula la salida de los
 // comandos de diagnóstico (en el cliente) y `accept` (expresiones regulares, solo en el
@@ -302,6 +294,8 @@ export function taskSolved(task, answer) {
   if (task.accept) return task.accept.some((re) => new RegExp(re).test(normalizeCommand(answer)));
   return String(answer) === task.answer;
 }
+
+TASKS.T_VAULT = VAULT_TASK; // Bóveda de credenciales (server/game/vault.js)
 
 export const IMPLEMENTED_TASKS = Object.keys(TASKS);
 export const TASKS_PER_ADMIN = 3;

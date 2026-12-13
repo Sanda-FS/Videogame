@@ -1,6 +1,10 @@
 // Cliente WebSocket de prueba: guarda los mensajes y deja esperar uno por tipo.
 import WebSocket from 'ws';
 
+// Sin las pausas de las animaciones (camión y tornado): los tests actúan de inmediato
+process.env.INTRO_S ??= '0';
+process.env.EJECT_S ??= '0';
+
 export function client(port) {
   return new Promise((resolve) => {
     const ws = new WebSocket(`ws://localhost:${port}`);

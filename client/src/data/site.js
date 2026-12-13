@@ -74,6 +74,24 @@ export const INFO = {
     detail:
       'Aquí llegan dos cables por tubos enterrados: el del transformador de la CFE y el de la planta. Si la luz normal falla, el ATS (Automatic Transfer Switch) arranca la planta y cambia la carga en segundos; mientras, la UPS sostiene todo con sus baterías. El camino completo es: CFE → transformador → ATS → UPS → racks (por la charola negra del techo).',
   },
+  boveda: {
+    title: 'Bóveda de credenciales',
+    short: 'Guarda contraseñas, tokens y llaves cifradas, y registra quién usó cada una y cuándo.',
+    detail:
+      'En lugar de escribir contraseñas en el código o en un archivo, los servicios se las piden a la bóveda (como HashiCorp Vault o AWS Secrets Manager), que solo se las da a quien tiene permiso. Las credenciales se rotan seguido y siempre en este orden: generar la nueva, actualizar los servicios, probar y, al final, revocar la vieja. Si revocas primero, tiras el servicio.',
+  },
+  hsm: {
+    title: 'HSM (módulo de seguridad de hardware)',
+    short: 'Un equipo blindado que guarda las llaves maestras: las usa por dentro y nunca las deja salir.',
+    detail:
+      'Un HSM (Hardware Security Module) firma y descifra sin que la llave salga nunca del equipo. Si alguien intenta abrirlo o manipularlo, borra sus llaves (por eso tiene sellos contra manipulación). Las acciones críticas piden a varias personas a la vez (control dual): nadie tiene todo el poder solo.',
+  },
+  lector: {
+    title: 'Lector de gafete de la bóveda',
+    short: 'Para entrar a la bóveda se necesita gafete y PIN: algo que tienes y algo que sabes.',
+    detail:
+      'Es autenticación de dos factores aplicada a una puerta. Solo unas cuantas personas tienen acceso (mínimo privilegio) y cada entrada queda en el log de acceso físico, igual que los logs de la red. Un acceso que nadie usa o de alguien que ya se fue es un riesgo: se revisa y se quita.',
+  },
   transformador: {
     title: 'Transformador',
     short: 'Baja el alto voltaje de la línea de la CFE al voltaje que usa el edificio.',

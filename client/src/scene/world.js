@@ -124,20 +124,20 @@ export function buildWorld(scene, assets) {
 
     const s = room.server;
     if (!s) continue; // la recepción no tiene servidor
-    const rack = cloneWithOwnMaterials(assets.rack);
+    const rack = cloneWithOwnMaterials(assets[s.model ?? 'rack'] ?? assets.rack); // la bóveda usa hsm.glb
     rack.position.set(s.x, 0, s.z);
     rack.rotation.y = s.rotY;
     rack.userData.statusMaterial = findMaterial(rack, 'StatusLight');
     const tag = textSprite(s.id, { bg: 'rgba(31,42,55,0.85)', fg: '#ffffff', size: 40 });
-    tag.position.y = 2.45;
+    tag.position.y = s.tagY ?? 2.45;
     tag.scale.multiplyScalar(0.9);
     rack.add(tag);
     scene.add(rack);
 
-    colliders.push(footprint(s.x, s.z, 0.62, 0.95, s.rotY));
+    colliders.push(footprint(s.x, s.z, s.w ?? 0.62, s.d ?? 0.95, s.rotY));
     interactables.push({
       kind: 'server', id: s.id, roomId: room.id, object: rack,
-      label: `Revisar ${s.id}`, reach: 0.6, info: s.id === 'SRV-BACKUP' ? 'respaldo' : 'server_rack',
+      label: `Revisar ${s.id}`, reach: 0.6, info: s.info ?? (s.id === 'SRV-BACKUP' ? 'respaldo' : 'server_rack'),
     });
   }
 
@@ -342,6 +342,7 @@ const LABEL_AT = {
 const INFO_LABEL = {
   crac: 'Aire de precisión (CRAC)', ups: 'UPS y baterías', generador: 'Planta de emergencia',
   recepcion: 'Recepción', torniquete: 'Torniquete de acceso', ats: 'Tablero de transferencia (ATS)',
+  lector: 'Lector de gafete de la bóveda',
 };
 
 // Caja provisional para un equipo cuyo modelo todavía no existe.

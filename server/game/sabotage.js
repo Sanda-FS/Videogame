@@ -1,5 +1,6 @@
 // Sabotajes del hacker (PROYECTO.md 2.5). Todo es simulado.
-import { shuffle, PHISH_POOL } from './tasks.js';
+import { shuffle } from './tasks.js';
+import { makePhishEmail, publicEmail, emailReview } from './phishing.js';
 
 // consoles = ids de las consolas donde se arregla (los mismos ids que usa el cliente).
 export const SABOTAGES = {
@@ -26,10 +27,9 @@ export const SABOTAGES = {
     lossAction: 'credenciales robadas (phishing)',
     lossText: 'Nadie reportó el phishing: robaron credenciales de SRV-MAIL',
     make(rand) {
-      // En AWS saldrá del pool que pre-genera Bedrock (PROYECTO.md 2.7).
-      const pool = PHISH_POOL.filter((m) => m.phish);
-      const { phish: _p, ...email } = pool[Math.floor(rand() * pool.length)];
-      return { data: { email }, answer: 'phish' };
+      // Un correo de phishing con variantes (phishing.js); las pistas se ven al reportarlo.
+      const email = makePhishEmail(rand);
+      return { data: { email: publicEmail(email) }, answer: 'phish', review: emailReview(email) };
     },
   },
   S_PORT_OPEN: {
@@ -142,8 +142,8 @@ export const HOLD_WINDOW_MS = 2500;
 
 export function startSabotage(type, now, rand = Math.random) {
   const def = SABOTAGES[type];
-  const { data, answer } = def.make(rand);
-  return { type, critical: def.critical, startedAt: now, deadline: now + def.durationMs, data, answer, holds: {} };
+  const { data, answer, review } = def.make(rand);
+  return { type, critical: def.critical, startedAt: now, deadline: now + def.durationMs, data, answer, ...(review ? { review } : {}), holds: {} };
 }
 
 // Lo que ven los clientes (sin la respuesta).

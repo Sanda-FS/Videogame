@@ -65,6 +65,10 @@ export function createTaskModal() {
     } else if (task.data?.kind === 'terminal') {
       prompt.textContent = 'Escribe comandos de Linux. «help» muestra una pista.';
       renderTerminal(task.data);
+    } else if (task.data?.kind === 'vault') {
+      prompt.textContent = task.data.prompt;
+      if (task.data.mode === 'rotate') renderRotate(task.data);
+      else renderGrants(task.data);
     } else {
       prompt.textContent = 'Esta tarea todavía no está disponible en la demo.';
     }
@@ -143,9 +147,89 @@ export function createTaskModal() {
     body.append(el('div', { className: 'options' }, ...btns), list, button('Empezar de nuevo', restart));
   }
 
-  // T_PHISH_CHECK: marcar cada correo.
+  // T_VAULT (rotar): elegir la credencial con alerta y luego los pasos en orden.
+  function renderRotate(data) {
+    let secret = null;
+    const chosen = [];
+    const rows = data.secrets.map((s) => {
+      const pickBtn = button('Rotar esta', () => {
+        secret = s.id;
+        draw();
+      });
+      const tr = el('tr', { className: s.status.startsWith('⚠') ? 'alert' : '' },
+        el('td', {}, el('strong', { textContent: s.name }), el('div', { className: 'muted', textContent: s.kind })),
+        el('td', { textContent: s.users }),
+        el('td', { className: 'mono', textContent: s.age }),
+        el('td', { textContent: s.status }),
+        el('td', {}, pickBtn),
+      );
+      tr.dataset.id = s.id;
+      return tr;
+    });
+    const list = el('ol', { className: 'order-list' });
+    const stepBtns = data.steps.map((st) => {
+      const b = button(st.text, () => {
+        if (!secret) return;
+        chosen.push(st.id);
+        b.disabled = true;
+        list.append(el('li', { textContent: st.text }));
+        if (chosen.length === data.steps.length) answer(`${secret}|${chosen.join('>')}`);
+      });
+      return b;
+    });
+    const stepsBox = el('div', { className: 'vault-steps' },
+      el('strong', { textContent: 'Pasos de la rotación (haz clic en orden)' }),
+      el('div', { className: 'options' }, ...stepBtns),
+      list,
+    );
+    const restart = () => {
+      secret = null;
+      chosen.length = 0;
+      list.replaceChildren();
+      draw();
+    };
+    function draw() {
+      for (const tr of rows) tr.classList.toggle('selected', tr.dataset.id === secret);
+      stepsBox.classList.toggle('locked', !secret);
+      stepBtns.forEach((b, i) => (b.disabled = !secret || chosen.includes(data.steps[i].id)));
+    }
+    current.onFail = restart; // si se cayó el servicio, se empieza de nuevo
+    body.append(
+      el('table', { className: 'fw-table vault-table rotate' },
+        el('thead', {}, el('tr', {}, ...['Credencial', 'La usa', 'Edad', 'Estado', ''].map((h) => el('th', { textContent: h })))),
+        el('tbody', {}, ...rows),
+      ),
+      stepsBox,
+      button('Empezar de nuevo', restart),
+    );
+    draw();
+  }
+
+  // T_VAULT (permisos): revocar el acceso que sobra.
+  function renderGrants(data) {
+    const rows = data.grants.map((g) =>
+      el('tr', {},
+        el('td', {}, el('strong', { className: 'mono', textContent: g.who }), el('div', { className: 'muted', textContent: g.type })),
+        el('td', { textContent: g.resource }),
+        el('td', { textContent: g.perm }),
+        el('td', { className: 'muted', textContent: g.note }),
+        el('td', {}, button('Revocar', () => answer(g.id))),
+      ),
+    );
+    body.append(
+      el('table', { className: 'fw-table vault-table' },
+        el('thead', {}, el('tr', {}, ...['Cuenta', 'Recurso', 'Permiso', 'Uso', ''].map((h) => el('th', { textContent: h })))),
+        el('tbody', {}, ...rows),
+      ),
+    );
+  }
+
+  // T_PHISH_CHECK: marcar cada correo. Al enviar, el servidor manda la revisión con las pistas
+  // (showReview); si fallaste también manda otros correos.
   function renderPhish(data) {
     const marks = {};
+    current.marks = marks;
+    current.cards = {};
     const send = button('Enviar revisión', () => answer(canonical(marks)));
     send.disabled = true;
     send.classList.add('primary');
@@ -159,15 +243,63 @@ export function createTaskModal() {
         b.classList.add('mark');
         return b;
       };
-      const card = el('div', { className: 'mail' },
-        el('div', { className: 'mail-from', textContent: `De: ${m.from}` }),
-        el('div', { className: 'mail-subject', textContent: m.subject }),
-        el('div', { className: 'mail-body', textContent: m.body }),
-        el('div', { className: 'mail-actions' }, choice('p', '🎣 Phishing'), choice('l', '✔ Legítimo')),
-      );
+      const card = mailCard(m, m.id, el('div', { className: 'mail-actions' }, choice('p', '🎣 Phishing'), choice('l', '✔ Legítimo')));
       return card;
     });
     body.append(...cards, send);
+  }
+
+  // Tarjeta de correo; guarda sus partes en current.cards[key] para resaltar las pistas después.
+  function mailCard(m, key, ...extra) {
+    const parts = {
+      from: el('span', { textContent: m.from }),
+      subject: el('div', { className: 'mail-subject', textContent: m.subject }),
+      body: el('div', { className: 'mail-body', textContent: m.body }),
+    };
+    const card = el('div', { className: 'mail' }, el('div', { className: 'mail-from' }, 'De: ', parts.from), parts.subject, parts.body, ...extra);
+    current.cards[key] = { card, parts };
+    return card;
+  }
+
+  // Revisión del phishing: cada correo dice si era falso o legítimo, si acertaste, y resalta
+  // sus pistas con una explicación. review = { id: { phish, clues } }.
+  function showReview(review, { ok, reason = null, next = null }) {
+    if (!current?.cards) return;
+    setBusy(false);
+    current.reviewing = true;
+    for (const [id, r] of Object.entries(review)) {
+      const c = current.cards[id];
+      if (!c) continue;
+      const mark = current.marks?.[id];
+      const right = mark === (r.phish ? 'p' : 'l');
+      c.card.classList.add(right ? 'right' : 'wrong', 'reviewed');
+      c.card.querySelector('.mail-actions')?.remove();
+      for (const part of Object.values(c.parts)) highlight(part, r.clues);
+      c.card.append(
+        el('div', { className: 'mail-verdict' },
+          el('strong', { textContent: r.phish ? '🎣 Era phishing' : '✔ Era legítimo' }),
+          el('span', { textContent: right ? ' · acertaste' : ' · te equivocaste' }),
+        ),
+        el('ol', { className: 'mail-clues' }, ...r.clues.map((cl) => el('li', {}, el('mark', { textContent: cl.text }), ` ${cl.why}`))),
+      );
+    }
+    body.querySelectorAll(':scope > button').forEach((b) => b.remove());
+    const one = Object.keys(review).length === 1;
+    const summary = ok ? `✔ ¡Bien! Así se reconoce ${one ? 'este correo' : 'cada correo'}:` : `✖ ${reason ?? 'Te equivocaste'}`;
+    body.prepend(el('div', { className: `review-summary ${ok ? 'ok' : 'bad'}`, textContent: summary }));
+    feedback.className = 'hidden';
+    const done = button(ok ? 'Listo' : 'Revisar otros correos', () => {
+      if (!next) return close();
+      current.task = next;
+      current.reviewing = false;
+      body.replaceChildren();
+      feedback.className = 'hidden';
+      prompt.textContent = next.data.prompt;
+      renderPhish(next.data);
+    });
+    done.classList.add('primary');
+    body.append(done);
+    root.querySelector('.task-card')?.scrollTo({ top: 0 });
   }
 
   // Terminal Linux simulada: los comandos de diagnóstico responden aquí; cualquier otro
@@ -233,15 +365,18 @@ export function createTaskModal() {
     } else if (sab.type === 'S_PHISHING') {
       const m = sab.data.email;
       prompt.textContent = 'Este correo le llegó a toda la empresa. ¿Qué es?';
+      current.cards = {};
+      current.marks = {};
+      const pickAnswer = (value) => {
+        current.marks.email = value === 'phish' ? 'p' : 'l';
+        answer(value);
+      };
       body.append(
-        el('div', { className: 'mail' },
-          el('div', { className: 'mail-from', textContent: `De: ${m.from}` }),
-          el('div', { className: 'mail-subject', textContent: m.subject }),
-          el('div', { className: 'mail-body', textContent: m.body }),
-        ),
-        el('div', { className: 'mail-actions' },
-          button('🎣 Reportar como phishing', () => answer('phish')),
-          button('✔ Es legítimo', () => answer('legit')),
+        mailCard(m, 'email',
+          el('div', { className: 'mail-actions' },
+            button('🎣 Reportar como phishing', () => pickAnswer('phish')),
+            button('✔ Es legítimo', () => pickAnswer('legit')),
+          ),
         ),
       );
     } else if (sab.type === 'S_COOLING') {
@@ -270,7 +405,7 @@ export function createTaskModal() {
   }
 
   function showResult(ok, reason, { hold = false, okText = '✔ ¡Tarea completada!' } = {}) {
-    if (!current) return;
+    if (!current || current.reviewing) return; // la revisión del phishing se cierra con su botón
     setBusy(false);
     if (!ok && !hold) current.onFail?.();
     feedback.textContent = ok ? okText : hold ? `⏳ ${reason}` : `✖ ${reason ?? 'Incorrecto'}`;
@@ -292,6 +427,7 @@ export function createTaskModal() {
     openSabotage,
     close,
     showResult,
+    showReview,
     get isOpen() {
       return current !== null;
     },
@@ -313,6 +449,26 @@ function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
   node.append(...children);
   return node;
+}
+
+// Envuelve en <mark> cada pista que aparezca en el texto del nodo (la primera vez que aparece).
+function highlight(node, clues) {
+  const text = node.textContent;
+  const ranges = [];
+  clues.forEach((c, i) => {
+    const at = text.indexOf(c.text);
+    if (at >= 0 && !ranges.some((r) => at < r.end && at + c.text.length > r.start)) ranges.push({ start: at, end: at + c.text.length, n: i + 1 });
+  });
+  if (!ranges.length) return;
+  ranges.sort((a, b) => a.start - b.start);
+  const out = [];
+  let pos = 0;
+  for (const r of ranges) {
+    out.push(text.slice(pos, r.start), el('mark', { textContent: text.slice(r.start, r.end) }, el('sup', { textContent: r.n })));
+    pos = r.end;
+  }
+  out.push(text.slice(pos));
+  node.replaceChildren(...out);
 }
 
 function button(text, onClick) {

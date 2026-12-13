@@ -201,7 +201,7 @@ export function createSky(scene, { lights, night, pixelRatio = 1 }) {
   const interior = [];
   const spots = [];
   for (const x of [-10, 0, 10]) for (const z of [-5, 5]) spots.push([x, z]);
-  spots.push([-7.5, 13], [0, -13]); // recepción y energía
+  spots.push([-7.5, 13], [0, -13], [10, -13]); // recepción, energía y bóveda
   for (const [x, z] of spots) {
     const l = new THREE.PointLight('#fff4e6', INTERIOR_DAY, 15, 1.2);
     l.position.set(x, WALL_H + 0.1, z);

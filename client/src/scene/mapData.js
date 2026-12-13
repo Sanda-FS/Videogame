@@ -1,9 +1,9 @@
-// Datos del mapa (7 cuartos). Unidades en metros, rejilla de 2 m.
+// Datos del mapa (8 cuartos). Unidades en metros, rejilla de 2 m.
 // Norte = -Z (arriba en el diagrama de PROYECTO.md 3.1).
 //
-//               ┌─────────────┐               z = -16 (atrás: patio de la planta)
-//               │   ENERGÍA   │
-//  ┌────────────┼─────┤ ├─────┼────────────┐  z = -10
+//               ┌─────────────┬────────────┐  z = -16 (atrás: patio de la planta)
+//               │   ENERGÍA   │   BÓVEDA   │
+//  ┌────────────┼─────┤ ├─────┼──────┤ ├───┤  z = -10
 //  │ RESPALDOS  │  SERVIDORES │    RED     │
 //  ├────────────┴──────┬──────┴────────────┤  z = 0
 //  │      OFICINA      │    SOC / FW       │
@@ -25,6 +25,7 @@ export const BUILDING = [
   { x1: -15, x2: 15, z1: -10, z2: 10 },
   { x1: -15, x2: 0, z1: 10, z2: 16 },
   { x1: -5, x2: 5, z1: -16, z2: -10 },
+  { x1: 5, x2: 15, z1: -16, z2: -10 }, // bóveda de credenciales (zona de alta seguridad)
 ];
 export const BOUNDS = { minX: -15, maxX: 15, minZ: -16, maxZ: 16 };
 export function insideBuilding(x, z, margin = 0) {
@@ -43,6 +44,10 @@ export const ROOMS = [
   { id: 'soc',        name: 'NOC / SOC',          x1: 0,   x2: 15, z1: 0,   z2: 10, floor: '#f4f2fd', server: { id: 'FW-01',      x: 13,    z: 0.63, rotY: 0 } },
   { id: 'recepcion',  name: 'Recepción',          x1: -15, x2: 0,  z1: 10,  z2: 16, floor: '#fbf7f0', server: null },
   { id: 'energia',    name: 'Energía',            x1: -5,  x2: 5,  z1: -16, z2: -10, floor: '#f6f4ec', server: null },
+  // Bóveda de credenciales: solo se entra desde MDF / Red. Su servidor no es un rack sino el
+  // gabinete de los HSM (hsm.glb), donde viven las llaves maestras.
+  { id: 'boveda',     name: 'Bóveda',             x1: 5,   x2: 15, z1: -16, z2: -10, floor: '#eceef3',
+    server: { id: 'VAULT-HSM', model: 'hsm', x: 12.6, z: -15.45, rotY: 0, w: 0.8, d: 0.9, tagY: 1.95, info: 'hsm' } },
 ];
 
 // Consolas de tareas (PROYECTO.md 2.4). w × d = huella sin rotar (X × Z).
@@ -51,10 +56,12 @@ export const ROOMS = [
 export const PROPS = [
   { model: 'terminal', task: 'T_RESTART',     label: 'Reiniciar servicio',  x: -4.5,  z: -2,    rotY: Math.PI / 2, w: 1.4, d: 0.7 },
   { model: 'switch',   task: 'T_CABLES',      label: 'Conectar cables',     x: 7.5,   z: -9.55, rotY: 0,           w: 0.9, d: 0.55 },
-  { model: 'router',   task: 'T_PING',        label: 'Diagnosticar la red', x: 13,    z: -9.7,  rotY: 0,           w: 0.5, d: 0.4 },
+  { model: 'router',   task: 'T_PING',        label: 'Diagnosticar la red', x: 6.3,   z: -9.7,  rotY: 0,           w: 0.5, d: 0.4 },
   { model: 'terminal', task: 'T_FIREWALL',    label: 'Configurar firewall', x: 5.5,   z: 0.5,   rotY: 0,           w: 1.4, d: 0.7 },
   { model: 'terminal', task: 'T_BACKUP',      label: 'Hacer respaldo',      x: -14.5, z: -5,    rotY: Math.PI / 2, w: 1.4, d: 0.7 },
   { model: 'terminal', task: 'T_PHISH_CHECK', label: 'Revisar correo',      x: -6,    z: 0.5,   rotY: 0,           w: 1.4, d: 0.7 },
+  // Pared de cajas fuertes digitales: su consola es la tarea de la bóveda (rotar llaves, permisos)
+  { model: 'boveda',   task: 'T_VAULT',       label: 'Bóveda de credenciales', x: 8.4, z: -15.6, rotY: 0,          w: 2.4, d: 0.6 },
 ];
 
 // Equipos del site (decoración con colisión e información). model = .glb opcional; si no
@@ -71,6 +78,8 @@ export const EQUIPMENT = [
   { id: 'ATS-1', model: 'tablero', info: 'ats', room: 'energia', x: -2.5, z: -15.72, rotY: 0, w: 1.2, d: 0.4, h: 1.7, color: '#cfd6de' },
   { id: 'RECEPCION', model: 'recepcion', info: 'recepcion', room: 'recepcion', x: -13, z: 13, rotY: Math.PI / 2, w: 2.4, d: 0.9, h: 1.1, color: '#c8a77e', scaleY: 0.65 },
   // Afuera, en la barda perimetral (control de acceso perimetral, junto a la caseta). Ver exterior.js.
+  // Lector de gafete en la pared de MDF / Red, junto a la puerta de la bóveda
+  { id: 'LECTOR-BOV', model: 'lector', info: 'lector', room: 'red', x: 10.85, z: -9.88, rotY: 0, w: 0.16, d: 0.05, h: 1.1, color: '#262b33' },
   { id: 'TORNIQUETE', model: 'torniquete', info: 'torniquete', room: null, x: -10, z: 28, rotY: 0, w: 1.0, d: 0.4, h: 1.0, color: '#9aa6b2', walkThrough: true, scaleY: 0.8 },
 ];
 
@@ -112,8 +121,10 @@ export function footprint(x, z, w, d, rotY = 0) {
 export const WALLS = [
   { axis: 'x', at: -16, from: -5,  to: 5 }, // cuarto de energía (atrás de la sala fría)
   { axis: 'z', at: -5,  from: -16, to: -10 },
-  { axis: 'z', at: 5,   from: -16, to: -10 },
-  { axis: 'x', at: -10, from: -15, to: 15, doors: [[-1, 1]] }, // sala fría → energía
+  { axis: 'z', at: 5,   from: -16, to: -10 }, // energía | bóveda
+  { axis: 'x', at: -16, from: 5,   to: 15 }, // bóveda
+  { axis: 'z', at: 15,  from: -16, to: -10 },
+  { axis: 'x', at: -10, from: -15, to: 15, doors: [[-1, 1], [11, 13]] }, // sala fría → energía, red → bóveda
   { axis: 'x', at: 10,  from: -15, to: 15, doors: [[-11, -9]] }, // recepción → oficina
   { axis: 'x', at: 16,  from: -15, to: 0,  doors: [[-11, -9]] }, // entrada principal (ENTRANCE)
   { axis: 'z', at: -15, from: -10, to: 16 },

@@ -19,6 +19,7 @@ export const ROOMS = {
   soc: { tag: 'NOC', server: 'FW-01', name: 'NOC / SOC' },
   respaldos: { tag: 'RESPALDOS', server: 'SRV-BACKUP', name: 'Respaldos' },
   energia: { tag: 'ENERGIA', server: null, name: 'Energía' }, // sin servidor
+  boveda: { tag: 'BOVEDA', server: 'VAULT-HSM', name: 'Bóveda de credenciales' }, // HSM con las llaves maestras
 };
 
 export const isRoom = (id) => Object.hasOwn(ROOMS, id);

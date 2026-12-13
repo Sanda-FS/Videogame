@@ -20,13 +20,15 @@ Demo local jugable de principio a fin, con **3 modos**:
 - Exterior del site: calle, banquetas, barda perimetral con caseta y torniquete, estacionamiento, condensadoras del aire acondicionado, planta de emergencia y un parque con árboles.
 - **Ciclo de día y noche** (un día completo dura 25 min): de día sol, cielo azul y nubes; de noche cielo estrellado y luna low-poly, con postes y luces encendidas. El sol no atraviesa el techo: adentro alumbran las lámparas.
 - Vista isométrica o en primera persona (tecla `V`).
-- Salas de un centro de datos real: Recepción, Oficina, NOC / SOC, MDF / Red, Sala fría (dos filas de racks con pasillo frío, piso técnico y aires de precisión) Respaldos y Energía (UPS y tablero de transferencia, con la planta de emergencia afuera).
+- Salas de un centro de datos real: Recepción, Oficina, NOC / SOC, MDF / Red, Sala fría (dos filas de racks con pasillo frío, piso técnico y aires de precisión) Respaldos, Energía (UPS y tablero de transferencia, con la planta de emergencia afuera) y la **Bóveda de credenciales** (zona de alta seguridad detrás de MDF / Red, con cajas fuertes digitales, HSM y lector de gafete).
 - Fichas «¿Sabías que?»: con `E` sobre cualquier equipo (rack, CRAC, UPS, torniquete…) aparece qué es, en corto y en detalle.
 - Lobby con código de sala, multijugador en tiempo real (WebSocket) y bots que completan la sala hasta 4.
-- 9 tareas: firewall, reiniciar servicio, cables por VLAN, ping/nslookup, respaldo, revisar phishing y 3 en una **terminal Linux** donde se escriben comandos (disco lleno con `journalctl`, minero de criptomonedas con `top`/`kill`, cron malicioso con `crontab`).
+- 10 tareas: firewall, reiniciar servicio, cables por VLAN, ping/nslookup, respaldo, revisar phishing, **bóveda de credenciales** (rotar una llave sin tirar el servicio o revocar el permiso que sobra) y 3 en una **terminal Linux** donde se escriben comandos (disco lleno con `journalctl`, minero de criptomonedas con `top`/`kill`, cron malicioso con `crontab`).
 - 6 sabotajes / ataques: tumbar la web, phishing, puerto 23 abierto, **falla de refrigeración** (la sala fría se calienta hasta 35 °C), **dispositivo intruso** escondido en un rack (hay que buscarlo rack por rack) y **fuerza bruta contra SSH** (leer `auth.log` y bloquear la IP).
 - Pantalla del NOC en vivo con temperatura, energía, servidores comprometidos y alertas.
 - Hacker: secuestrar sesión, sabotajes y borrar logs (deja `[LOG PURGED]`).
+- **Phishing variado** (`server/game/phishing.js`): soporte técnico falso con urgencia (spear phishing), alertas de bloqueo falsas, fraude del director, adjuntos `.exe`/`.docm`, paquetería con enlace acortado y documentos compartidos falsos, con dominios parecidos (typosquatting como `intrus0-it.com` o `lntruso.com`). Al marcar los correos se resaltan las pistas de cada uno y se explica por qué; la pantalla final repasa los correos de phishing de la partida.
+- Animaciones (se saltan con un botón o `Esc`): en el lobby los robots esperan en la parada y el **camión** los lleva al centro de datos; al expulsar a alguien un **tornado** se lo lleva y dice si era el hacker; y al final una escena según quién ganó. Mientras duran, el servidor pausa la partida.
 - Reuniones con log de red, chat y votación; pantalla final con las pistas que delataban al hacker.
 - Bots que caminan, hacen tareas, arreglan sabotajes, reportan y opinan en la reunión (heurística; Bedrock pendiente).
 

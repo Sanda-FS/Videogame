@@ -202,6 +202,8 @@
         <p id="go-hacker"></p>
         <h3 id="go-clues-title">¿Qué delataba al hacker en los logs?</h3>
         <ul id="go-clues"></ul>
+        <h3 id="go-phish-title" class="hidden">El phishing de esta partida: ¿cómo se reconocía?</h3>
+        <div id="go-phish"></div>
         <button id="go-lobby" type="button" class="primary">Volver a la sala</button>
         <p id="go-wait">El anfitrión puede volver a la sala para otra partida.</p>
         <button id="go-leave" type="button">Salir al menú</button>
@@ -211,6 +213,16 @@
     <div id="hud-sala" class="hud-chip hidden">
       Sala <strong id="hud-sala-code"></strong> · <span id="hud-sala-count"></span>
       <button type="button" id="leave-button" title="Salir de la sala y volver al menú">Salir</button>
+    </div>
+
+    <div id="cine" class="hidden">
+      <div id="cine-fade"></div>
+      <div class="cine-bar top"></div>
+      <div class="cine-bar bottom">
+        <div id="cine-title"></div>
+        <div id="cine-sub"></div>
+      </div>
+      <button id="cine-skip" type="button">Saltar <kbd>Esc</kbd></button>
     </div>
 
     <div id="welcome" class="overlay">

@@ -100,6 +100,7 @@ export async function tickRoom(ctx, code) {
     return;
   }
   if (meta.status !== 'playing') return;
+  if (now < (meta.pausedUntil ?? 0)) return; // animación en curso (camión o tornado)
 
   if (meta.sabotage && now >= meta.sabotage.deadline) {
     // Crítico vencido: gana el hacker (checkWin lo ve mientras el sabotaje sigue guardado).

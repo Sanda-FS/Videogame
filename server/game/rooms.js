@@ -43,10 +43,20 @@ export function pickColor(players) {
   return TEAM_COLORS.find((c) => !used.has(c)) ?? TEAM_COLORS[players.length % TEAM_COLORS.length];
 }
 
+// En el lobby se espera el camión en la parada, afuera de la barda (banqueta de enfrente del
+// site, al este de la entrada de autos). Al empezar, todos van a su lugar de la mesa.
+const BUS_STOP = { x: 23.3, z: 29.85 };
 export function spawnPoint(players) {
   const taken = new Set(players.map((p) => p.seat));
   const seat = SEATS.findIndex((_, i) => !taken.has(i));
-  return seatPosition(seat === -1 ? players.length % SEATS.length : seat);
+  return lobbyPosition(seat === -1 ? players.length % SEATS.length : seat);
+}
+
+export function lobbyPosition(i) {
+  const k = i % SEATS.length;
+  const x = BUS_STOP.x - 1.8 + (k % 4) * 1.2;
+  const z = BUS_STOP.z + (k < 4 ? -0.35 : 0.35);
+  return { seat: k, x, z, rot: 0 }; // mirando a la calle
 }
 
 export function seatPosition(i) {
