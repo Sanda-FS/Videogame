@@ -23,14 +23,20 @@ export const NAME_TAG_Y = 1.4;
 
 // robot.glb: el bisel inclinado de la pantalla (material Dark, dentro de Head) cae justo en el
 // mismo plano que el chaflán de la frente (y + z = 0.545) y parpadeaba. Se le da prioridad de
-// profundidad al bisel: se ve como una orilla oscura fija. Llamar una vez sobre la plantilla.
+// profundidad al bisel: se ve como una orilla oscura fija. La pantalla (los ojos) está solo
+// 1.5 mm delante del marco, así que lleva una prioridad todavía mayor: si no, el marco la tapa
+// y la cara se ve negra. Llamar una vez sobre la plantilla.
 export function fixRobotTemplate(template) {
-  template.getObjectByName('Head')?.traverse((o) => {
-    if (!o.isMesh || o.material.name !== 'Dark' || o.material.polygonOffset) return;
+  const priority = (o, factor, units) => {
+    if (!o.isMesh || o.material.polygonOffset) return;
     o.material = o.material.clone();
     o.material.polygonOffset = true;
-    o.material.polygonOffsetFactor = -1;
-    o.material.polygonOffsetUnits = -2;
+    o.material.polygonOffsetFactor = factor;
+    o.material.polygonOffsetUnits = units;
+  };
+  template.getObjectByName('Head')?.traverse((o) => {
+    if (o.material?.name === 'Dark') priority(o, -1, -2);
+    if (o.material?.name === 'Screen') priority(o, -2, -8);
   });
   return template;
 }
