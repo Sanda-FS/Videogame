@@ -12,6 +12,8 @@ const REACH = 1.1; // qué tan cerca del marcador hay que llegar
 const GUIDE_GAP = 1.6; // distancia a la que te sigue el guía
 
 export function createTour({ scene, world, guide, staff, badge, toast, onPlay, onExit }) {
+  const dock = $('tour-dock');
+  const controls = $('tour-controls');
   const panel = $('tour-panel');
   const stepText = $('tour-step');
   const title = $('tour-title');
@@ -49,11 +51,17 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
   $('tour-exit').addEventListener('click', onExit);
   end.querySelectorAll('[data-play]').forEach((b) => b.addEventListener('click', () => onPlay(b.dataset.play)));
 
+  function pulse(el) {
+    el.classList.remove('dialogue-pop');
+    void el.offsetWidth;
+    el.classList.add('dialogue-pop');
+  }
+
   function show(i) {
     index = i;
     const step = TOUR[i];
     const info = step.info ? INFO[step.info] : null;
-    stepText.textContent = `Visita guiada · parada ${i + 1} de ${TOUR.length}`;
+    stepText.textContent = `${i + 1} / ${TOUR.length}`;
     title.textContent = step.title;
     short.textContent = info ? `${info.short} ${step.short}` : step.short;
     detail.textContent = step.detail ?? info?.detail ?? '';
@@ -62,16 +70,22 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
     more.classList.toggle('hidden', !detail.textContent);
     end.classList.toggle('hidden', !!step.goal);
     panel.classList.remove('hidden');
+    pulse(panel);
     if (step.goal) marker.position.set(step.goal.x, 0.03, step.goal.z);
     waiting = false;
-    // Pasos que esperan al jugador: al terminar se muestra step.done y aparece la meta
+    // Pasos que esperan al jugador: en caseta/recepción cede el cuadro del guía
     const wait = (promise, then) => {
       waiting = true;
+      panel.classList.add('hidden');
+      more.classList.add('hidden');
       promise.then(() => {
         if (index !== i) return;
         waiting = false;
         then();
         short.textContent = step.done;
+        panel.classList.remove('hidden');
+        pulse(panel);
+        more.classList.toggle('hidden', !detail.textContent);
         marker.visible = !!step.goal;
       });
     };
@@ -104,6 +118,9 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
 
   return {
     start(pos) {
+      document.body.classList.add('tour-on');
+      dock.classList.remove('hidden');
+      controls.classList.remove('hidden');
       world.lockInteriorDoors();
       guide.root.position.set(pos.x + 1, 0, pos.z + 0.8);
       show(0);

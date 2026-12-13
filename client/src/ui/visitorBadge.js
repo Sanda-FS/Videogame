@@ -29,6 +29,10 @@ export function createVisitorBadge({ template, color }) {
   let name = '';
   let reason = '';
 
+  const releaseCursor = () => {
+    if (document.pointerLockElement) document.exitPointerLock?.();
+  };
+
   return {
     get isOpen() {
       return open;
@@ -39,7 +43,7 @@ export function createVisitorBadge({ template, color }) {
     setNickname(n) {
       nickname = n;
     },
-    // Caseta: abre el formulario; se resuelve al registrarse (no se puede cerrar sin registrarse).
+    // Caseta: abre el formulario modal y pausa al jugador hasta registrarse.
     register() {
       photo ??= robotPhoto(template, color);
       photoImg.src = photo;
@@ -71,11 +75,10 @@ export function createVisitorBadge({ template, color }) {
         };
       });
     },
-    // Recepción: primero muestras el gafete y luego dices a qué vienes; si no coincide con lo
-    // que registraste en la caseta, no pasas. Se resuelve con «Aceptado, adelante».
+    // Recepción: diálogo en la barra inferior sin bloquear la pantalla ni el movimiento.
     checkIn() {
       checkin.classList.remove('hidden');
-      open = true;
+      releaseCursor();
       const say = (html, buttons) => {
         line.innerHTML = html;
         actions.replaceChildren(
@@ -88,7 +91,6 @@ export function createVisitorBadge({ template, color }) {
             return b;
           }),
         );
-        actions.querySelector('button')?.focus();
       };
       const reasons = [...reasonSelect.options].map((o) => o.value);
       return new Promise((resolve) => {
@@ -107,7 +109,6 @@ export function createVisitorBadge({ template, color }) {
           say('<strong>Aceptado, adelante.</strong> Tu gafete ya abre las puertas del recorrido. Tu guía te acompaña.', [
             ['Gracias', () => {
               checkin.classList.add('hidden');
-              open = false;
               document.activeElement?.blur?.();
               resolve();
             }, true],

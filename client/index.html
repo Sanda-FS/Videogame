@@ -4,6 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Intruso en la Red</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@600;700&family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+    />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
@@ -65,21 +71,55 @@
       </div>
 
 
+      <div id="tour-controls" class="hud-chip hidden">
+        <button type="button" id="tour-more">Ver más</button>
+        <button type="button" id="tour-exit">Salir</button>
+      </div>
+
       <div id="side-right">
-        <section id="tour-panel" class="side-card hidden" aria-live="polite">
-          <div class="info-kicker" id="tour-step">Visita guiada</div>
-          <h3 id="tour-title"></h3>
-          <p id="tour-short"></p>
-          <p id="tour-detail" class="hidden"></p>
-          <div class="info-actions">
-            <button type="button" id="tour-more">Ver más</button>
-            <button type="button" id="tour-exit">Salir</button>
+        <div id="tour-dock" class="hidden">
+          <section id="tour-panel" class="dialogue-card guide-box hidden" aria-live="polite">
+            <div class="dialogue-bar">
+              <span class="dialogue-avatar guide" aria-hidden="true">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="3"/><path d="M12 2v4M9 11h.01M15 11h.01M9 15h6"/></svg>
+              </span>
+              <span class="dialogue-who">Guía del recorrido</span>
+              <span class="dialogue-step" id="tour-step">1 / 14</span>
+            </div>
+            <div class="dialogue-body">
+              <h3 id="tour-title"></h3>
+              <p id="tour-short" class="dialogue-text"></p>
+              <p id="tour-detail" class="dialogue-detail hidden"></p>
+              <div id="tour-end" class="info-actions hidden">
+                <button type="button" class="primary with-ico" data-play="intruso">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7a5 5 0 1 0 5 5"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><path d="M12 12 19 5"/></svg>
+                  Jugar Intruso
+                </button>
+                <button type="button" class="primary with-ico" data-play="defensa">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6.2v5.3c0 4.8 3.2 8.9 7.5 10.3 4.3-1.4 7.5-5.5 7.5-10.3V6.2L12 3Z"/><path d="m9 12.2 2 2 4-4"/></svg>
+                  Jugar Defensa
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <div id="checkin" class="hidden">
+            <div class="dialogue-card reception-box checkin-card" role="region" aria-labelledby="checkin-line">
+              <div class="dialogue-bar">
+                <span class="dialogue-avatar reception" aria-hidden="true">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="3"/><path d="M12 2v4M9 11h.01M15 11h.01M9 15h6"/></svg>
+                </span>
+                <span class="dialogue-who">Recepcionista</span>
+                <span class="dialogue-step">Recepción</span>
+              </div>
+              <div class="dialogue-body">
+                <p id="checkin-line" class="checkin-line" aria-live="polite"></p>
+                <div id="checkin-actions" class="checkin-actions"></div>
+              </div>
+            </div>
           </div>
-          <div id="tour-end" class="info-actions hidden">
-            <button type="button" class="primary" data-play="intruso">🕵️ Jugar Intruso</button>
-            <button type="button" class="primary" data-play="defensa">🛡️ Jugar Defensa</button>
-          </div>
-        </section>
+        </div>
+
         <section id="info-card" class="side-card hidden" aria-live="polite">
           <div class="info-kicker">¿Sabías que?</div>
           <h3 id="info-title"></h3>
@@ -95,8 +135,14 @@
 
     <div id="start-bar" class="hidden">
       <div id="room-mode" role="radiogroup" aria-label="Modo de la sala">
-        <button type="button" data-room-mode="intruso" role="radio">🕵️ Intruso</button>
-        <button type="button" data-room-mode="defensa" role="radio">🛡️ Defensa</button>
+        <button type="button" class="with-ico" data-room-mode="intruso" role="radio">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7a5 5 0 1 0 5 5"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><path d="M12 12 19 5"/></svg>
+          Intruso
+        </button>
+        <button type="button" class="with-ico" data-room-mode="defensa" role="radio">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6.2v5.3c0 4.8 3.2 8.9 7.5 10.3 4.3-1.4 7.5-5.5 7.5-10.3V6.2L12 3Z"/><path d="m9 12.2 2 2 4-4"/></svg>
+          Defensa
+        </button>
       </div>
       <button id="bot-remove" type="button" class="bot-btn" title="Quitar un bot">− Bot</button>
       <button id="start-button" type="button">Iniciar partida</button>
@@ -152,6 +198,8 @@
       </div>
     </div>
 
+
+
     <div id="register" class="overlay hidden">
       <form class="card register-card" autocomplete="off" role="dialog" aria-modal="true" aria-labelledby="register-title">
         <div class="info-kicker">Caseta de vigilancia · registro de visitantes</div>
@@ -186,14 +234,6 @@
       </form>
     </div>
 
-    <div id="checkin" class="overlay hidden">
-      <div class="card checkin-card" role="dialog" aria-modal="true" aria-labelledby="checkin-line">
-        <div class="info-kicker">Recepción · revisión de visitantes</div>
-        <p id="checkin-line" class="checkin-line" aria-live="polite"></p>
-        <div id="checkin-actions" class="checkin-actions"></div>
-      </div>
-    </div>
-
     <div id="gameover" class="overlay hidden">
       <div class="card gameover-card">
         <div id="go-kicker">Fin de la partida</div>
@@ -225,53 +265,85 @@
       <button id="cine-skip" type="button">Saltar <kbd>Esc</kbd></button>
     </div>
 
-    <div id="welcome" class="overlay">
-      <div class="card welcome-card">
-        <div class="welcome-kicker">Simulador de centro de datos</div>
-        <h1>Intruso en la Red</h1>
-        <p class="welcome-pitch">Entra a un centro de datos por dentro: cómo se protege, cómo se enfría, de dónde saca energía y cómo se descubre a quien lo ataca, leyendo los logs como un administrador de verdad.</p>
-        <ul class="welcome-list">
-          <li><span>🏢</span><div><strong>Conoce el site</strong> recepción, sala fría, racks, aire de precisión, UPS y respaldos.</div></li>
-          <li><span>🐧</span><div><strong>Usa Linux</strong> resuelve fallas escribiendo comandos en una terminal.</div></li>
-          <li><span>🕵️</span><div><strong>Investiga y defiende</strong> encuentra al intruso o resiste ataques de internet en equipo.</div></li>
-        </ul>
-        <button type="button" id="welcome-start" class="primary">Empezar</button>
-        <p class="welcome-foot">Multijugador en el navegador · <kbd>WASD</kbd> moverse · <kbd>E</kbd> interactuar · <kbd>V</kbd> vista</p>
-      </div>
-    </div>
+    <div id="lobby" class="overlay">
+      <form class="card entry-card" autocomplete="off">
+        <div class="entry-play">
+          <p id="lobby-note" class="note hidden" role="status"></p>
+          <div class="entry-section-label">Modo de juego</div>
 
-    <div id="lobby" class="overlay hidden">
-      <form class="card" autocomplete="off">
-        <button type="button" id="lobby-back" class="link-back">← Inicio</button>
-        <p id="lobby-note" class="note hidden" role="status"></p>
-        <h1>Intruso en la Red</h1>
-        <p class="subtitle">Un centro de datos por dentro: protégelo, investiga los logs y descubre quién ataca.</p>
+          <div class="modes" role="radiogroup" aria-label="Modo de juego">
+            <button type="button" class="mode" data-mode="visita" role="radio">
+              <span class="mode-ico" aria-hidden="true">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4"/></svg>
+              </span>
+              <span class="mode-copy">
+                <strong>Visita guiada</strong>
+                <span>Llega a la empresa, regístrate y recorre el site. Solo, sin servidor.</span>
+              </span>
+            </button>
+            <button type="button" class="mode selected" data-mode="intruso" role="radio">
+              <span class="mode-ico" aria-hidden="true">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7a5 5 0 1 0 5 5"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><path d="M12 12 19 5"/></svg>
+              </span>
+              <span class="mode-copy">
+                <strong>Intruso</strong>
+                <span>Uno de los robots sabotea desde dentro. Léelo en los logs y expúlsalo.</span>
+              </span>
+            </button>
+            <button type="button" class="mode" data-mode="defensa" role="radio">
+              <span class="mode-ico" aria-hidden="true">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6.2v5.3c0 4.8 3.2 8.9 7.5 10.3 4.3-1.4 7.5-5.5 7.5-10.3V6.2L12 3Z"/><path d="m9 12.2 2 2 4-4"/></svg>
+              </span>
+              <span class="mode-copy">
+                <strong>Defensa</strong>
+                <span>Todos juntos contra ataques externos. Resistan el turno.</span>
+              </span>
+            </button>
+          </div>
 
-        <div class="modes" role="radiogroup" aria-label="Modo de juego">
-          <button type="button" class="mode" data-mode="visita" role="radio">
-            <strong>🏢 Visita guiada</strong><span>Llega a la empresa, regístrate y recorre el site. Solo, sin servidor.</span>
-          </button>
-          <button type="button" class="mode selected" data-mode="intruso" role="radio">
-            <strong>🕵️ Intruso</strong><span>Uno de los robots sabotea desde dentro. Léelo en los logs y expúlsalo.</span>
-          </button>
-          <button type="button" class="mode" data-mode="defensa" role="radio">
-            <strong>🛡️ Defensa</strong><span>Todos juntos contra ataques externos. Resistan el turno.</span>
-          </button>
+          <label for="lobby-nickname">Tu apodo</label>
+          <input id="lobby-nickname" maxlength="14" placeholder="Ej. Ana" required />
+
+          <button type="submit" value="create" class="primary" id="create-button">Crear sala</button>
+
+          <div class="divider"><span>o únete con un código</span></div>
+
+          <div class="row">
+            <input id="lobby-code" maxlength="4" placeholder="ABCD" aria-label="Código de sala" />
+            <button type="submit" value="join">Unirse</button>
+          </div>
+
+          <p id="lobby-error" class="error hidden" role="alert"></p>
         </div>
 
-        <label for="lobby-nickname">Tu apodo</label>
-        <input id="lobby-nickname" maxlength="14" placeholder="Ej. Ana" required />
-
-        <button type="submit" value="create" class="primary" id="create-button">Crear sala</button>
-
-        <div class="divider"><span>o únete con un código</span></div>
-
-        <div class="row">
-          <input id="lobby-code" maxlength="4" placeholder="ABCD" aria-label="Código de sala" />
-          <button type="submit" value="join">Unirse</button>
-        </div>
-
-        <p id="lobby-error" class="error hidden" role="alert"></p>
+        <aside class="entry-info">
+          <div class="welcome-kicker">
+            <span class="kicker-dot" aria-hidden="true"></span>
+            Simulador de centro de datos
+          </div>
+          <h1>Intruso en la Red</h1>
+          <p class="welcome-pitch">Entra a un centro de datos por dentro: cómo se protege, cómo se enfría, de dónde saca energía y cómo se descubre a quien lo ataca, leyendo los logs como un administrador de verdad.</p>
+          <ul class="welcome-list">
+            <li>
+              <span class="feature-ico" aria-hidden="true">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="8" rx="2"/><rect x="3" y="13" width="18" height="8" rx="2"/><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6"/></svg>
+              </span>
+              <div><strong>Conoce el site</strong> recepción, sala fría, racks, aire de precisión, UPS y respaldos.</div>
+            </li>
+            <li>
+              <span class="feature-ico" aria-hidden="true">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 9 3 3-3 3"/><path d="M12.5 15h4.5"/></svg>
+              </span>
+              <div><strong>Usa Linux</strong> resuelve fallas escribiendo comandos en una terminal.</div>
+            </li>
+            <li>
+              <span class="feature-ico" aria-hidden="true">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.3-4.3"/><path d="M8 9.5h5M8 12h3"/></svg>
+              </span>
+              <div><strong>Investiga y defiende</strong> encuentra al intruso o resiste ataques de internet en equipo.</div>
+            </li>
+          </ul>
+        </aside>
       </form>
     </div>
 

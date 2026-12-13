@@ -7,28 +7,18 @@ export function createLobby({ onCreate, onJoin, onVisit }) {
   const code = root.querySelector('#lobby-code');
   const error = root.querySelector('#lobby-error');
   const buttons = root.querySelectorAll('button');
-  const welcome = document.getElementById('welcome');
   const note = root.querySelector('#lobby-note');
 
-  // Bienvenida → menú. Con un enlace de invitación (?sala=) o al regresar se va directo al menú.
   const params = new URLSearchParams(location.search);
   function showMenu() {
-    welcome.classList.add('hidden');
     root.classList.remove('hidden');
     nickname.focus();
   }
-  function showWelcome() {
-    root.classList.add('hidden');
-    welcome.classList.remove('hidden');
-  }
-  document.getElementById('welcome-start').addEventListener('click', showMenu);
-  root.querySelector('#lobby-back').addEventListener('click', showWelcome);
   function showNote(text) {
     note.textContent = text ?? '';
     note.classList.toggle('hidden', !text);
   }
   if (params.get('salida') === 'visita') showNote('Terminaste la visita guiada. ¿Juegas una partida?');
-  if (params.has('sala') || params.has('modo') || params.has('salida')) showMenu();
   if (params.has('salida')) history.replaceState(null, '', location.pathname);
   const modeButtons = [...root.querySelectorAll('[data-mode]')];
   const createButton = root.querySelector('#create-button');
@@ -94,7 +84,6 @@ export function createLobby({ onCreate, onJoin, onVisit }) {
     showNote,
     hide() {
       root.classList.add('hidden');
-      welcome.classList.add('hidden');
     },
     // Regreso al menú (al salir de una sala o perder la conexión)
     show(message) {
