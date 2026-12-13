@@ -16,7 +16,7 @@ import { createTaskModal } from './ui/taskModal.js';
 import { createMeeting } from './ui/meeting.js';
 import { createInfoCard } from './ui/infoCard.js';
 import { createTour } from './ui/tour.js';
-import { createVisitorBadge } from './ui/visitorBadge.js';
+import { createVisitorBadge, robotPhoto } from './ui/visitorBadge.js';
 
 const SPEED = 4; // m/s
 const INTERACT_RANGE = 1.6;
@@ -51,8 +51,7 @@ const sky = createSky(scene, { lights, night: world.night, pixelRatio: renderer.
 
 const hud = {
   room: document.getElementById('hud-room-name'),
-  interact: document.getElementById('hud-interact'),
-  interactText: document.getElementById('hud-interact-text'),
+  interactKey: document.getElementById('hud-help-interact-key'),
   sala: document.getElementById('hud-sala'),
   salaCode: document.getElementById('hud-sala-code'),
   salaCount: document.getElementById('hud-sala-count'),
@@ -98,6 +97,7 @@ const state = {
   lastSent: { x: NaN, z: NaN, rot: NaN, room: null },
   lastSentAt: 0,
   forceSend: false,
+  spectateId: null,
 };
 const serverNow = () => Date.now() + state.offset;
 const isFrozen = () => state.frozenUntil > serverNow();
@@ -199,11 +199,32 @@ const controls = createControls({
   onToggleView() {
     setView(view === 'iso' ? 'fp' : 'iso');
   },
+  onSpectate(direction) {
+    if (!state.alive) cycleSpectator(direction);
+  },
   onHotkey(n) {
     if (n === 4) tryWipe();
     else trySabotage(SAB_HOTKEYS[n]);
   },
 });
+
+const spectatePrev = document.getElementById('spectate-prev');
+const spectateNext = document.getElementById('spectate-next');
+spectatePrev.addEventListener('click', () => cycleSpectator(-1));
+spectateNext.addEventListener('click', () => cycleSpectator(1));
+function cycleSpectator(direction) {
+  if (state.alive) return;
+  const targets = remotes.spectateTargets();
+  if (!targets.length) {
+    state.spectateId = null;
+    gameUi.spectate('');
+    return;
+  }
+  let index = targets.findIndex((p) => p.id === state.spectateId);
+  index = (index + direction + targets.length) % targets.length;
+  state.spectateId = targets[index].id;
+  gameUi.spectate(`${targets[index].label ?? 'Robot'} · ${targets[index].nickname}`);
+}
 
 function setView(next) {
   view = next;
@@ -305,8 +326,16 @@ net.on('roomState', (msg) => {
   state.alive = me.alive !== false;
   state.frozenUntil = me.frozenUntil ?? 0;
   state.player.root.visible = state.alive && view !== 'fp';
+  if (!state.alive && view === 'fp') setView('iso');
+  setMatchBadge(me, msg.status);
 
   const added = remotes.sync(msg.players, msg.you, serverNow());
+  if (state.alive) {
+    state.spectateId = null;
+    gameUi.spectate('');
+  } else if (!remotes.spectateTargets().some((p) => p.id === state.spectateId)) {
+    cycleSpectator(1);
+  }
   if (added.length) {
     state.forceSend = true;
     applySpriteDepth();
@@ -603,7 +632,10 @@ function tick(now) {
       moveWithCollisions(player.root.position, move.clone().multiplyScalar(SPEED * dt), world.colliders);
     }
     player.animate(dt, moving ? 1 : 0);
-    if (!cinematics.inWorld) iso.follow(player.root.position, dt);
+    if (!cinematics.inWorld) {
+      const watched = !state.alive && remotes.spectateTargets().find((p) => p.id === state.spectateId);
+      iso.follow(watched?.position ?? player.root.position, dt);
+    }
     if (isFp) fp.follow(player.root.position);
     if (canMove && state.status !== 'visit') sendMoveIfNeeded(now);
     if (infoAt && infoCard.isOpen && player.root.position.distanceTo(infoAt) > 3.5) infoCard.hide();
@@ -802,7 +834,7 @@ let lastRoomId;
 function updateHud(sNow) {
   if (!state.player) {
     nearest = null;
-    hud.interact.classList.add('hidden');
+    hud.interactKey.classList.remove('ready');
     gameUi.action(null);
     return;
   }
@@ -828,8 +860,10 @@ function updateHud(sNow) {
       }
     }
   }
-  hud.interact.classList.toggle('hidden', !nearest || meeting.isOpen);
-  if (nearest) hud.interactText.textContent = nearest.label;
+  const canInteract =
+    !!nearest && !meeting.isOpen && !taskModal.isOpen && !cinematics.active && !visitorBadge?.isOpen &&
+    (state.status === 'visit' || canAct());
+  hud.interactKey.classList.toggle('ready', canInteract);
 
   // Robots cercanos: a quién secuestrar o reportar
   hijackTarget = null;
@@ -986,7 +1020,16 @@ function updateRogueDevice(sNow) {
 let tour = null;
 let guide = null;
 let visitorBadge = null;
+let matchBadgePhoto = null;
 const VISITOR_COLOR = '#3b82f6';
+function setMatchBadge(me, status) {
+  const badge = document.getElementById('badge');
+  if (!matchBadgePhoto) matchBadgePhoto = robotPhoto(template, me.color);
+  document.getElementById('badge-photo').src = matchBadgePhoto;
+  document.getElementById('badge-name').textContent = me.nickname;
+  document.getElementById('badge-reason').textContent = 'Personal del centro de datos';
+  badge.classList.toggle('hidden', !['playing', 'meeting'].includes(status));
+}
 function startVisit(nickname) {
   state.status = 'visit';
   state.mode = 'visita';

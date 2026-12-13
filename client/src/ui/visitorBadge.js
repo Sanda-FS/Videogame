@@ -143,7 +143,7 @@ const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // Foto tipo credencial: el robot del jugador de frente, con fondo liso. Se dibuja una sola
 // vez en un renderer chico aparte y se guarda como imagen.
-function robotPhoto(template, color, w = 240, h = 300) {
+export function robotPhoto(template, color, w = 240, h = 300) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;

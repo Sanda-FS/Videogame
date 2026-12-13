@@ -33,6 +33,7 @@ export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, 
     wipeCooldown: $('wipe-cooldown'),
     botAdd: $('bot-add'),
     botRemove: $('bot-remove'),
+    botControls: $('bot-controls'),
     banner: $('banner'),
     startBar: $('start-bar'),
     startButton: $('start-button'),
@@ -51,6 +52,8 @@ export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, 
     action: $('hud-action'),
     actionKey: $('hud-action-key'),
     actionText: $('hud-action-text'),
+    spectateBar: $('spectate-bar'),
+    spectateName: $('spectate-name'),
   };
 
   ui.startButton.addEventListener('click', onStart);
@@ -81,6 +84,7 @@ export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, 
       ui.startButton.classList.toggle('hidden', !isHost);
       ui.botAdd.classList.toggle('hidden', !isHost);
       ui.botRemove.classList.toggle('hidden', !isHost);
+      ui.botControls.classList.toggle('hidden', !show || !isHost);
       ui.startWait.classList.toggle('hidden', isHost);
       ui.botAdd.disabled = count >= 8;
       ui.botRemove.disabled = bots === 0;
@@ -156,6 +160,11 @@ export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, 
         ui.actionKey.textContent = key;
         ui.actionText.textContent = text;
       }
+    },
+
+    spectate(name = '') {
+      ui.spectateBar.classList.toggle('hidden', !name);
+      ui.spectateName.textContent = name || '—';
     },
 
     toast(text, ms = 2600) {

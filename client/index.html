@@ -20,16 +20,9 @@
         <span class="dot" aria-hidden="true"></span>
         <span id="hud-room-name">Cargando…</span>
       </div>
-      <div id="hud-interact" class="hud-chip hidden">
-        <kbd>E</kbd> <span id="hud-interact-text"></span>
-      </div>
       <div id="hud-action" class="hud-chip hidden">
         <kbd id="hud-action-key">Q</kbd> <span id="hud-action-text"></span>
       </div>
-      <div id="hud-help" class="hud-chip">
-        <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> moverse · <kbd>E</kbd> interactuar · <kbd>R</kbd> reportar · <kbd>V</kbd> vista
-      </div>
-
       <div id="crosshair" class="hidden" aria-hidden="true"></div>
       <div id="look-hint" class="hud-chip hidden">Haz clic para mirar con el ratón · <kbd>Esc</kbd> lo suelta</div>
 
@@ -39,35 +32,51 @@
         <span id="progress-text">0/0</span>
       </div>
 
-      <aside id="role-panel" class="panel hidden">
-        <div id="defense-hud" class="hidden" aria-live="polite"></div>
-        <div id="role-title"></div>
-        <ul id="task-list"></ul>
-        <div id="hacker-info" class="hidden">
-          <div>Servidores comprometidos: <strong id="hacker-compromised">0/3</strong></div>
-          <div><kbd>Q</kbd> Secuestrar sesión: <strong id="hacker-cooldown">—</strong></div>
-          <div class="hk-title">Sabotajes: <strong id="sab-cooldown">—</strong></div>
-          <div class="hk-buttons">
-            <button type="button" data-sab="S_WEB_DOWN"><kbd>1</kbd> Tumbar web</button>
-            <button type="button" data-sab="S_PHISHING"><kbd>2</kbd> Phishing</button>
-            <button type="button" data-sab="S_PORT_OPEN"><kbd>3</kbd> Abrir puerto 23</button>
-            <button type="button" data-sab="S_COOLING"><kbd>5</kbd> Falla de aire</button>
-            <button type="button" data-sab="S_ROGUE"><kbd>6</kbd> Dispositivo</button>
-            <button type="button" data-sab="S_BRUTE"><kbd>7</kbd> Fuerza bruta</button>
+      <div id="hud-left">
+        <aside id="role-panel" class="panel hidden">
+          <div id="defense-hud" class="hidden" aria-live="polite"></div>
+          <div id="role-title"></div>
+          <ul id="task-list"></ul>
+          <div id="hacker-info" class="hidden">
+            <div>Servidores comprometidos: <strong id="hacker-compromised">0/3</strong></div>
+            <div><kbd>Q</kbd> Secuestrar sesión: <strong id="hacker-cooldown">—</strong></div>
+            <div class="hk-title">Sabotajes: <strong id="sab-cooldown">—</strong></div>
+            <div class="hk-buttons">
+              <button type="button" data-sab="S_WEB_DOWN"><kbd>1</kbd> Tumbar web</button>
+              <button type="button" data-sab="S_PHISHING"><kbd>2</kbd> Phishing</button>
+              <button type="button" data-sab="S_PORT_OPEN"><kbd>3</kbd> Abrir puerto 23</button>
+              <button type="button" data-sab="S_COOLING"><kbd>5</kbd> Falla de aire</button>
+              <button type="button" data-sab="S_ROGUE"><kbd>6</kbd> Dispositivo</button>
+              <button type="button" data-sab="S_BRUTE"><kbd>7</kbd> Fuerza bruta</button>
+            </div>
+            <button type="button" id="wipe-button"><kbd>4</kbd> Borrar logs: <strong id="wipe-cooldown">—</strong></button>
           </div>
-          <button type="button" id="wipe-button"><kbd>4</kbd> Borrar logs: <strong id="wipe-cooldown">—</strong></button>
+        </aside>
+
+        <div id="badge" class="hidden" aria-label="Tu credencial">
+          <div class="badge-card">
+            <img id="badge-photo" alt="Foto de tu robot" />
+            <div id="badge-name"></div>
+            <div id="badge-reason"></div>
+          </div>
+          <div id="badge-status" class="hud-chip" role="status"></div>
         </div>
-      </aside>
+        <div id="hud-help" class="hud-chip">
+          <div class="help-movement"><kbd>WASD</kbd><span>– Moverse</span></div>
+          <div class="help-actions">
+            <span class="help-item"><kbd id="hud-help-interact-key">E</kbd><span>– Interactuar</span></span>
+            <span class="help-item"><kbd>R</kbd><span>– Reportar</span></span>
+            <span class="help-item"><kbd>V</kbd><span>– Vista</span></span>
+          </div>
+        </div>
+      </div>
 
       <div id="banner" class="hidden" role="status"></div>
 
-      <div id="badge" class="hidden" aria-label="Tu gafete de visitante">
-        <div class="badge-card">
-          <img id="badge-photo" alt="Foto de tu robot" />
-          <div id="badge-name"></div>
-          <div id="badge-reason"></div>
-        </div>
-        <div id="badge-status" class="hud-chip" role="status"></div>
+      <div id="spectate-bar" class="hud-chip hidden" aria-live="polite">
+        <button type="button" id="spectate-prev" title="Jugador anterior (A / ←)">◀</button>
+        <span>Observando a <strong id="spectate-name">—</strong></span>
+        <button type="button" id="spectate-next" title="Siguiente jugador (D / →)">▶</button>
       </div>
 
 
@@ -144,10 +153,12 @@
           Defensa
         </button>
       </div>
-      <button id="bot-remove" type="button" class="bot-btn" title="Quitar un bot">− Bot</button>
       <button id="start-button" type="button">Iniciar partida</button>
-      <button id="bot-add" type="button" class="bot-btn" title="Agregar un bot">+ Bot</button>
       <span id="start-wait">Esperando a que el anfitrión inicie la partida…</span>
+    </div>
+    <div id="bot-controls" class="hidden" aria-label="Administrar bots">
+      <button id="bot-remove" type="button" class="bot-btn" title="Quitar un bot">− Bot</button>
+      <button id="bot-add" type="button" class="bot-btn" title="Agregar un bot">+ Bot</button>
     </div>
 
     <div id="toast" class="hidden" role="status"></div>

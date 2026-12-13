@@ -6,7 +6,7 @@ const MOVE_KEYS = {
   KeyD: 'right', ArrowRight: 'right',
 };
 
-export function createControls({ onInteract, onHijack, onReport, onHotkey, onToggleView } = {}) {
+export function createControls({ onInteract, onHijack, onReport, onHotkey, onToggleView, onSpectate } = {}) {
   const held = new Set();
   const typing = (e) =>
     e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
@@ -19,6 +19,7 @@ export function createControls({ onInteract, onHijack, onReport, onHotkey, onTog
       e.preventDefault();
     }
     if (e.repeat) return;
+    if (dir === 'left' || dir === 'right') onSpectate?.(dir === 'left' ? -1 : 1);
     if (e.code === 'KeyE') onInteract?.();
     if (e.code === 'KeyQ') onHijack?.();
     if (e.code === 'KeyR') onReport?.();

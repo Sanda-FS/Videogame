@@ -56,19 +56,30 @@ html, body {
   background: var(--ok);
 }
 
-#hud-interact {
-  bottom: 72px;
-  left: 50%;
-  transform: translateX(-50%);
-}
-
 #hud-help {
   white-space: nowrap;
   bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 16px;
+  display: grid;
+  gap: 5px;
   font-weight: 500;
   font-size: 13px;
+  border-radius: 10px;
+}
+.help-movement,
+.help-actions,
+.help-item {
+  display: flex;
+  align-items: center;
+}
+.help-movement { gap: 7px; }
+.help-actions { gap: 10px; flex-wrap: wrap; }
+.help-item { gap: 4px; }
+#hud-help kbd.ready {
+  border-color: var(--ok-deep);
+  background: var(--ok);
+  color: #0b3b36;
+  box-shadow: 0 0 0 2px rgba(57, 214, 195, 0.25);
 }
 
 kbd {
@@ -260,9 +271,10 @@ kbd {
 #hacker-info button:disabled { opacity: 0.45; cursor: default; }
 #hacker-info button kbd { font-size: 10px; }
 .bot-btn {
-  padding: 10px 14px;
+  padding: 8px 12px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 8px;
+  min-height: 42px;
   background: var(--panel);
   font: inherit;
   font-weight: 700;
@@ -270,6 +282,19 @@ kbd {
   box-shadow: 0 2px 8px rgba(31, 42, 55, 0.12);
 }
 .bot-btn:disabled { opacity: 0.45; cursor: default; }
+#bot-controls {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 5;
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid rgba(26, 36, 51, 0.08);
+  border-radius: 10px;
+  background: rgba(238, 243, 247, 0.92);
+  box-shadow: 0 3px 14px rgba(31, 42, 55, 0.15);
+}
 #log-table tr.purge td { color: #ffd38a; font-weight: 700; letter-spacing: 0.04em; }
 #log-table tr.purge td:first-child::before { content: '⚑ '; }
 #task-feedback.wait { color: #9a6a00; }
@@ -278,30 +303,39 @@ kbd {
 
 #start-bar {
   position: fixed;
-  bottom: 120px;
+  bottom: 64px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  padding: 7px;
+  border: 1px solid rgba(26, 36, 51, 0.08);
+  border-radius: 12px;
+  background: rgba(238, 243, 247, 0.92);
+  box-shadow: 0 4px 18px rgba(31, 42, 55, 0.16);
 }
+#room-mode { display: flex; gap: 4px; padding: 0; border-radius: 0; background: transparent; box-shadow: none; }
+#room-mode button,
+#start-button { min-height: 42px; border-radius: 8px; }
+#room-mode button { padding: 8px 12px; background: #e3eaf1; }
+#room-mode button.selected { background: var(--ok); color: #0b3b36; }
 #start-button {
-  padding: 12px 22px;
+  padding: 8px 16px;
   border: 0;
-  border-radius: 999px;
   background: var(--ok);
   color: #0b3b36;
   font: inherit;
   font-weight: 800;
-  font-size: 16px;
+  font-size: 15px;
   cursor: pointer;
   box-shadow: 0 4px 16px rgba(57, 214, 195, 0.4);
 }
-#start-wait { padding: 8px 14px; border-radius: 999px; background: var(--panel); font-weight: 600; }
+#start-wait { padding: 8px 14px; border-radius: 8px; background: #fff; font-weight: 600; }
 
 #toast {
   position: fixed;
-  bottom: 170px;
+  bottom: 72px;
   left: 50%;
   transform: translateX(-50%);
   padding: 10px 16px;
@@ -309,7 +343,8 @@ kbd {
   background: #1f2a37;
   color: #fff;
   font-weight: 600;
-  max-width: 90vw;
+  width: max-content;
+  max-width: min(680px, calc(100vw - 32px));
   text-align: center;
 }
 
@@ -500,9 +535,10 @@ kbd {
 
 @media (max-width: 640px) {
   .hud-chip { font-size: 13px; padding: 6px 10px; }
-  #hud-help { display: none; }
+  #hud-help { left: 10px; bottom: 10px; font-size: 11px; gap: 4px; }
+  #hud-help kbd { min-width: 20px; padding: 1px 4px; font-size: 10px; }
+  .help-actions { gap: 8px; }
   #hud-sala { top: 56px; left: 16px; right: auto; }
-  #hud-interact { bottom: 24px; white-space: nowrap; }
 }
 
 /* ---------- Pantalla de entrada unificada (modos + introducción) ---------- */
@@ -708,12 +744,12 @@ kbd {
 .note { margin: 0; padding: 8px 12px; border-radius: 10px; background: #e9fbf8; color: #145e55; font-size: 13px; font-weight: 600; }
 
 /* Sala de espera: modo */
-#room-mode { display: flex; padding: 4px; border-radius: 999px; background: var(--panel); box-shadow: 0 2px 10px rgba(31, 42, 55, 0.12); }
+#room-mode { display: flex; gap: 4px; padding: 0; border-radius: 0; background: transparent; box-shadow: none; }
 #room-mode button {
   padding: 8px 14px;
   border: 0;
-  border-radius: 999px;
-  background: none;
+  border-radius: 8px;
+  background: #e3eaf1;
   color: #5b6b7b;
   font: inherit;
   font-weight: 700;
@@ -733,6 +769,12 @@ kbd {
 }
 #start-bar { flex-wrap: wrap; justify-content: center; max-width: calc(100% - 32px); }
 #start-bar button { white-space: nowrap; }
+@media (max-width: 640px) {
+  #room-mode button { padding: 7px 8px; font-size: 13px; }
+  #start-button { padding: 7px 10px; font-size: 13px; }
+  #bot-controls { right: 10px; bottom: 10px; }
+  .bot-btn { min-height: 36px; padding: 6px 9px; font-size: 13px; }
+}
 
 /* ---------- Visita guiada: barra superior (Ver más / Salir) y cuadro de diálogo a la derecha ---------- */
 #tour-controls {
@@ -930,11 +972,68 @@ kbd {
 
 #badge {
   position: absolute;
-  top: 62px;
+  bottom: 68px;
   left: 16px;
   display: flex;
   align-items: flex-start;
   gap: 10px;
+}
+#hud-left {
+  position: absolute;
+  top: 64px;
+  bottom: 16px;
+  left: 16px;
+  width: 250px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  pointer-events: none;
+}
+#hud-left #role-panel {
+  position: relative;
+  top: auto;
+  left: auto;
+  width: 100%;
+  max-height: 42vh;
+  flex: none;
+  overflow-y: auto;
+}
+#hud-left #badge {
+  position: relative;
+  top: auto;
+  bottom: auto;
+  left: auto;
+  flex: none;
+}
+#hud-left #hud-help {
+  position: relative;
+  bottom: auto;
+  left: auto;
+  transform: none;
+  margin-top: auto;
+  flex: none;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  white-space: normal;
+}
+#spectate-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 6;
+  pointer-events: auto;
+  border-radius: 8px;
+}
+#spectate-bar button {
+  min-width: 32px;
+  min-height: 30px;
+  border: 0;
+  border-radius: 6px;
+  background: #e3eaf1;
+  font: inherit;
+  cursor: pointer;
 }
 .badge-card {
   position: relative;
@@ -1110,4 +1209,27 @@ body.cine-on #role-reveal {
 .vault-table.rotate tr.selected button {
   background: #39d6c3;
   color: #0d2b28;
+}
+
+/* La información del HUD comparte una sola columna en el lado izquierdo. */
+@media (max-width: 640px) {
+  #hud-left { top: 104px; bottom: 10px; left: 10px; width: min(220px, calc(100vw - 20px)); gap: 7px; }
+  #hud-left #role-panel { max-height: 34vh; padding: 9px 10px; font-size: 12px; }
+  #hud-left #badge { gap: 6px; }
+  #hud-left .badge-card { width: 66px; padding: 10px 5px 5px; border-top-width: 4px; }
+  #hud-left #badge-photo { width: 54px; height: 66px; }
+  #hud-left #badge-name { margin-top: 4px; font-size: 10px; }
+  #hud-left #badge-reason { font-size: 8px; }
+  #hud-left #badge-status { font-size: 10px; padding: 5px 7px; }
+  #hud-left #hud-help { padding: 6px 8px; max-width: calc(100vw - 20px); }
+  #toast { bottom: 68px; max-width: calc(100vw - 20px); }
+}
+@media (max-height: 620px) {
+  #hud-left { top: 58px; bottom: 8px; gap: 6px; }
+  #hud-left #role-panel { max-height: 34vh; padding: 8px 10px; }
+  #hud-left .badge-card { width: 66px; padding: 10px 5px 5px; border-top-width: 4px; }
+  #hud-left #badge-photo { width: 54px; height: 66px; }
+  #hud-left #badge-name { margin-top: 4px; font-size: 10px; }
+  #hud-left #badge-reason { font-size: 8px; }
+  #toast { bottom: 56px; }
 }

@@ -1,7 +1,8 @@
 import { defineConfig } from 'vite';
 
 // /ws se reenvía al devServer: la página y el WebSocket salen por el mismo puerto.
-const proxy = { '/ws': { target: 'ws://localhost:8080', ws: true } };
+const wsPort = process.env.WS_PORT || 8080;
+const proxy = { '/ws': { target: `ws://localhost:${wsPort}`, ws: true } };
 // Dominios de túnel permitidos para que alguien de fuera pruebe la demo.
 const allowedHosts = ['.trycloudflare.com'];
 

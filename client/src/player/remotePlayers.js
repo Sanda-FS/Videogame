@@ -13,6 +13,8 @@ export function createRemotePlayers(scene, template) {
     scene.add(robot.root);
     players.set(p.id, {
       robot,
+      nickname: p.nickname,
+      label: p.label,
       target: new THREE.Vector3(p.x, 0, p.z),
       targetYaw: p.rot ?? 0,
       alive: true,
@@ -102,6 +104,21 @@ export function createRemotePlayers(scene, template) {
     },
     *positions() {
       for (const e of players.values()) if (e.alive) yield e.robot.root.position;
+    },
+    // Jugadores vivos disponibles para observar al ser expulsado
+    spectateTargets() {
+      const list = [];
+      for (const [id, e] of players) {
+        if (!e.alive) continue;
+        list.push({
+          id,
+          nickname: e.nickname,
+          label: e.label,
+          position: e.robot.root.position,
+          yaw: e.robot.root.rotation.y,
+        });
+      }
+      return list;
     },
     clear() {
       for (const id of [...players.keys()]) remove(id);
