@@ -24,6 +24,9 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
   let index = -1;
   let stuck = 0;
   let waiting = false; // la parada espera algo (el registro, la revisión) antes de mostrar la meta
+  let checkedIn = false;
+  let vaultShown = false;
+  let currentGuide = { title: '', text: '' };
   let lockedHintAt = -10;
   const doorNear = new Map();
 
@@ -57,13 +60,19 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
     el.classList.add('dialogue-pop');
   }
 
+  function setGuideSpeech(heading, text) {
+    currentGuide = { title: heading, text };
+    vaultShown = false;
+    title.textContent = heading;
+    short.textContent = text;
+  }
+
   function show(i) {
     index = i;
     const step = TOUR[i];
     const info = step.info ? INFO[step.info] : null;
     stepText.textContent = `${i + 1} / ${TOUR.length}`;
-    title.textContent = step.title;
-    short.textContent = info ? `${info.short} ${step.short}` : step.short;
+    setGuideSpeech(step.title, step.say ?? (info ? `${info.short} ${step.short}` : step.short));
     detail.textContent = step.detail ?? info?.detail ?? '';
     detail.classList.add('hidden');
     more.textContent = 'Ver más';
@@ -71,6 +80,14 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
     end.classList.toggle('hidden', !!step.goal);
     panel.classList.remove('hidden');
     pulse(panel);
+    if (step.unlock) {
+      world.unlockDoorAt(step.unlock.x, step.unlock.z);
+      badge.flash('Acceso liberado');
+    }
+    if (step.unlockAll) {
+      world.unlockBadgeDoors();
+      badge.flash('Recorrido completo');
+    }
     if (step.goal) marker.position.set(step.goal.x, 0.03, step.goal.z);
     waiting = false;
     // Pasos que esperan al jugador: en caseta/recepción cede el cuadro del guía
@@ -82,7 +99,7 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
         if (index !== i) return;
         waiting = false;
         then();
-        short.textContent = step.done;
+        setGuideSpeech(step.title, step.done);
         panel.classList.remove('hidden');
         pulse(panel);
         more.classList.toggle('hidden', !detail.textContent);
@@ -95,24 +112,53 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
         world.openEntrance();
       });
     }
-    if (step.action === 'checkin') wait(badge.checkIn(), () => world.unlockBadgeDoors());
+    if (step.action === 'checkin') {
+      wait(badge.checkIn(), () => {
+        checkedIn = true;
+        world.unlockDoorAt(-10, 10); // recepción → oficina
+      });
+    }
     marker.visible = !!step.goal && !waiting;
   }
 
-  // Puertas con lector: sin gafete revisado avisa; con gafete, el gafete "suena" al abrir.
+  // Puertas con lector: se desbloquean por sala; la bóveda siempre está restringida en la visita.
   function badgeDoors(pos, t) {
+    let nearVault = false;
     for (const d of world.doors) {
       if (!d.badge) continue;
-      const close = Math.hypot(pos.x - d.x, pos.z - d.z) < 1.3;
+      const dist = Math.hypot(pos.x - d.x, pos.z - d.z);
+      if (d.vault && dist < 2.2) nearVault = true;
+      const close = dist < 1.35;
       if (d.locked) {
+        if (d.vault && close) {
+          if (!vaultShown && !waiting) {
+            vaultShown = true;
+            title.textContent = 'Acceso restringido · Bóveda';
+            short.textContent =
+              '¡Alto ahí! A la Bóveda de credenciales solo entra personal autorizado con gafete especial y PIN. Ni a mí me pasan la clave… y eso que doy los tours.';
+            pulse(panel);
+          }
+          continue;
+        }
         if (close && t - lockedHintAt > 3) {
           lockedHintAt = t;
-          toast(badge.has ? 'Puerta con lector: primero pasa a recepción a que revisen tu gafete.' : 'Puerta con lector: necesitas un gafete. Pídelo en la caseta de vigilancia.');
+          toast(
+            !badge.has
+              ? 'Puerta con lector: necesitas un gafete. Pídelo en la caseta de vigilancia.'
+              : !checkedIn
+                ? 'Puerta con lector: primero pasa a recepción a que revisen tu gafete.'
+                : 'Aún no toca esa área: termina la parada actual para que tu gafete abra esta puerta.',
+          );
         }
         continue;
       }
       if (d.near && !doorNear.get(d)) badge.flash();
       doorNear.set(d, d.near);
+    }
+    if (vaultShown && !nearVault && !waiting) {
+      vaultShown = false;
+      title.textContent = currentGuide.title;
+      short.textContent = currentGuide.text;
     }
   }
 

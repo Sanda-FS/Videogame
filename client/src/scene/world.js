@@ -230,23 +230,37 @@ export function buildWorld(scene, assets) {
     unblock(turnstileBlock);
     if (turnstile) turnstile.locked = false;
   };
-  // Visita: las puertas interiores solo abren con credencial. Mientras no la tengas,
-  // cada puerta tiene una tapa (una puerta cerrada no tiene colisión propia).
-  const badgeBlocks = [];
+  // Visita: las puertas interiores solo abren con credencial y se van desbloqueando por sala.
+  // La puerta de la bóveda (12, -10) permanece cerrada en el recorrido: solo personal autorizado.
+  const badgeBlocks = new Map();
   const lockInteriorDoors = () => {
     for (const d of doors) {
       if (d.entrance || d.locked) continue;
       d.locked = true;
       d.badge = true;
+      d.vault = Math.hypot(d.x - 12, d.z - -10) < 0.5;
       const alongX = Math.abs(Math.cos(d.rotY)) > 0.5;
       const block = { x: d.x, z: d.z, w: alongX ? 1.2 : 0.3, d: alongX ? 0.3 : 1.2 };
-      badgeBlocks.push(block);
+      badgeBlocks.set(d, block);
       colliders.push(block);
     }
   };
+  const openDoor = (d) => {
+    d.locked = false;
+    const block = badgeBlocks.get(d);
+    if (block) {
+      unblock(block);
+      badgeBlocks.delete(block);
+    }
+  };
+  const unlockDoorAt = (x, z) => {
+    for (const d of doors) {
+      if (!d.locked || d.vault) continue;
+      if (Math.hypot(d.x - x, d.z - z) < 0.6) openDoor(d);
+    }
+  };
   const unlockBadgeDoors = () => {
-    badgeBlocks.splice(0).forEach(unblock);
-    for (const d of doors) if (d.badge) d.locked = false;
+    for (const d of doors) if (d.badge && !d.vault) openDoor(d);
   };
 
   // ---------- Techos grises (vista de arriba, en partida) ----------
@@ -268,7 +282,7 @@ export function buildWorld(scene, assets) {
   });
 
   return {
-    walls, doors, interactables, colliders, racks, turnstile, openEntrance, openTurnstile, lockInteriorDoors, unlockBadgeDoors, roomCovers,
+    walls, doors, interactables, colliders, racks, turnstile, openEntrance, openTurnstile, lockInteriorDoors, unlockDoorAt, unlockBadgeDoors, roomCovers,
     fpOnly: [...exterior.fpOnly, buildOverhead(scene)],
     night: exterior.night, // lo que se prende de noche (sky.js)
     noc: { canvas: nocCanvas, ctx: nocCanvas.getContext('2d'), texture: nocTexture },
