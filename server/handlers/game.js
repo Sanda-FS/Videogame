@@ -68,7 +68,8 @@ export async function doCompleteTask(ctx, s, me, task, at = s.now) {
 
 export async function doHijack(ctx, s, me, target) {
   const { code, meta, now } = s;
-  const server = ROOMS[me.room].server;
+  // La recepción no tiene servidor: ahí el secuestro congela pero no compromete nada.
+  const server = ROOMS[me.room]?.server ?? null;
   const frozenUntil = now + RULES.freezeMs;
   me.hijackReadyAt = now + RULES.hijackCooldownMs;
   target.frozenUntil = frozenUntil;
@@ -80,11 +81,13 @@ export async function doHijack(ctx, s, me, target) {
     await ctx.db.updatePlayer(code, target.id, { frozenUntil });
   }
   await ctx.db.updatePlayer(code, me.id, { hijackReadyAt: me.hijackReadyAt, hijacksSinceWipe: (me.hijacksSinceWipe ?? 0) + 1 });
-  const compromised = meta.compromised.includes(server) ? meta.compromised : [...meta.compromised, server];
-  meta.compromised = compromised;
-  await ctx.db.updateRoom(code, { compromised });
+  if (server && !meta.compromised.includes(server)) {
+    meta.compromised = [...meta.compromised, server];
+    await ctx.db.updateRoom(code, { compromised: meta.compromised });
+  }
   // La línea del secuestro no muestra al autor, pero sí su IP real.
-  await addLog(ctx, code, logEntry({ actor: 'BOT-???', ip: me.ip, target: server, action: 'session hijack', room: me.room, kind: 'hijack' }, now));
+  const logTarget = server ?? ROOMS[me.room]?.tag ?? me.room;
+  await addLog(ctx, code, logEntry({ actor: 'BOT-???', ip: me.ip, target: logTarget, action: 'session hijack', room: me.room, kind: 'hijack' }, now));
 
   await sendToRoom(ctx, s.players, { type: 'playerFrozen', id: target.id, until: frozenUntil, now });
   await sendHackerState(ctx, me, meta, now);

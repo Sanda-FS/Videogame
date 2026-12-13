@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BOUNDS, WALL_H } from './mapData.js';
+import { BUILDING, WALL_H } from './mapData.js';
 
 // Vista en primera persona: cámara a la altura de la pantalla del robot y mirar con el ratón.
 // Convención del juego: el robot mira a +Z cuando yaw = 0 (rot = atan2(dx, dz)).
@@ -80,27 +80,25 @@ export function createFirstPerson({ canvas, eyeHeight }) {
 // Techo con paneles de luz: solo se ve en primera persona (desde arriba taparía todo).
 export function buildCeiling(scene) {
   const group = new THREE.Group();
-  const w = BOUNDS.maxX - BOUNDS.minX;
-  const d = BOUNDS.maxZ - BOUNDS.minZ;
-  const ceiling = new THREE.Mesh(
-    new THREE.PlaneGeometry(w, d),
-    // Casi sin sombra: desde abajo solo le llega la luz de relleno y se veía gris
-    new THREE.MeshStandardMaterial({ color: '#f3f6f9', roughness: 0.95, emissive: '#dfe6ee', emissiveIntensity: 0.55 }),
-  );
-  ceiling.rotation.x = Math.PI / 2; // la cara mira hacia abajo
-  ceiling.position.set((BOUNDS.minX + BOUNDS.maxX) / 2, WALL_H, (BOUNDS.minZ + BOUNDS.maxZ) / 2);
-  group.add(ceiling);
-
+  // Casi sin sombra: desde abajo solo le llega la luz de relleno y se veía gris
+  const ceilingMat = new THREE.MeshStandardMaterial({ color: '#f3f6f9', roughness: 0.95, emissive: '#dfe6ee', emissiveIntensity: 0.55 });
   const panelGeo = new THREE.PlaneGeometry(1.2, 0.5);
   const panelMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
   const panels = new THREE.InstancedMesh(panelGeo, panelMat, 64);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
   let n = 0;
-  for (let x = BOUNDS.minX + 2.5; x < BOUNDS.maxX; x += 5) {
-    for (let z = BOUNDS.minZ + 2.5; z < BOUNDS.maxZ && n < 64; z += 5) {
-      m.compose(new THREE.Vector3(x, WALL_H - 0.01, z), q, new THREE.Vector3(1, 1, 1));
-      panels.setMatrixAt(n++, m);
+  // Un plafón por cada parte del edificio (cuerpo principal y recepción), con paneles cada 5 m
+  for (const r of BUILDING) {
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(r.x2 - r.x1, r.z2 - r.z1), ceilingMat);
+    ceiling.rotation.x = Math.PI / 2; // la cara mira hacia abajo
+    ceiling.position.set((r.x1 + r.x2) / 2, WALL_H, (r.z1 + r.z2) / 2);
+    group.add(ceiling);
+    for (let x = r.x1 + 2.5; x < r.x2; x += 5) {
+      for (let z = r.z1 + 2.5; z < r.z2 && n < 64; z += 5) {
+        m.compose(new THREE.Vector3(x, WALL_H - 0.01, z), q, new THREE.Vector3(1, 1, 1));
+        panels.setMatrixAt(n++, m);
+      }
     }
   }
   panels.count = n;

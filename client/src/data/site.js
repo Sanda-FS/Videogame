@@ -12,7 +12,7 @@ export const INFO = {
     title: 'Recepción y registro de visitas',
     short: 'Nadie entra sin identificarse: se registra quién eres, a qué vienes y a qué hora.',
     detail:
-      'En un centro de datos real te piden identificación, te toman foto y te dan una credencial temporal que solo abre las puertas que necesitas, y casi siempre acompañado. Todo queda en una bitácora: si algo pasa, se sabe quién estaba dentro, dónde y a qué hora. Al salir, la credencial se devuelve y se desactiva.',
+      'En un centro de datos real te piden identificación, te toman foto y te dan un gafete temporal que solo abre las puertas que necesitas, y casi siempre acompañado. En recepción vuelven a revisar el gafete y el motivo de tu visita: si algo no coincide, no pasas. Todo queda en una bitácora: si algo pasa, se sabe quién estaba dentro, dónde y a qué hora. Al salir, el gafete se devuelve, se desactiva y te regresan tu identificación.',
   },
   torniquete: {
     title: 'Torniquete perimetral',
@@ -126,25 +126,34 @@ export const INFO = {
 };
 
 // Modo Visita: cada paso se muestra al llegar a su punto; goal = la siguiente parada.
-// action: 'turnstile' = el guardia libera el torniquete y la puerta principal;
-// 'register' = abre el registro de recepción y da la credencial (la meta aparece después).
+// action: 'register' = en la caseta entregas tu identificación y te dan el gafete; después el
+// guardia libera el torniquete y la puerta principal. 'checkin' = en recepción muestras el
+// gafete y dices el motivo; si coincide, el gafete abre las puertas. En los dos, la meta y el
+// texto done aparecen al terminar.
 export const TOUR = [
   {
     title: 'Bienvenido al centro de datos',
     short: 'Estás en la banqueta, afuera de la barda. Para entrar hay que pasar por la caseta de vigilancia: camina a la ventanilla (el marcador del piso).',
     detail:
       'Un centro de datos guarda la información y los sistemas de muchas empresas: páginas web, correos, bancos, tiendas en línea. Por eso la seguridad empieza afuera, antes del edificio: barda perimetral, cámaras, guardias las 24 horas y una sola entrada para personas.',
-    goal: { x: -13.2, z: 21.6 },
+    goal: { x: -13.2, z: 29.6 },
   },
-  { info: 'caseta', action: 'turnstile', goal: { x: -10, z: 18.4 }, title: 'Caseta de vigilancia', short: 'El guardia encontró tu nombre en la lista de visitas del día y liberó el torniquete. Pasa por él.' },
-  { info: 'torniquete', goal: { x: -11.9, z: 8.3 }, title: 'Torniquete perimetral', short: 'Giró una sola vez y quedó en el log de accesos. Sigue el andador hasta la puerta principal y ve a recepción.' },
+  {
+    info: 'caseta',
+    action: 'register',
+    goal: { x: -10, z: 26.4 },
+    title: 'Caseta de vigilancia',
+    short: 'El guardia te pide una identificación para registrarte.',
+    done: 'Encontró tu nombre en la lista de visitas, se quedó con tu identificación y te dio tu gafete de visitante. Ya liberó el torniquete: pasa por él.',
+  },
+  { info: 'torniquete', goal: { x: -11.9, z: 13 }, title: 'Torniquete perimetral', short: 'Giró una sola vez y quedó en el log de accesos. Sigue el andador hasta la puerta principal y ve al mostrador de recepción.' },
   {
     info: 'recepcion',
-    action: 'register',
+    action: 'checkin',
     goal: { x: -6, z: 1.6 },
     title: 'Recepción',
-    short: 'Para darte tu credencial primero tienes que registrarte.',
-    done: 'Ya tienes tu credencial de visitante: solo abre las puertas del recorrido. Ve a la consola de correo de la oficina.',
+    short: 'Antes de dejarte pasar, la recepcionista revisa tu gafete.',
+    done: 'Aceptado: tu gafete solo abre las puertas del recorrido. Pasa a la oficina, a la consola de correo.',
   },
   { info: 'oficina', goal: { x: 2.6, z: 1.4 }, title: 'Oficina', short: 'Aquí trabaja el personal. Sigue al NOC / SOC: la pantalla grande de la pared.' },
   { info: 'noc', goal: { x: 5.5, z: 1.6 }, title: 'NOC / SOC', short: 'La pantalla muestra temperatura, energía y alertas en vivo. Sigue a la consola del firewall.' },
@@ -152,13 +161,13 @@ export const TOUR = [
   { info: 'switch', goal: { x: 3.4, z: -5 }, title: 'MDF / Cuarto de red', short: 'De aquí sale la red a todo el edificio. Entra a la sala fría.' },
   { info: 'piso_tecnico', goal: { x: 0, z: -5 }, title: 'Sala fría', short: 'Bajo tus pies corre el aire frío. Párate en el pasillo frío, entre las dos filas de racks.' },
   { info: 'rack', goal: { x: -3.3, z: -8.3 }, title: 'Pasillo frío', short: 'Ve al aire de precisión (CRAC) del fondo.' },
-  { info: 'crac', goal: { x: -7, z: -8.4 }, title: 'Aire de precisión', short: 'Sin él la sala se calentaría en minutos. Sigue al cuarto de energía: la UPS.' },
-  { info: 'ups', goal: { x: -12.6, z: -8.7 }, title: 'Energía', short: 'Si se va la luz, nada se apaga. Ahora ve al tablero gris de la pared: el ATS.' },
+  { info: 'crac', goal: { x: 2, z: -14.3 }, title: 'Aire de precisión', short: 'Sin él la sala se calentaría en minutos. Pasa por la puerta del fondo al cuarto de energía: la UPS.' },
+  { info: 'ups', goal: { x: -2.5, z: -14.5 }, title: 'Energía', short: 'Si se va la luz, nada se apaga. Ahora ve al tablero gris de la pared: el ATS.' },
   {
     info: 'ats',
     goal: { x: -10, z: -8.5 },
     title: 'Tablero de transferencia',
-    short: 'Del otro lado de esta pared, afuera, están la planta de emergencia con su tanque de diésel y el transformador de la CFE: sus cables llegan aquí por tubos enterrados. Por último, el rack de respaldos.',
+    short: 'Del otro lado de esta pared, afuera, están la planta de emergencia con su tanque de diésel y el transformador de la CFE: sus cables llegan aquí por tubos enterrados. Por último, regresa por la sala fría al cuarto de respaldos.',
   },
   { info: 'respaldo', goal: null, title: 'Respaldos', short: '¡Terminaste el recorrido! Ya sabes cómo funciona un centro de datos por dentro. ¿Lo defiendes?' },
 ];

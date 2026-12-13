@@ -138,9 +138,8 @@ export function buildClues(logs, hacker) {
   for (const line of sorted) {
     if (line.kind !== 'hijack') continue;
     const room = ROOMS[line.room];
-    clues.push(
-      `El secuestro de ${line.target} salió de la IP ${line.ip}, la misma que usa ${hacker.label} en sus otras líneas.`,
-    );
+    const what = room?.server ? `El secuestro de ${line.target}` : `El secuestro en ${room?.name ?? line.room}`;
+    clues.push(`${what} salió de la IP ${line.ip}, la misma que usa ${hacker.label} en sus otras líneas.`);
     const entered = sorted
       .filter((l) => l.kind === 'enter' && l.t <= line.t && l.actor === hacker.label && l.room === line.room)
       .pop();

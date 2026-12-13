@@ -1,6 +1,7 @@
-// Visita guiada: registro en recepción y credencial de visitante.
-// La credencial solo lleva el nombre y la foto de tu robot (un render chico con tu color)
-// y se queda en pantalla toda la visita; brilla cuando abre una puerta.
+// Visita guiada: en la caseta entregas tu identificación y el guardia te da un gafete de
+// visitante; en recepción te piden el gafete y el motivo de la visita antes de dejarte pasar.
+// El gafete lleva tu nombre, la foto de tu robot (un render chico con tu color) y el motivo;
+// se queda en pantalla toda la visita y brilla cuando abre una puerta.
 import * as THREE from 'three';
 import { createRobot } from '../player/robot.js';
 
@@ -10,6 +11,11 @@ export function createVisitorBadge({ template, color }) {
   const modal = $('register');
   const form = modal.querySelector('form');
   const nameInput = $('register-name');
+  const reasonSelect = $('register-reason');
+  const checkin = $('checkin');
+  const checkinCard = checkin.querySelector('.checkin-card');
+  const line = $('checkin-line');
+  const actions = $('checkin-actions');
   const rules = $('register-rules');
   const photoImg = $('register-photo');
   const timeText = $('register-time');
@@ -20,6 +26,8 @@ export function createVisitorBadge({ template, color }) {
   let open = false;
   let flashTimer = 0;
   let nickname = '';
+  let name = '';
+  let reason = '';
 
   return {
     get isOpen() {
@@ -31,7 +39,7 @@ export function createVisitorBadge({ template, color }) {
     setNickname(n) {
       nickname = n;
     },
-    // Abre el formulario; se resuelve al registrarse (no se puede cerrar sin registrarse).
+    // Caseta: abre el formulario; se resuelve al registrarse (no se puede cerrar sin registrarse).
     register() {
       photo ??= robotPhoto(template, color);
       photoImg.src = photo;
@@ -45,14 +53,16 @@ export function createVisitorBadge({ template, color }) {
       return new Promise((resolve) => {
         form.onsubmit = (e) => {
           e.preventDefault();
-          const name = nameInput.value.trim();
+          name = nameInput.value.trim();
           if (!name) return nameInput.focus();
+          reason = reasonSelect.value;
           form.onsubmit = null;
           modal.classList.add('hidden');
           open = false;
           document.activeElement?.blur?.();
           $('badge-photo').src = photo;
           $('badge-name').textContent = name;
+          $('badge-reason').textContent = `Visitante · ${reason}`;
           badge.classList.remove('hidden');
           badge.classList.add('new');
           setTimeout(() => badge.classList.remove('new'), 1200);
@@ -61,7 +71,57 @@ export function createVisitorBadge({ template, color }) {
         };
       });
     },
-    // La credencial abrió algo: brillo verde y aviso junto a la tarjeta.
+    // Recepción: primero muestras el gafete y luego dices a qué vienes; si no coincide con lo
+    // que registraste en la caseta, no pasas. Se resuelve con «Aceptado, adelante».
+    checkIn() {
+      checkin.classList.remove('hidden');
+      open = true;
+      const say = (html, buttons) => {
+        line.innerHTML = html;
+        actions.replaceChildren(
+          ...buttons.map(([text, onClick, primary]) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = text;
+            if (primary) b.className = 'primary';
+            b.addEventListener('click', onClick);
+            return b;
+          }),
+        );
+        actions.querySelector('button')?.focus();
+      };
+      const reasons = [...reasonSelect.options].map((o) => o.value);
+      return new Promise((resolve) => {
+        const askReason = (wrong) => {
+          checkinCard.classList.toggle('wrong', wrong);
+          say(
+            wrong
+              ? 'Mmm, eso no coincide con lo que registraste en la caseta. Revisa tu gafete: <strong>¿cuál es el motivo de tu visita?</strong>'
+              : `Gracias, ${escapeHtml(name)}. Tu gafete está vigente. <strong>¿Cuál es el motivo de tu visita?</strong>`,
+            reasons.map((r) => [r, () => (r === reason ? accepted() : askReason(true))]),
+          );
+        };
+        const accepted = () => {
+          checkinCard.classList.remove('wrong');
+          this.flash('Aceptado');
+          say('<strong>Aceptado, adelante.</strong> Tu gafete ya abre las puertas del recorrido. Tu guía te acompaña.', [
+            ['Gracias', () => {
+              checkin.classList.add('hidden');
+              open = false;
+              document.activeElement?.blur?.();
+              resolve();
+            }, true],
+          ]);
+        };
+        say('Hola, bienvenido. <strong>¿Me muestras tu gafete de visitante?</strong>', [
+          ['Mostrar mi gafete', () => {
+            this.flash('Gafete revisado');
+            askReason(false);
+          }, true],
+        ]);
+      });
+    },
+    // El gafete abrió algo: brillo verde y aviso junto a la tarjeta.
     flash(text = 'Acceso concedido') {
       if (!has) return;
       status.textContent = `✓ ${text}`;
@@ -72,10 +132,13 @@ export function createVisitorBadge({ template, color }) {
     hide() {
       badge.classList.add('hidden');
       modal.classList.add('hidden');
+      checkin.classList.add('hidden');
       open = false;
     },
   };
 }
+
+const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // Foto tipo credencial: el robot del jugador de frente, con fondo liso. Se dibuja una sola
 // vez en un renderer chico aparte y se guarda como imagen.

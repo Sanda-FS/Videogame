@@ -580,7 +580,7 @@ kbd {
 #start-bar { flex-wrap: wrap; justify-content: center; max-width: calc(100% - 32px); }
 #start-bar button { white-space: nowrap; }
 
-/* ---------- Visita: registro en recepción y credencial ---------- */
+/* ---------- Visita: registro en la caseta, gafete y revisión en recepción ---------- */
 .register-card { width: min(460px, 100%); }
 .register-card h2 { margin: 0; font-size: 22px; }
 .register-row { display: flex; gap: 14px; align-items: flex-start; }
@@ -644,6 +644,13 @@ kbd {
 }
 #badge-photo { display: block; width: 88px; height: 110px; border-radius: 6px; object-fit: cover; background: #dce8f3; }
 #badge-name { margin-top: 6px; font-weight: 800; font-size: 14px; word-break: break-word; }
+#badge-reason { margin-top: 2px; font-size: 10px; line-height: 1.2; color: #5b6b7b; }
+.checkin-card { width: min(420px, 100%); }
+.checkin-line { margin: 0; font-size: 17px; line-height: 1.4; color: var(--ink); }
+.checkin-line strong { color: #6d28d9; }
+.checkin-actions { display: grid; gap: 8px; }
+.checkin-card.wrong .checkin-line { animation: checkin-shake 0.35s; }
+@keyframes checkin-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 #badge-status {
   position: static;
   opacity: 0;

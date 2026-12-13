@@ -51,7 +51,7 @@ Hacer una experiencia multijugador en el navegador que sea divertida y que adem�
 - Reporta robots congelados y convoca reuniones.
 
 **Hacker**
-- **Secuestrar sesión:** congela a un robot cercano durante 20 s y compromete el servidor del cuarto (ver tabla de servidores en 3.1). Un servidor ya comprometido no vuelve a contar. Tiene un enfriamiento de 30 s.
+- **Secuestrar sesión:** congela a un robot cercano durante 20 s y compromete el servidor del cuarto (ver tabla de servidores en 3.1). En la recepción y en el cuarto de energía, que no tienen servidor, solo congela. Un servidor ya comprometido no vuelve a contar. Tiene un enfriamiento de 30 s.
 - **Sabotajes:** tienen un enfriamiento de 40 s; los tipos están en la sección 2.5.
 - **Borrar logs:** elimina sus últimas 3 entradas, pero deja una línea `[LOG PURGED]` visible. Tiene un enfriamiento de 60 s.
 - **Tareas falsas:** puede pararse en una tarea para fingir que trabaja, pero esto no genera un log de tarea completada.
@@ -130,19 +130,27 @@ Cada acción relevante genera una línea:
 - **Accesibilidad:** el color nunca va solo; cada estado lleva también un icono o una etiqueta. Logs, tareas activas y alertas con buen contraste y fáciles de leer.
 - **Interfaz responsiva:** lobby, HUD, reunión y votación se adaptan a distintos tamaños de pantalla.
 
-### 3.1 Mapa (5 cuartos)
+### 3.1 Mapa (7 cuartos)
 
 ```
-┌────────────┬─────────────┬────────────┐
+       patio de la planta de emergencia
+             ┌─────────────┐
+             │   ENERGÍA   │
+┌────────────┼─────┤ ├─────┼────────────┐
 │  RESPALDOS │   SALA DE   │  CUARTO DE │
 │            │  SERVIDORES │    RED     │
 ├────────────┴──────┬──────┴────────────┤
 │      OFICINA      │       SOC /       │
 │ (spawn + juntas)  │     FIREWALL      │
-└───────────────────┴───────────────────┘
+├────────┤ ├────────┼───────────────────┘
+│     RECEPCIÓN     │
+└────────┤ ├────────┘
+      entrada principal
 ```
 
-Cada cuarto tiene un servidor que el hacker puede comprometer (necesita 3 de 5):
+Se entra al edificio por la recepción y de ahí se pasa a la oficina. En las partidas la entrada principal está cerrada; la recepción se puede recorrer y sale en los logs de movimiento, pero no tiene servidor. El cuarto de energía (UPS y tablero de transferencia) está detrás de la sala de servidores, con la planta de emergencia afuera; tampoco tiene servidor.
+
+Los otros cinco cuartos tienen un servidor que el hacker puede comprometer (necesita 3 de 5):
 
 | Cuarto | Servidor |
 |---|---|

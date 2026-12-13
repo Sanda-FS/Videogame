@@ -1,7 +1,8 @@
 // Modo Visita guiada: recorre el centro de datos parada por parada. Funciona sin servidor.
 // Cada parada se muestra al llegar a su marcador; el guía camina detrás de ti.
-// Llegas por la calle: la caseta libera el torniquete, en recepción te registras y la
-// credencial (visitorBadge.js) abre las puertas interiores.
+// Llegas por la calle: en la caseta entregas tu identificación y te dan el gafete
+// (visitorBadge.js); en recepción lo revisan junto con el motivo y desde ahí el gafete abre
+// las puertas interiores.
 import * as THREE from 'three';
 import { INFO, TOUR } from '../data/site.js';
 import { moveWithCollisions } from '../player/robot.js';
@@ -20,7 +21,7 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
   const end = $('tour-end');
   let index = -1;
   let stuck = 0;
-  let waiting = false; // la parada espera algo (el registro) antes de mostrar la meta
+  let waiting = false; // la parada espera algo (el registro, la revisión) antes de mostrar la meta
   let lockedHintAt = -10;
   const doorNear = new Map();
 
@@ -63,24 +64,28 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
     panel.classList.remove('hidden');
     if (step.goal) marker.position.set(step.goal.x, 0.03, step.goal.z);
     waiting = false;
-    if (step.action === 'turnstile') {
-      world.openTurnstile();
-      world.openEntrance();
-    }
-    if (step.action === 'register') {
+    // Pasos que esperan al jugador: al terminar se muestra step.done y aparece la meta
+    const wait = (promise, then) => {
       waiting = true;
-      badge.register().then(() => {
+      promise.then(() => {
         if (index !== i) return;
         waiting = false;
-        world.unlockBadgeDoors();
+        then();
         short.textContent = step.done;
         marker.visible = !!step.goal;
       });
+    };
+    if (step.action === 'register') {
+      wait(badge.register(), () => {
+        world.openTurnstile();
+        world.openEntrance();
+      });
     }
+    if (step.action === 'checkin') wait(badge.checkIn(), () => world.unlockBadgeDoors());
     marker.visible = !!step.goal && !waiting;
   }
 
-  // Puertas con lector: sin credencial avisa; con credencial, la credencial "suena" al abrir.
+  // Puertas con lector: sin gafete revisado avisa; con gafete, el gafete "suena" al abrir.
   function badgeDoors(pos, t) {
     for (const d of world.doors) {
       if (!d.badge) continue;
@@ -88,7 +93,7 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
       if (d.locked) {
         if (close && t - lockedHintAt > 3) {
           lockedHintAt = t;
-          toast('Puerta con lector: necesitas tu credencial. Regístrate en recepción.');
+          toast(badge.has ? 'Puerta con lector: primero pasa a recepción a que revisen tu gafete.' : 'Puerta con lector: necesitas un gafete. Pídelo en la caseta de vigilancia.');
         }
         continue;
       }

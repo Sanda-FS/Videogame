@@ -4,11 +4,13 @@ import { el } from './taskModal.js';
 const $ = (id) => document.getElementById(id);
 
 const ROOM_NAMES = {
-  oficina: 'Recepción y oficina',
+  recepcion: 'Recepción',
+  oficina: 'Oficina',
   servidores: 'Sala fría',
   red: 'MDF / Red',
   soc: 'NOC / SOC',
-  respaldos: 'Energía y respaldos',
+  respaldos: 'Respaldos',
+  energia: 'Energía',
 };
 
 const secs = (ms) => (ms > 0 ? `${Math.ceil(ms / 1000)} s` : 'lista');

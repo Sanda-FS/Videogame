@@ -1,11 +1,15 @@
-// Datos del mapa (5 cuartos). Unidades en metros, rejilla de 2 m.
+// Datos del mapa (7 cuartos). Unidades en metros, rejilla de 2 m.
 // Norte = -Z (arriba en el diagrama de PROYECTO.md 3.1).
 //
-//  ┌────────────┬─────────────┬────────────┐  z = -10
+//               ┌─────────────┐               z = -16 (atrás: patio de la planta)
+//               │   ENERGÍA   │
+//  ┌────────────┼─────┤ ├─────┼────────────┐  z = -10
 //  │ RESPALDOS  │  SERVIDORES │    RED     │
 //  ├────────────┴──────┬──────┴────────────┤  z = 0
 //  │      OFICINA      │    SOC / FW       │
-//  └───────────────────┴───────────────────┘  z = 10
+//  ├────────┤ ├────────┼───────────────────┘  z = 10
+//  │     RECEPCIÓN     │
+//  └────────┤ ├────────┘                      z = 16 (entrada principal)
 //  x = -15           x = 0               x = 15
 
 export const WALL_H = 2.5;
@@ -15,16 +19,30 @@ export const WALL_T = 0.2;
 export const DOOR_OPENING = 1.0;
 const DOOR_PILLAR = (2 - DOOR_OPENING) / 2;
 
-export const BOUNDS = { minX: -15, maxX: 15, minZ: -10, maxZ: 10 };
+// El edificio no es un rectángulo: el cuerpo principal más la recepción al frente.
+// BUILDING = rectángulos que cubren el edificio (techo, sombra del techo); BOUNDS = su caja.
+export const BUILDING = [
+  { x1: -15, x2: 15, z1: -10, z2: 10 },
+  { x1: -15, x2: 0, z1: 10, z2: 16 },
+  { x1: -5, x2: 5, z1: -16, z2: -10 },
+];
+export const BOUNDS = { minX: -15, maxX: 15, minZ: -16, maxZ: 16 };
+export function insideBuilding(x, z, margin = 0) {
+  return BUILDING.some((r) => x > r.x1 - margin && x < r.x2 + margin && z > r.z1 - margin && z < r.z2 + margin);
+}
 
 // floor = tinte que se multiplica sobre el material Floor de piso.glb.
 // server = rack del cuarto (rack.glb mide 0.62 × 0.95; rotY 0 = frente hacia +Z).
+// La recepción y el cuarto de energía no tienen servidor (server: null): ahí el hacker
+// congela pero no compromete nada.
 export const ROOMS = [
-  { id: 'respaldos',  name: 'Energía y respaldos',x1: -15, x2: -5, z1: -10, z2: 0,  floor: '#f1f6fb', server: { id: 'SRV-BACKUP', x: -10,   z: -9.4, rotY: 0 } },
-  { id: 'servidores', name: 'Sala fría',          x1: -5,  x2: 5,  z1: -10, z2: 0,  floor: '#eef4fd', server: { id: 'SRV-WEB',    x: 0,     z: -9.4, rotY: 0 } },
+  { id: 'respaldos',  name: 'Respaldos',          x1: -15, x2: -5, z1: -10, z2: 0,  floor: '#f1f6fb', server: { id: 'SRV-BACKUP', x: -10,   z: -9.4, rotY: 0 } },
+  { id: 'servidores', name: 'Sala fría',          x1: -5,  x2: 5,  z1: -10, z2: 0,  floor: '#eef4fd', server: { id: 'SRV-WEB',    x: 1.6,   z: -9.4, rotY: 0 } },
   { id: 'red',        name: 'MDF / Red',          x1: 5,   x2: 15, z1: -10, z2: 0,  floor: '#eef9f6', server: { id: 'SW-CORE',    x: 10,    z: -9.4, rotY: 0 } },
-  { id: 'oficina',    name: 'Recepción y oficina',x1: -15, x2: 0,  z1: 0,   z2: 10, floor: '#ffffff', server: { id: 'SRV-MAIL',   x: -14.4, z: 1.6,  rotY: Math.PI / 2 } },
+  { id: 'oficina',    name: 'Oficina',            x1: -15, x2: 0,  z1: 0,   z2: 10, floor: '#ffffff', server: { id: 'SRV-MAIL',   x: -14.4, z: 1.6,  rotY: Math.PI / 2 } },
   { id: 'soc',        name: 'NOC / SOC',          x1: 0,   x2: 15, z1: 0,   z2: 10, floor: '#f4f2fd', server: { id: 'FW-01',      x: 13,    z: 0.63, rotY: 0 } },
+  { id: 'recepcion',  name: 'Recepción',          x1: -15, x2: 0,  z1: 10,  z2: 16, floor: '#fbf7f0', server: null },
+  { id: 'energia',    name: 'Energía',            x1: -5,  x2: 5,  z1: -16, z2: -10, floor: '#f6f4ec', server: null },
 ];
 
 // Consolas de tareas (PROYECTO.md 2.4). w × d = huella sin rotar (X × Z).
@@ -46,14 +64,14 @@ export const PROPS = [
 export const EQUIPMENT = [
   { id: 'CRAC-1', model: 'crac', info: 'crac', room: 'servidores', x: -3.3, z: -9.45, rotY: 0, w: 1.8, d: 0.9, h: 2.0, color: '#e8eef4' },
   { id: 'CRAC-2', model: 'crac', info: 'crac', room: 'servidores', x: 3.3, z: -9.45, rotY: 0, w: 1.8, d: 0.9, h: 2.0, color: '#e8eef4' },
-  { id: 'UPS-1', model: 'ups', info: 'ups', room: 'respaldos', x: -7, z: -9.5, rotY: 0, w: 1.6, d: 0.8, h: 1.9, color: '#3b4656' },
+  { id: 'UPS-1', model: 'ups', info: 'ups', room: 'energia', x: 2, z: -15.5, rotY: 0, w: 1.6, d: 0.8, h: 1.9, color: '#3b4656' },
   // La planta de emergencia va afuera (ruido, escape, diésel), detrás del cuarto de energía; su
   // cable llega por tubo enterrado al tablero de transferencia (ATS), que va adentro.
-  { id: 'GEN-1', model: 'generador', info: 'generador', room: null, x: -12.6, z: -13.4, rotY: 0, w: 2.0, d: 1.0, h: 1.4, color: '#d9a441' },
-  { id: 'ATS-1', model: 'tablero', info: 'ats', room: 'respaldos', x: -12.6, z: -9.72, rotY: 0, w: 1.2, d: 0.4, h: 1.7, color: '#cfd6de' },
-  { id: 'RECEPCION', model: 'recepcion', info: 'recepcion', room: 'oficina', x: -13, z: 8.3, rotY: Math.PI / 2, w: 2.4, d: 0.9, h: 1.1, color: '#c8a77e', scaleY: 0.65 },
+  { id: 'GEN-1', model: 'generador', info: 'generador', room: null, x: -2.5, z: -18.6, rotY: 0, w: 2.0, d: 1.0, h: 1.4, color: '#d9a441' },
+  { id: 'ATS-1', model: 'tablero', info: 'ats', room: 'energia', x: -2.5, z: -15.72, rotY: 0, w: 1.2, d: 0.4, h: 1.7, color: '#cfd6de' },
+  { id: 'RECEPCION', model: 'recepcion', info: 'recepcion', room: 'recepcion', x: -13, z: 13, rotY: Math.PI / 2, w: 2.4, d: 0.9, h: 1.1, color: '#c8a77e', scaleY: 0.65 },
   // Afuera, en la barda perimetral (control de acceso perimetral, junto a la caseta). Ver exterior.js.
-  { id: 'TORNIQUETE', model: 'torniquete', info: 'torniquete', room: null, x: -10, z: 20, rotY: 0, w: 1.0, d: 0.4, h: 1.0, color: '#9aa6b2', walkThrough: true, scaleY: 0.8 },
+  { id: 'TORNIQUETE', model: 'torniquete', info: 'torniquete', room: null, x: -10, z: 28, rotY: 0, w: 1.0, d: 0.4, h: 1.0, color: '#9aa6b2', walkThrough: true, scaleY: 0.8 },
 ];
 
 // Racks de la sala fría: dos filas frente a frente con el pasillo frío en medio (z = -5).
@@ -66,19 +84,21 @@ export const COLD_AISLE = { x1: -1.55, x2: 1.55, z1: -6.12, z2: -3.88 };
 
 // Pantalla del NOC (en la pared norte del NOC).
 export const NOC_SCREEN = { x: 2.6, z: 0.12, y: 1.55, w: 2.6, h: 1.3 };
-// Puerta principal: cerrada en las partidas (ENTRANCE_BLOCK tapa el hueco); se abre en la Visita.
-export const ENTRANCE = { x: -10, z: 10 };
-export const ENTRANCE_BLOCK = { x: -10, z: 10, w: 1.2, d: 0.3 };
+// Puerta principal (fachada de la recepción): cerrada en las partidas (ENTRANCE_BLOCK tapa el
+// hueco); se abre en la Visita. De la recepción a la oficina se pasa por la puerta de z = 10.
+export const ENTRANCE = { x: -10, z: 16 };
+export const ENTRANCE_BLOCK = { x: -10, z: 16, w: 1.2, d: 0.3 };
 // Visita: llegas a la banqueta, afuera de la barda; el guardia está en la caseta y la
 // recepcionista detrás del mostrador.
-export const VISIT_SPAWN = { x: -10, z: 21.7 };
-export const GUARD_SPOT = { x: -13.9, z: 8.3, rot: Math.PI / 2 };
-export const BOOTH = { x: -13.2, z: 20, w: 2.4, d: 2.0 }; // caseta de vigilancia
-export const BOOTH_GUARD = { x: -13.2, z: 19.75, rot: 0 };
+export const VISIT_SPAWN = { x: -10, z: 29.7 };
+export const GUARD_SPOT = { x: -13.9, z: 13, rot: Math.PI / 2 };
+export const BOOTH = { x: -13.2, z: 28, w: 2.4, d: 2.0 }; // caseta de vigilancia
+export const BOOTH_GUARD = { x: -13.2, z: 27.75, rot: 0 };
 // Torniquete perimetral: cerrado hasta que el guardia lo libera (solo se llega en la Visita).
-export const TURNSTILE_BLOCK = { x: -10, z: 20, w: 1.1, d: 0.3 };
-// Barda del predio y calle (exterior.js)
-export const SITE = { minX: -26, maxX: 28, minZ: -20, fenceZ: 20, streetZ1: 22.5, streetZ2: 30.5 };
+export const TURNSTILE_BLOCK = { x: -10, z: 28, w: 1.1, d: 0.3 };
+// Barda del predio y calle (exterior.js). Entre la recepción (z = 16) y la barda quedan 12 m:
+// plaza, andador y, a un lado, el estacionamiento con su entrada de autos.
+export const SITE = { minX: -26, maxX: 28, minZ: -24, fenceZ: 28, streetZ1: 30.5, streetZ2: 38.5 };
 
 // Huella en el suelo de algo rotado en múltiplos de 90°.
 export function footprint(x, z, w, d, rotY = 0) {
@@ -90,10 +110,15 @@ export function footprint(x, z, w, d, rotY = 0) {
 // Tramos de pared. axis 'x' = la pared corre a lo largo de X (en z = at).
 // axis 'z' = corre a lo largo de Z (en x = at). doors = huecos [desde, hasta].
 export const WALLS = [
-  { axis: 'x', at: -10, from: -15, to: 15 },
-  { axis: 'x', at: 10,  from: -15, to: 15, doors: [[-11, -9]] }, // entrada principal (ENTRANCE)
-  { axis: 'z', at: -15, from: -10, to: 10 },
+  { axis: 'x', at: -16, from: -5,  to: 5 }, // cuarto de energía (atrás de la sala fría)
+  { axis: 'z', at: -5,  from: -16, to: -10 },
+  { axis: 'z', at: 5,   from: -16, to: -10 },
+  { axis: 'x', at: -10, from: -15, to: 15, doors: [[-1, 1]] }, // sala fría → energía
+  { axis: 'x', at: 10,  from: -15, to: 15, doors: [[-11, -9]] }, // recepción → oficina
+  { axis: 'x', at: 16,  from: -15, to: 0,  doors: [[-11, -9]] }, // entrada principal (ENTRANCE)
+  { axis: 'z', at: -15, from: -10, to: 16 },
   { axis: 'z', at: 15,  from: -10, to: 10 },
+  { axis: 'z', at: 0,   from: 10,  to: 16 }, // lado este de la recepción
   { axis: 'x', at: 0,   from: -15, to: 15, doors: [[-11, -9], [-3, -1], [9, 11]] },
   { axis: 'z', at: -5,  from: -10, to: 0,  doors: [[-6, -4]] },
   { axis: 'z', at: 5,   from: -10, to: 0,  doors: [[-6, -4]] },
@@ -118,18 +143,21 @@ export function roomAt(x, z) {
   return ROOMS.find((r) => x >= r.x1 && x < r.x2 && z >= r.z1 && z < r.z2) ?? null;
 }
 
-// Tramos de 2 m para pared.glb / puerta.glb: [{ x, z, rotY, door }]
+// Tramos de 2 m para pared.glb / puerta.glb: [{ x, z, rotY, door, len }]. Si el muro no mide
+// un múltiplo de 2 (la fachada de la recepción mide 15 m), el último tramo es más corto
+// (len < 2) y world.js lo encoge: así no se sale de la esquina.
 export function wallTiles() {
   const tiles = [];
   for (const wall of WALLS) {
     const doors = wall.doors ?? [];
     for (let a = wall.from; a < wall.to; a += 2) {
-      const mid = a + 1;
-      const door = doors.some(([d1, d2]) => mid > d1 && mid < d2);
+      const len = Math.min(2, wall.to - a);
+      const mid = a + len / 2;
+      const door = len === 2 && doors.some(([d1, d2]) => mid > d1 && mid < d2);
       tiles.push(
         wall.axis === 'x'
-          ? { x: mid, z: wall.at, rotY: 0, door }
-          : { x: wall.at, z: mid, rotY: Math.PI / 2, door },
+          ? { x: mid, z: wall.at, rotY: 0, door, len }
+          : { x: wall.at, z: mid, rotY: Math.PI / 2, door, len },
       );
     }
   }

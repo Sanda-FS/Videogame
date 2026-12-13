@@ -12,11 +12,13 @@ export const COLOR_NAMES = {
 };
 
 export const ROOMS = {
-  oficina: { tag: 'RECEPCION', server: 'SRV-MAIL', name: 'Recepción y oficina' },
+  recepcion: { tag: 'RECEPCION', server: null, name: 'Recepción' }, // sin servidor
+  oficina: { tag: 'OFICINA', server: 'SRV-MAIL', name: 'Oficina' },
   servidores: { tag: 'SALA-FRIA', server: 'SRV-WEB', name: 'Sala fría' },
   red: { tag: 'MDF', server: 'SW-CORE', name: 'MDF / Red' },
   soc: { tag: 'NOC', server: 'FW-01', name: 'NOC / SOC' },
-  respaldos: { tag: 'ENERGIA', server: 'SRV-BACKUP', name: 'Energía y respaldos' },
+  respaldos: { tag: 'RESPALDOS', server: 'SRV-BACKUP', name: 'Respaldos' },
+  energia: { tag: 'ENERGIA', server: null, name: 'Energía' }, // sin servidor
 };
 
 export const isRoom = (id) => Object.hasOwn(ROOMS, id);

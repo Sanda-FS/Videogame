@@ -902,8 +902,8 @@ function updateRogueDevice(sNow) {
 }
 
 // ---------- Modo Visita guiada (sin servidor) ----------
-// Llegas por la calle: caseta de vigilancia y torniquete perimetral, registro en recepción
-// (te dan una credencial con tu nombre y la foto de tu robot) y luego el recorrido.
+// Llegas por la calle: en la caseta entregas tu identificación y te dan un gafete
+// (con tu nombre, la foto de tu robot y el motivo); en recepción lo revisan y sigue el recorrido.
 let tour = null;
 let guide = null;
 let visitorBadge = null;
@@ -950,6 +950,6 @@ window.addEventListener('resize', () => {
 
 if (import.meta.env.DEV) window.__game = { state, remotes, world, renderer, net, fp, iso, sky, setView: (v) => setView(v), placeRogueDevice: (sab) => placeRogueDevice(sab) };
 
-hud.room.textContent = 'Recepción y oficina';
+hud.room.textContent = 'Oficina';
 if (localStorage.getItem('intruso.view') === 'fp') setView('fp');
 requestAnimationFrame(tick);

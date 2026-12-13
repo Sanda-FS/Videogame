@@ -12,7 +12,7 @@ Demo local jugable de principio a fin, con **3 modos**:
 
 | Modo | De qué trata |
 |---|---|
-| 🏢 **Visita guiada** | Llegas caminando desde la banqueta, te identificas en la caseta de vigilancia, cruzas el torniquete de la barda y en recepción te registras con tu nombre. Te dan una **credencial de visitante** con tu nombre y la foto de tu robot, que abre las puertas del recorrido. Luego un guía te lleva por la oficina, NOC/SOC, firewall, MDF, sala fría (pasillo frío, piso técnico, aire de precisión), UPS, planta de emergencia y respaldos: 14 paradas, cada una con una explicación corta y otra detallada. Es para un jugador, sin servidor, y sirve de tutorial. |
+| 🏢 **Visita guiada** | Llegas caminando desde la banqueta, en la caseta de vigilancia entregas tu identificación y el guardia te da un **gafete de visitante** con tu nombre, la foto de tu robot y el motivo de tu visita. Cruzas el torniquete de la barda y en recepción te piden el gafete y el motivo: si coinciden, te dicen «Aceptado, adelante» y el gafete abre las puertas del recorrido. Luego un guía te lleva por la oficina, NOC/SOC, firewall, MDF, sala fría (pasillo frío, piso técnico, aire de precisión), UPS, planta de emergencia y respaldos: 14 paradas, cada una con una explicación corta y otra detallada. Es para un jugador, sin servidor, y sirve de tutorial. |
 | 🕵️ **Intruso** | El modo original: uno de los robots es un hacker que sabotea desde dentro; hay que descubrirlo leyendo los logs. |
 | 🛡️ **Defensa** | Todos son admins y cooperan contra ataques externos (actor `INTERNET`) que llegan en oleadas cada vez más seguidas. Ganan si resisten el turno; pierden si comprometen 3 servidores o vence un ataque crítico. |
 
@@ -20,7 +20,7 @@ Demo local jugable de principio a fin, con **3 modos**:
 - Exterior del site: calle, banquetas, barda perimetral con caseta y torniquete, estacionamiento, condensadoras del aire acondicionado, planta de emergencia y un parque con árboles.
 - **Ciclo de día y noche** (un día completo dura 25 min): de día sol, cielo azul y nubes; de noche cielo estrellado y luna low-poly, con postes y luces encendidas. El sol no atraviesa el techo: adentro alumbran las lámparas.
 - Vista isométrica o en primera persona (tecla `V`).
-- Salas de un centro de datos real: Recepción y oficina, NOC / SOC, MDF / Red, Sala fría (dos filas de racks con pasillo frío, piso técnico y aires de precisión) y Energía y respaldos (UPS y planta de emergencia).
+- Salas de un centro de datos real: Recepción, Oficina, NOC / SOC, MDF / Red, Sala fría (dos filas de racks con pasillo frío, piso técnico y aires de precisión) Respaldos y Energía (UPS y tablero de transferencia, con la planta de emergencia afuera).
 - Fichas «¿Sabías que?»: con `E` sobre cualquier equipo (rack, CRAC, UPS, torniquete…) aparece qué es, en corto y en detalle.
 - Lobby con código de sala, multijugador en tiempo real (WebSocket) y bots que completan la sala hasta 4.
 - 9 tareas: firewall, reiniciar servicio, cables por VLAN, ping/nslookup, respaldo, revisar phishing y 3 en una **terminal Linux** donde se escriben comandos (disco lleno con `journalctl`, minero de criptomonedas con `top`/`kill`, cron malicioso con `crontab`).
@@ -81,7 +81,7 @@ npm --prefix server test
 ```
 client/          Vite + Three.js
   src/scene/     Mapa, edificio, exterior, cielo, cámaras y carga de modelos
-  src/ui/        Bienvenida, lobby, HUD, tareas, reuniones, visita guiada y credencial
+  src/ui/        Bienvenida, lobby, HUD, tareas, reuniones, visita guiada y gafete
   src/data/      Textos de las fichas «¿Sabías que?» y paradas de la visita
   src/player/    Controles, robots y jugadores remotos
   src/net/       Cliente WebSocket

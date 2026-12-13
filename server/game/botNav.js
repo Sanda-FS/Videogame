@@ -9,7 +9,9 @@ export const NAV_ROOMS = {
   servidores: { x1: -5, x2: 5, z1: -10, z2: 0, center: { x: 0, z: -5 } },
   red: { x1: 5, x2: 15, z1: -10, z2: 0, center: { x: 10, z: -5 } },
   oficina: { x1: -15, x2: 0, z1: 0, z2: 10, center: { x: -3.5, z: 3 } },
+  recepcion: { x1: -15, x2: 0, z1: 10, z2: 16, center: { x: -7.5, z: 13 } },
   soc: { x1: 0, x2: 15, z1: 0, z2: 10, center: { x: 8, z: 5 } },
+  energia: { x1: -5, x2: 5, z1: -16, z2: -10, center: { x: 0, z: -13 } },
 };
 
 // Puertas: centro y normal (dirección de a → b).
@@ -20,6 +22,8 @@ const DOORS = [
   { a: 'respaldos', b: 'servidores', x: -5, z: -5, nx: 1, nz: 0 },
   { a: 'servidores', b: 'red', x: 5, z: -5, nx: 1, nz: 0 },
   { a: 'oficina', b: 'soc', x: 0, z: 5, nx: 1, nz: 0 },
+  { a: 'oficina', b: 'recepcion', x: -10, z: 10, nx: 0, nz: 1 },
+  { a: 'servidores', b: 'energia', x: 0, z: -10, nx: 0, nz: -1 },
 ];
 
 // Dónde se para un robot para usar cada consola (frente a ella).
@@ -30,7 +34,7 @@ export const STANDS = {
   T_FIREWALL: { x: 5.5, z: 1.5 },
   T_BACKUP: { x: -13.5, z: -5 },
   T_PHISH_CHECK: { x: -6, z: 1.5 },
-  'SRV-WEB': { x: 0, z: -8.3 },
+  'SRV-WEB': { x: 1.6, z: -8.3 },
   'SW-CORE': { x: 10, z: -8.3 },
   'SRV-BACKUP': { x: -10, z: -8.3 },
   'FW-01': { x: 13, z: 1.7 },
@@ -40,7 +44,7 @@ export const STANDS = {
   'CRAC-2': { x: 3.3, z: -8.3 },
   // Tareas de terminal: se hacen en el rack de su servidor
   T_DISK: { x: -10, z: -8.3 },
-  T_MINER: { x: 0, z: -8.3 },
+  T_MINER: { x: 1.6, z: -8.3 },
   T_CRON: { x: -13.3, z: 1.6 },
 };
 // Racks de la sala fría (filas A y B frente al pasillo frío, z = -5): se revisan desde el pasillo.
@@ -55,13 +59,13 @@ for (const [row, r] of Object.entries(RACK_ROWS)) {
 // Obstáculos que hay que rodear (cajas ya agrandadas con margen).
 const OBSTACLES = [
   { x1: -9.6, x2: -5.4, z1: 3.7, z2: 6.3 }, // mesa de juntas
+  { x1: -15, x2: -12.1, z1: 11.4, z2: 14.6 }, // mostrador de la recepción (y la recepcionista)
   { x1: -2.1, x2: 2.1, z1: -7.6, z2: -5.6 }, // fila A de racks (sala fría)
   { x1: -2.1, x2: 2.1, z1: -4.4, z2: -2.4 }, // fila B de racks
   { x1: -4.7, x2: -1.9, z1: -10, z2: -8.5 }, // CRAC-1
   { x1: 1.9, x2: 4.7, z1: -10, z2: -8.5 }, // CRAC-2
-  { x1: -8.3, x2: -5.7, z1: -10, z2: -8.6 }, // UPS
-  { x1: -13.7, x2: -12.3, z1: 7.0, z2: 9.6 }, // mostrador de recepción
-  { x1: -13.3, x2: -11.9, z1: -10, z2: -9.4 }, // tablero ATS (la planta de emergencia está afuera)
+  { x1: 0.9, x2: 3.1, z1: -16, z2: -14.8 }, // UPS (cuarto de energía)
+  { x1: -3.4, x2: -1.6, z1: -16, z2: -15.2 }, // tablero ATS (la planta de emergencia está afuera)
 ];
 
 export function navRoomAt(x, z) {

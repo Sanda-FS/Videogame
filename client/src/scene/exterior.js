@@ -88,23 +88,29 @@ export function buildExterior(scene) {
   };
   const CONCRETE = 0;
   const ASPHALT = -0.008;
-  // Banqueta alrededor del edificio (el piso del edificio llega a x = ±15, z = ±10)
-  slab(-16.2, -13.5, 10, 11.2, CONCRETE, C.concrete);
-  slab(-6.5, 16.2, 10, 11.2, CONCRETE, C.concrete);
-  slab(-16.2, 16.2, -11.2, -10, CONCRETE, C.concrete);
-  slab(-16.2, -15, -10, 10, CONCRETE, C.concrete);
+  // Banqueta alrededor del edificio: el cuerpo principal llega a x = ±15, z = ±10 y la recepción
+  // sale al frente (x -15 a 0, hasta z = 16; ver BUILDING en mapData.js)
+  slab(1.2, 16.2, 10, 11.2, CONCRETE, C.concrete);
+  slab(0, 1.2, 10, 17.2, CONCRETE, C.concrete); // lado este de la recepción
+  slab(-15, 0, 16, 17.2, CONCRETE, C.concrete); // fachada de la recepción
+  slab(-16.2, -5, -11.2, -10, CONCRETE, C.concrete); // atrás (el cuarto de energía sale de x -5 a 5)
+  slab(5, 16.2, -11.2, -10, CONCRETE, C.concrete);
+  slab(-6.2, -5, -16, -10, CONCRETE, C.concrete); // a los lados del cuarto de energía
+  slab(5, 6.2, -16, -10, CONCRETE, C.concrete);
+  slab(-16.2, -15, -10, 17.2, CONCRETE, C.concrete);
   slab(15, 16.2, -10, 10, CONCRETE, C.concrete);
-  // Plaza de la entrada y andador hasta el torniquete
-  slab(-13.5, -6.5, 10, 13, CONCRETE, C.concrete);
-  slab(-11.4, -8.6, 13, SITE.fenceZ + 0.1, CONCRETE, C.concrete);
+  // Plaza frente a la recepción y andador hasta el torniquete
+  slab(-14, -6, 17.2, 21, CONCRETE, C.concrete);
+  slab(-11.4, -8.6, 21, SITE.fenceZ + 0.1, CONCRETE, C.concrete);
   // Banquetas de la calle (la de este lado se corta en la entrada de autos)
-  slab(-80, -6, SITE.fenceZ + 0.1, SITE.streetZ1, CONCRETE, C.concrete);
-  slab(-2, 80, SITE.fenceZ + 0.1, SITE.streetZ1, CONCRETE, C.concrete);
+  slab(-80, 2, SITE.fenceZ + 0.1, SITE.streetZ1, CONCRETE, C.concrete);
+  slab(6, 80, SITE.fenceZ + 0.1, SITE.streetZ1, CONCRETE, C.concrete);
   slab(-80, 80, SITE.streetZ2, SITE.streetZ2 + 2, CONCRETE, C.concrete);
   // Calle, entrada de autos y estacionamiento
   slab(-80, 80, SITE.streetZ1, SITE.streetZ2, ASPHALT, C.asphalt);
-  slab(-6, -2, 19.5, SITE.streetZ1, ASPHALT, C.asphalt);
-  slab(-6, 14, 12.5, 19.5, ASPHALT, C.asphalt);
+  // Estacionamiento al este de la plaza (dos filas de cajones y un pasillo) y entrada de autos
+  slab(1.2, 14, 13, 25, ASPHALT, C.asphalt);
+  slab(2, 6, 25, SITE.streetZ1, ASPHALT, C.asphalt);
   // Andadores del parque
   slab(14, 21.4, 15.2, 16.8, CONCRETE, C.path);
   slab(16.2, 21.4, 5.2, 6.8, CONCRETE, C.path);
@@ -121,7 +127,8 @@ export function buildExterior(scene) {
     p.receiveShadow = true;
     group.add(p);
   };
-  for (let x = -0.8; x <= 13.7; x += 2.4) paint(x, 14.95, 0.1, 4.5, C.line); // cajones
+  for (let x = 2.8; x <= 12.5; x += 2.4) paint(x, 15.25, 0.1, 4.5, C.line); // cajones, fila de atrás
+  for (let x = 7.6; x <= 12.5; x += 2.4) paint(x, 22.75, 0.1, 4.5, C.line); // fila de enfrente (libre la entrada)
   for (let x = -78; x < 78; x += 4) paint(x + 1, (SITE.streetZ1 + SITE.streetZ2) / 2, 2, 0.14, C.yellow); // línea central
   for (let x = -11.25; x <= -8.7; x += 0.85) paint(x, (SITE.streetZ1 + SITE.streetZ2) / 2, 0.45, SITE.streetZ2 - SITE.streetZ1 - 0.4, C.line); // cebra
 
@@ -147,23 +154,23 @@ export function buildExterior(scene) {
   const F = SITE.fenceZ;
   fence(-30, F, BOOTH.x - BOOTH.w / 2, F);
   fence(BOOTH.x + BOOTH.w / 2, F, TURNSTILE_BLOCK.x - 0.55, F);
-  fence(TURNSTILE_BLOCK.x + 0.55, F, -6.6, F);
-  fence(-1.8, F, 32, F);
+  fence(TURNSTILE_BLOCK.x + 0.55, F, 1.4, F);
+  fence(6.6, F, 32, F);
   fence(SITE.minX, SITE.minZ, SITE.minX, F);
   fence(SITE.maxX, SITE.minZ, SITE.maxX, F);
   fence(SITE.minX, SITE.minZ, SITE.maxX, SITE.minZ);
   group.add(instanced(new THREE.BoxGeometry(0.035, 1.7, 0.035).translate(0, 0.85, 0), mat(C.fence), bars.map(([x, z]) => ({ x, z }))));
   group.add(instanced(new THREE.BoxGeometry(0.09, 1.9, 0.09).translate(0, 0.95, 0), mat(C.dark), posts.map(([x, z]) => ({ x, z }))));
   // Límites invisibles de la banqueta y la calle (no se puede salir del mapa)
-  solid(-30, 26.5, 0.4, 13);
-  solid(32, 26.5, 0.4, 13);
-  solid(1, 33, 62, 0.4);
+  solid(-30, F + 6.5, 0.4, 13);
+  solid(32, F + 6.5, 0.4, 13);
+  solid(1, F + 13, 62, 0.4);
 
   // Pluma de la entrada de autos: también tapa el paso a pie (los peatones van por el torniquete)
-  group.add(box(0.32, 1.05, 0.32, C.yellow, -6.4, 0.525, F));
-  group.add(box(0.1, 0.8, 0.1, C.dark, -1.95, 0.4, F));
-  for (let i = 0; i < 6; i++) group.add(box(0.72, 0.08, 0.08, i % 2 ? C.line : C.red, -6.2 + 0.36 + i * 0.72, 0.92, F));
-  solid(-4.2, F, 4.8, 0.3);
+  group.add(box(0.32, 1.05, 0.32, C.yellow, 1.6, 0.525, F));
+  group.add(box(0.1, 0.8, 0.1, C.dark, 6.05, 0.4, F));
+  for (let i = 0; i < 6; i++) group.add(box(0.72, 0.08, 0.08, i % 2 ? C.line : C.red, 1.8 + 0.36 + i * 0.72, 0.92, F));
+  solid(4, F, 4.8, 0.3);
 
   // ---------- Caseta de vigilancia (el guardia verifica tu cita y libera el torniquete) ----------
   const booth = new THREE.Group();
@@ -206,12 +213,12 @@ export function buildExterior(scene) {
   const text = labelPlane('CENTRO DE DATOS', 3.1, 0.42, null, '#ffffff', 'Visitas: regístrate en la caseta');
   text.position.set(0, 0.55, 0.186);
   monument.add(text);
-  monument.position.set(-18.5, 0, 21.55);
+  monument.position.set(-18.5, 0, F + 1.55);
   group.add(monument);
-  solid(-18.5, 21.55, 3.4, 0.4);
+  solid(-18.5, F + 1.55, 3.4, 0.4);
 
   // Cámaras de seguridad en las esquinas del edificio que dan a la calle
-  group.add(cctv(15.12, 2.3, 10.12, Math.PI / 4), cctv(-15.12, 2.3, 10.12, -Math.PI / 4));
+  group.add(cctv(15.12, 2.3, 10.12, Math.PI / 4), cctv(-15.12, 2.3, 16.12, -Math.PI / 4));
 
   // ---------- Condensadoras del aire de precisión (patio de equipos, lado este) ----------
   slab(16.6, 18.4, -8.2, -0.8, 0.06, C.concrete);
@@ -254,7 +261,7 @@ export function buildExterior(scene) {
   // Luz normal: CFE → transformador → tubo enterrado → tablero ATS (adentro) → UPS → racks.
   // Si se va la luz, el ATS cambia a la planta de emergencia (la planta está en world.js,
   // EQUIPMENT GEN-1, con su tanque de diésel aquí al lado).
-  slab(-15.6, -8.6, -14.5, -11.7, CONCRETE, C.concrete);
+  slab(-6, 6, -20.6, -16, CONCRETE, C.concrete);
   const tank = new THREE.Group();
   const shell = mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.7, 14), mat('#e9edf1'), 0, 0.58, 0);
   shell.rotation.x = Math.PI / 2;
@@ -264,10 +271,10 @@ export function buildExterior(scene) {
   diesel.position.set(0.425, 0.62, 0);
   diesel.rotation.y = Math.PI / 2;
   tank.add(diesel);
-  tank.position.set(-14.8, 0, -13.3);
+  tank.position.set(-5, 0, -18.6);
   group.add(tank);
-  solid(-14.8, -13.3, 0.9, 1.8);
-  group.add(tubePath([[-14.38, 0.25, -13.3], [-13.6, 0.25, -13.3]], 0.02, mat(C.dark))); // línea de combustible
+  solid(-5, -18.6, 0.9, 1.8);
+  group.add(tubePath([[-4.58, 0.25, -18.6], [-3.5, 0.25, -18.6]], 0.02, mat(C.dark))); // línea de combustible
 
   const trafo = new THREE.Group();
   trafo.add(box(1.3, 1.25, 1.1, '#6f9a78', 0, 0.625, 0));
@@ -276,23 +283,23 @@ export function buildExterior(scene) {
   const warn = labelPlane('ALTO VOLTAJE', 0.9, 0.16, '#ffb84d', '#1f2a37');
   warn.position.set(0, 0.95, 0.553);
   trafo.add(warn);
-  trafo.position.set(-9.8, 0, -13.2);
+  trafo.position.set(2.8, 0, -18.6);
   group.add(trafo);
-  solid(-9.8, -13.2, 1.4, 1.2);
+  solid(2.8, -18.6, 1.4, 1.2);
   interactables.push({ kind: 'equipment', id: 'TRAFO', roomId: null, object: trafo, label: 'Transformador (luz de la CFE)', reach: 0.8, info: 'transformador' });
 
   // Tubos (conduit) de la planta y del transformador hasta el tablero ATS
   const conduit = mat('#8d969f');
-  group.add(tubePath([[-12.95, 0.07, -12.85], [-12.95, 0.07, -9.95]], 0.06, conduit));
-  group.add(tubePath([[-9.8, 0.07, -12.6], [-9.8, 0.07, -11.5], [-12.3, 0.07, -11.5], [-12.3, 0.07, -9.95]], 0.06, conduit));
-  for (const [x, z] of [[-15.5, -11.8], [-8.7, -11.8], [-11.2, -11.8]]) group.add(mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.9, 8), mat(C.yellow), x, 0.45, z)); // postes de protección
+  group.add(tubePath([[-2.85, 0.07, -18.05], [-2.85, 0.07, -16.05]], 0.06, conduit));
+  group.add(tubePath([[2.8, 0.07, -18.0], [2.8, 0.07, -17.0], [-2.15, 0.07, -17.0], [-2.15, 0.07, -16.05]], 0.06, conduit));
+  for (const [x, z] of [[-5.9, -16.6], [5.9, -16.6], [-5.9, -20.4], [5.9, -20.4]]) group.add(mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.9, 8), mat(C.yellow), x, 0.45, z)); // postes de protección
 
   // ---------- Estacionamiento: algunos autos ----------
   const cars = [
-    { x: 0.4, color: '#5b8def', rot: 0 },
-    { x: 2.8, color: '#f4f1ea', rot: Math.PI },
-    { x: 7.6, color: '#e76f51', rot: 0 },
-    { x: 12.4, color: '#2a9d8f', rot: 0 },
+    { x: 4.0, z: 15.25, color: '#5b8def', rot: 0 },
+    { x: 6.4, z: 15.25, color: '#f4f1ea', rot: Math.PI },
+    { x: 11.2, z: 15.25, color: '#e76f51', rot: 0 },
+    { x: 8.8, z: 22.75, color: '#2a9d8f', rot: Math.PI },
   ];
   const carLights = {
     head: glow(new THREE.MeshStandardMaterial({ color: C.light, emissive: C.light }), 0.1, 1.4),
@@ -300,10 +307,10 @@ export function buildExterior(scene) {
   };
   for (const c of cars) {
     const car = buildCar(c.color, carLights);
-    car.position.set(c.x, 0, 14.95);
+    car.position.set(c.x, 0, c.z);
     car.rotation.y = c.rot;
     group.add(car);
-    solid(c.x, 14.95, 1.9, 4.2);
+    solid(c.x, c.z, 1.9, 4.2);
   }
 
   // ---------- Bancas y postes de luz ----------
@@ -314,7 +321,7 @@ export function buildExterior(scene) {
     group.add(bench);
     solid(20.75, z, 0.55, 1.6);
   }
-  const lamps = [[-11.75, 14.4], [-11.75, 17.6], [-8.25, 16.0], [-21, 22.2], [3, 22.2], [17, 22.2], [23.5, -12], [23.5, 0], [23.5, 12], [16.6, 9]];
+  const lamps = [[-13.6, 19.1], [-6.4, 19.1], [-11.75, 23], [-8.25, 25.5], [14.4, 19], [-21, 30.2], [8.5, 30.2], [17, 30.2], [23.5, -12], [23.5, 0], [23.5, 12], [16.6, 9]];
   const bulbMat = glow(new THREE.MeshStandardMaterial({ color: C.light, emissive: C.light }), 0.6, 3);
   for (const [x, z] of lamps) {
     group.add(buildLamp(x, z, bulbMat));
@@ -324,11 +331,11 @@ export function buildExterior(scene) {
   night.pools = lightPools(lamps.map(([x, z]) => ({ x: x + 0.2, z })));
   group.add(night.pools);
 
-  // ---------- Arbustos junto a la fachada sur y la plaza ----------
+  // ---------- Arbustos junto a la fachada sur y a la recepción ----------
   const bushes = [];
-  for (let x = -5.6; x <= 15.6; x += 1.5) bushes.push({ x, z: 11.85 });
-  for (let x = -16.2; x <= -14; x += 1.2) bushes.push({ x, z: 11.85 });
-  for (const z of [13.6, 15.2, 16.8, 18.4]) bushes.push({ x: -12.25, z }, { x: -7.75, z });
+  for (let x = 1.9; x <= 15.6; x += 1.5) bushes.push({ x, z: 11.85 });
+  for (const z of [18, 19.3, 20.6]) bushes.push({ x: -14.8, z }, { x: -5.2, z }); // a los lados de la plaza
+  for (const z of [22.5, 24.5, 26]) bushes.push({ x: -12.4, z }, { x: -7.6, z }); // a lo largo del andador
   const rnd = rng(7);
   const bushT = bushes.map((b, i) => ({ ...b, rotY: rnd() * 6, s: 0.8 + rnd() * 0.45, color: C.bush[i % C.bush.length] }));
   group.add(instanced(new THREE.IcosahedronGeometry(0.5, 0).scale(1, 0.72, 1).translate(0, 0.3, 0), mat('#ffffff'), bushT));
@@ -346,7 +353,7 @@ export function buildExterior(scene) {
   group.add(instanced(new THREE.ConeGeometry(0.95, 1.5, 7).translate(0, 1.3, 0), leafMat, pine));
   group.add(instanced(new THREE.ConeGeometry(0.68, 1.15, 7).translate(0, 2.1, 0), leafMat, pine));
   // Solo chocan los que están donde se puede caminar (dentro de la barda o junto a la calle)
-  for (const t of trees) if (t.z < 34) solid(t.x, t.z, 0.4 * t.s, 0.4 * t.s);
+  for (const t of trees) if (t.z < 42) solid(t.x, t.z, 0.4 * t.s, 0.4 * t.s);
 
   return { colliders, interactables, fpOnly, night };
 }
@@ -355,23 +362,25 @@ export function buildExterior(scene) {
 function scatterTrees(rand) {
   const keepOut = [
     [-17.6, 17.6, -12.6, 12.6], // edificio y su banqueta
-    [-12.8, -7.2, 12.4, 20.6], // plaza y andador
-    [-7, 15, 12, 23], // estacionamiento y entrada de autos
+    [-17.6, 2.4, 12, 18.8], // recepción y su banqueta
+    [-16, 1.2, 16, 28.6], // plaza, andador y jardín del frente
+    [0.5, 15, 12, 31], // estacionamiento y entrada de autos
     [16, 19.6, -9, 0.2], // condensadoras
-    [-16.8, -7.4, -15.6, -10.8], // patio de energía
+    [-7.4, 7.4, -17, -12], // cuarto de energía y su banqueta
+    [-7, 7, -21.6, -15.4], // patio de energía
     [13.6, 24, 4.4, 7.6], [13.6, 22, 14.4, 17.6], [20.4, 24, -17, 17.6], // andadores del parque
-    [-15.8, -10.6, 17.6, 21.6], // caseta
-    [-21, -16, 20, 23], // letrero
-    [-90, 90, 18.8, 33.6], // barda sur, banquetas y calle
+    [-15.8, -10.6, 25.6, 29.6], // caseta
+    [-21, -16, 28, 31], // letrero
+    [-90, 90, 26.8, 41.6], // barda sur, banquetas y calle
   ];
   const zones = [
-    { x1: -25, x2: 27, z1: -19, z2: 18.6, gap: 2.5, weight: 5 }, // dentro del predio
-    { x1: -45, x2: 45, z1: 34, z2: 52, gap: 3.2, weight: 3 }, // del otro lado de la calle
-    { x1: 29, x2: 50, z1: -35, z2: 18.6, gap: 3.4, weight: 2 }, // más allá de la barda este
-    { x1: -50, x2: -27, z1: -35, z2: 18.6, gap: 3.4, weight: 1 },
-    { x1: -27, x2: 29, z1: -40, z2: -21, gap: 3.4, weight: 1 },
+    { x1: -25, x2: 27, z1: -23, z2: 26.6, gap: 2.5, weight: 5 }, // dentro del predio
+    { x1: -45, x2: 45, z1: 42, z2: 60, gap: 3.2, weight: 3 }, // del otro lado de la calle
+    { x1: 29, x2: 50, z1: -35, z2: 26.6, gap: 3.4, weight: 2 }, // más allá de la barda este
+    { x1: -50, x2: -27, z1: -35, z2: 26.6, gap: 3.4, weight: 1 },
+    { x1: -27, x2: 29, z1: -44, z2: SITE.minZ - 1, gap: 3.4, weight: 1 }, // más allá de la barda norte
   ];
-  const fenceLines = (x, z) => Math.abs(x + 26) < 1 || Math.abs(x - 28) < 1 || Math.abs(z + 20) < 1;
+  const fenceLines = (x, z) => Math.abs(x - SITE.minX) < 1 || Math.abs(x - SITE.maxX) < 1 || Math.abs(z - SITE.minZ) < 1;
   const trees = [];
   for (const zone of zones) {
     const tries = zone.weight * 260;

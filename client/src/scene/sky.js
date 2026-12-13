@@ -199,13 +199,14 @@ export function createSky(scene, { lights, night, pixelRatio = 1 }) {
 
   // ---------- Luces del edificio: se prenden al anochecer ----------
   const interior = [];
-  for (const x of [-10, 0, 10]) {
-    for (const z of [-5, 5]) {
-      const l = new THREE.PointLight('#fff4e6', INTERIOR_DAY, 15, 1.2);
-      l.position.set(x, WALL_H + 0.1, z);
-      interior.push(l);
-      scene.add(l);
-    }
+  const spots = [];
+  for (const x of [-10, 0, 10]) for (const z of [-5, 5]) spots.push([x, z]);
+  spots.push([-7.5, 13], [0, -13]); // recepción y energía
+  for (const [x, z] of spots) {
+    const l = new THREE.PointLight('#fff4e6', INTERIOR_DAY, 15, 1.2);
+    l.position.set(x, WALL_H + 0.1, z);
+    interior.push(l);
+    scene.add(l);
   }
 
   for (const c of clouds) c.grow = THREE.MathUtils.smoothstep(baseCover - c.threshold, 0, 0.12);

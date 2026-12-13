@@ -55,10 +55,11 @@
 
       <div id="banner" class="hidden" role="status"></div>
 
-      <div id="badge" class="hidden" aria-label="Tu credencial de visitante">
+      <div id="badge" class="hidden" aria-label="Tu gafete de visitante">
         <div class="badge-card">
           <img id="badge-photo" alt="Foto de tu robot" />
           <div id="badge-name"></div>
+          <div id="badge-reason"></div>
         </div>
         <div id="badge-status" class="hud-chip" role="status"></div>
       </div>
@@ -153,17 +154,24 @@
 
     <div id="register" class="overlay hidden">
       <form class="card register-card" autocomplete="off" role="dialog" aria-modal="true" aria-labelledby="register-title">
-        <div class="info-kicker">Recepción · registro de visitantes</div>
-        <h2 id="register-title">Regístrate para entrar</h2>
-        <p class="subtitle">Todo el que entra queda en la bitácora: quién es, a qué viene y a qué hora.</p>
+        <div class="info-kicker">Caseta de vigilancia · registro de visitantes</div>
+        <h2 id="register-title">Muestra tu identificación</h2>
+        <p class="subtitle">El guardia te anota en la bitácora (quién eres, a qué vienes y a qué hora) y te da un gafete de visitante. Tu identificación se queda en la caseta hasta que salgas.</p>
         <div class="register-row">
           <figure class="register-photo">
-            <img id="register-photo" alt="Foto de tu robot para la credencial" />
-            <figcaption>Foto para tu credencial</figcaption>
+            <img id="register-photo" alt="Foto de tu robot para el gafete" />
+            <figcaption>Foto para tu gafete</figcaption>
           </figure>
           <div class="register-fields">
             <label for="register-name">Nombre</label>
             <input id="register-name" maxlength="20" required />
+            <label for="register-id">Identificación que entregas</label>
+            <select id="register-id">
+              <option>Credencial escolar</option>
+              <option>INE</option>
+              <option>Pasaporte</option>
+              <option>Licencia de conducir</option>
+            </select>
             <label for="register-reason">Motivo de la visita</label>
             <select id="register-reason">
               <option>Recorrido educativo</option>
@@ -174,8 +182,16 @@
           </div>
         </div>
         <label class="register-check"><input type="checkbox" id="register-rules" required /> Seguiré a mi guía y no tocaré los equipos sin permiso.</label>
-        <button type="submit" class="primary">Registrarme y recibir mi credencial</button>
+        <button type="submit" class="primary">Entregar mi identificación y recibir el gafete</button>
       </form>
+    </div>
+
+    <div id="checkin" class="overlay hidden">
+      <div class="card checkin-card" role="dialog" aria-modal="true" aria-labelledby="checkin-line">
+        <div class="info-kicker">Recepción · revisión de visitantes</div>
+        <p id="checkin-line" class="checkin-line" aria-live="polite"></p>
+        <div id="checkin-actions" class="checkin-actions"></div>
+      </div>
     </div>
 
     <div id="gameover" class="overlay hidden">
