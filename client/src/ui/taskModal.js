@@ -144,7 +144,7 @@ export function createTaskModal() {
       btns.forEach((b) => (b.disabled = false));
     };
     current.onFail = restart; // si el orden estaba mal, se empieza de nuevo
-    body.append(el('div', { className: 'options' }, ...btns), list, button('Empezar de nuevo', restart));
+    body.append(el('div', { className: 'options' }, ...btns), list, restartControl(restart));
   }
 
   // T_VAULT (rotar): elegir la credencial con alerta y luego los pasos en orden.
@@ -200,27 +200,32 @@ export function createTaskModal() {
         el('tbody', {}, ...rows),
       ),
       stepsBox,
-      button('Empezar de nuevo', restart),
+      restartControl(restart),
     );
     draw();
   }
 
   // T_VAULT (permisos): revocar el acceso que sobra.
   function renderGrants(data) {
-    const rows = data.grants.map((g) =>
-      el('tr', {},
+    const revokeButtons = [];
+    const rows = data.grants.map((g) => {
+      const revoke = button('Revocar', () => answer(g.id));
+      revokeButtons.push(revoke);
+      return el('tr', {},
         el('td', {}, el('strong', { className: 'mono', textContent: g.who }), el('div', { className: 'muted', textContent: g.type })),
         el('td', { textContent: g.resource }),
         el('td', { textContent: g.perm }),
         el('td', { className: 'muted', textContent: g.note }),
-        el('td', {}, button('Revocar', () => answer(g.id))),
-      ),
-    );
+        el('td', {}, revoke),
+      );
+    });
+    const restart = () => revokeButtons.forEach((b) => (b.disabled = false));
     body.append(
       el('table', { className: 'fw-table vault-table' },
         el('thead', {}, el('tr', {}, ...['Cuenta', 'Recurso', 'Permiso', 'Uso', ''].map((h) => el('th', { textContent: h })))),
         el('tbody', {}, ...rows),
       ),
+      restartControl(restart),
     );
   }
 
@@ -402,6 +407,15 @@ export function createTaskModal() {
     if (!current) return;
     setBusy(true);
     current.onAnswer(value);
+  }
+
+  function restartControl(restart) {
+    return button('Empezar de nuevo', () => {
+      setBusy(false);
+      restart();
+      feedback.textContent = '';
+      feedback.className = 'hidden';
+    });
   }
 
   function showResult(ok, reason, { hold = false, okText = '✔ ¡Tarea completada!' } = {}) {
