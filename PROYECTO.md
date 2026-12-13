@@ -302,6 +302,8 @@ intruso-en-la-red/
 
 ## 6. Plan de trabajo
 
+Actualizar este apartado.
+
 ### Viernes 11 (noche)
 - [ ] Cuenta de AWS lista: alerta de presupuesto de $5, Free Tier y créditos revisados, acceso a Bedrock probado en us-east-1.
 - [ ] Repo en GitHub creado (público) con primer commit de este documento.
