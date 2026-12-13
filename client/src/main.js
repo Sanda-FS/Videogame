@@ -630,6 +630,7 @@ function tick(now) {
   updateRogueDevice(sNow);
   drawNoc(sNow);
   updateWallFade(dt);
+  updateRoomFog(dt);
   layoutNameTags(dt);
   updateHud(sNow);
 
@@ -700,6 +701,28 @@ const FADE_FRONT = 0.25; // solo se desvanece lo que está al menos así de cerc
 const fadePoint = new THREE.Vector3();
 const toCamera = new THREE.Vector3();
 const bufferSize = new THREE.Vector2();
+
+// Techos grises: en la vista de arriba, durante la partida, solo se ve tu cuarto. Los demás
+// quedan bajo un techo gris semitransparente (se ven los muebles, no quién está). Los
+// expulsados ven todo. En primera persona no cambia nada.
+const FOG_OPACITY = 0.62;
+function updateRoomFog(dt) {
+  const player = state.player;
+  const active = !!player && view === 'iso' && state.status === 'playing' && state.alive && !cinematics.inWorld;
+  const mine = active ? roomAt(player.root.position.x, player.root.position.z)?.id ?? null : null;
+  const k = Math.min(1, dt * 6);
+  for (const c of world.roomCovers) {
+    const target = active && c.id !== mine ? FOG_OPACITY : 0;
+    c.opacity += (target - c.opacity) * k;
+    if (Math.abs(target - c.opacity) < 0.01) c.opacity = target;
+    c.mesh.material.opacity = c.opacity;
+    c.mesh.visible = c.opacity > 0;
+  }
+  for (const r of remotes.robots()) {
+    const room = active ? roomAt(r.root.position.x, r.root.position.z)?.id ?? null : null;
+    r.root.visible = r.alive && (!active || room === mine);
+  }
+}
 
 function updateWallFade(dt) {
   const amount = wallFade.amount;

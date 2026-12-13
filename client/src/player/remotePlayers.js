@@ -96,6 +96,10 @@ export function createRemotePlayers(scene, template) {
         yield { id, position: e.robot.root.position, frozen: e.frozenUntil > serverNow, alive: e.alive };
       }
     },
+    // Para ocultar a los robots de otros cuartos (techos grises de la vista de arriba)
+    *robots() {
+      for (const [id, e] of players) yield { id, root: e.robot.root, alive: e.alive };
+    },
     *positions() {
       for (const e of players.values()) if (e.alive) yield e.robot.root.position;
     },

@@ -249,8 +249,26 @@ export function buildWorld(scene, assets) {
     for (const d of doors) if (d.badge) d.locked = false;
   };
 
+  // ---------- Techos grises (vista de arriba, en partida) ----------
+  // Como en los juegos de este tipo: los cuartos donde no estás se ven grises y no se ve quién
+  // está adentro. Cada techo es un plano a la altura de los muros; main.js sube o baja su
+  // opacidad (updateRoomFog). Llevan el mismo hueco que las paredes alrededor de tu robot.
+  const roomCovers = ROOMS.map((room) => {
+    const material = new THREE.MeshBasicMaterial({ color: '#6b7685', transparent: true, opacity: 0, depthWrite: false });
+    addFade(material);
+    material.depthWrite = false;
+    const cover = new THREE.Mesh(new THREE.PlaneGeometry(room.x2 - room.x1, room.z2 - room.z1), material);
+    cover.rotation.x = -Math.PI / 2;
+    cover.position.set((room.x1 + room.x2) / 2, WALL_H + 0.02, (room.z1 + room.z2) / 2);
+    cover.renderOrder = 3; // después de las paredes
+    cover.raycast = noRaycast;
+    cover.visible = false;
+    scene.add(cover);
+    return { id: room.id, mesh: cover, opacity: 0 };
+  });
+
   return {
-    walls, doors, interactables, colliders, racks, turnstile, openEntrance, openTurnstile, lockInteriorDoors, unlockBadgeDoors,
+    walls, doors, interactables, colliders, racks, turnstile, openEntrance, openTurnstile, lockInteriorDoors, unlockBadgeDoors, roomCovers,
     fpOnly: [...exterior.fpOnly, buildOverhead(scene)],
     night: exterior.night, // lo que se prende de noche (sky.js)
     noc: { canvas: nocCanvas, ctx: nocCanvas.getContext('2d'), texture: nocTexture },
