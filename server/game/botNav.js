@@ -82,6 +82,10 @@ const OBSTACLES = [
   { x1: 13.95, x2: 15, z1: 0, z2: 1.1 }, // planta noreste del SOC
   { x1: 13.95, x2: 15, z1: 8.9, z2: 10 }, // planta sureste del SOC
   { x1: 14.3, x2: 15, z1: 4.6, z2: 5.4 }, // garrafón del SOC
+  { x1: 6.9, x2: 9.95, z1: -7.65, z2: -5.08 }, // fila de racks de red y la losa levantada (MDF / Red)
+  { x1: 13.95, x2: 15, z1: -7.45, z2: -6.35 }, // carrete de fibra
+  { x1: 13.95, x2: 15, z1: -4.6, z2: -2.6 }, // mesa de trabajo de red
+  { x1: 5, x2: 5.75, z1: -2.2, z2: -0.8 }, // estante de repuestos
   { x1: 0.9, x2: 3.1, z1: -16, z2: -14.8 }, // UPS (cuarto de energía)
   { x1: -3.4, x2: -1.6, z1: -16, z2: -15.2 }, // tablero ATS (la planta de emergencia está afuera)
   { x1: 6.9, x2: 9.9, z1: -16, z2: -14.9 }, // pared de cajas fuertes (bóveda)

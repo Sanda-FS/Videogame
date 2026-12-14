@@ -3,7 +3,7 @@ import {
   ROOMS, PROPS, WALL_H, WALL_T, BOUNDS, BUILDING, insideBuilding, MEETING_TABLE, DOOR_OPENING,
   wallBoxes, wallTiles, wallJoints, footprint,
   EQUIPMENT, RACKS, COLD_AISLE, NOC_SCREEN, ENTRANCE, ENTRANCE_BLOCK, TURNSTILE_BLOCK, LOBBY, OFFICE,
-  COLD_DOORS, COLD_ROOF, SALA_FRIA, SOC,
+  COLD_DOORS, COLD_ROOF, SALA_FRIA, SOC, RED,
 } from './mapData.js';
 import { cloneWithOwnMaterials, findMaterial, instanceModel } from './assets.js';
 import { buildExterior } from './exterior.js';
@@ -248,6 +248,7 @@ export function buildWorld(scene, assets) {
     ...OFFICE.map((f) => ({ ...f, room: 'oficina' })),
     ...SALA_FRIA.map((f) => ({ room: 'servidores', ...f })),
     ...SOC.map((f) => ({ ...f, room: 'soc' })),
+    ...RED.map((f) => ({ ...f, room: 'red' })),
   ];
   for (const f of decor) {
     if (!assets[f.model]) continue; // decoración opcional
@@ -474,6 +475,9 @@ const INFO_LABEL = {
   consola_noc: 'Consola del NOC', telefono_rojo: 'Teléfono rojo', mapa_ataques: 'Mapa de ataques',
   torreta: 'Torreta de alerta', dias_sin_incidentes: 'Días sin incidentes', relojes: 'Relojes de zonas horarias',
   pizarron_incidentes: 'Pizarrón de incidentes', runbooks: 'Estante de manuales (runbooks)', jefe_turno: 'Puesto del jefe de turno',
+  patch_panel: 'Rack de red y patch panels', piso_cables: 'Cables bajo el piso', diagrama_red: 'Diagrama de la red',
+  mapa_puertos: 'Mapa de puertos', proveedores: 'Entrada de los proveedores', fibra: 'Carrete de fibra óptica',
+  mesa_red: 'Mesa de trabajo de red', etiquetas: 'Etiquetadora', repuestos: 'Estante de repuestos',
 };
 
 // Caja provisional para un equipo cuyo modelo todavía no existe.

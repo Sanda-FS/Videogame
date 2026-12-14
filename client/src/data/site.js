@@ -225,6 +225,60 @@ export const INFO = {
     detail:
       'En un NOC 24/7 hay tres o cuatro turnos al día. El jefe de turno reparte el trabajo, vigila que ninguna alerta quede sin dueño y decide cuándo escalar. Al cambiar de turno hay una entrega: qué pasó, qué sigue abierto y qué hay que vigilar. Sin esa entrega, los problemas se pierden entre un equipo y otro.',
   },
+  patch_panel: {
+    title: 'Rack de red y patch panels',
+    short: 'Cada cable del edificio termina en un puerto numerado del patch panel; un cable corto lo une al switch.',
+    detail:
+      'El patch panel es como un tablero de enchufes fijo: los cables largos que recorren el edificio llegan ahí y no se vuelven a mover. Para cambiar qué equipo va a qué switch solo se cambia un cable corto (patch cord). Los colores ayudan a no equivocarse (por ejemplo azul para usuarios, amarillo para servidores) y los organizadores de los lados evitan una maraña de cables.',
+  },
+  piso_cables: {
+    title: 'Cables bajo el piso',
+    short: 'Una losa levantada: por debajo viajan los cables de datos hasta cada rack.',
+    detail:
+      'Los cables pueden ir debajo del piso técnico o arriba, en charolas colgadas del techo. Lo importante es separarlos de los cables de energía (para evitar interferencia) y no tapar el paso del aire frío. Cuando se levanta una losa se pone un cono: un hueco de 60 cm es un accidente esperando a pasar.',
+  },
+  diagrama_red: {
+    title: 'Diagrama de la red',
+    short: 'El mapa de cómo se conecta todo: internet, firewall, switches y servidores.',
+    detail:
+      'Sin diagrama nadie sabe qué depende de qué. Aquí se ve que todo lo que llega de internet pasa por el firewall FW-01 antes del switch central SW-CORE, y de ahí a cada zona. Separar la red en zonas (segmentación) hace que, si un atacante entra por la oficina, no llegue directo a la bóveda. El diagrama se actualiza con cada cambio.',
+  },
+  mapa_puertos: {
+    title: 'Mapa de puertos',
+    short: 'La tabla que dice qué puerto va a qué equipo y en qué VLAN.',
+    detail:
+      'Cuando algo falla a las 3 de la mañana nadie quiere seguir cables con la mano. El mapa de puertos y las etiquetas dicen al instante: puerto 12 → SRV-WEB, VLAN de servidores. Un puerto con algo conectado que no aparece en el mapa es sospechoso: puede ser un equipo que alguien metió sin permiso.',
+  },
+  proveedores: {
+    title: 'Entrada de los proveedores de internet',
+    short: 'Aquí llega la fibra de dos proveedores distintos, por dos rutas distintas.',
+    detail:
+      'Con un solo proveedor, una excavadora que rompa una fibra en la calle deja a toda la empresa sin internet. Por eso se contratan dos (redundancia) y se pide que su fibra entre al edificio por lados distintos. El router de borde usa los dos y, si uno se cae, manda todo por el otro.',
+  },
+  fibra: {
+    title: 'Fibra óptica',
+    short: 'Un hilo de vidrio del grosor de un cabello que lleva los datos con luz.',
+    detail:
+      'La fibra lleva datos por kilómetros sin perder señal y no le afecta la interferencia eléctrica. Pero es vidrio: si se dobla demasiado se rompe o pierde luz, por eso tiene un radio mínimo de curvatura («NO DOBLAR»). Las puntas se limpian antes de conectar: una mota de polvo puede tirar el enlace.',
+  },
+  mesa_red: {
+    title: 'Mesa de trabajo de red',
+    short: 'Aquí se arman y prueban los cables: ponchadora, probador y conectores.',
+    detail:
+      'Un cable de red se arma cortándolo a la medida, acomodando sus 8 hilos de colores en orden (norma T568B) y apretando el conector RJ45 con la ponchadora. Antes de instalarlo se revisa con el probador para ver que lleguen los 8 hilos. Un cable mal ponchado puede funcionar a medias y causar fallas raras que tardan horas en encontrarse.',
+  },
+  etiquetas: {
+    title: 'Etiquetadora',
+    short: 'Cada cable lleva una etiqueta en las dos puntas.',
+    detail:
+      'Sin etiquetas, desconectar un cable es adivinar, y adivinar en un centro de datos puede tumbar un servicio. La etiqueta dice de dónde viene y a dónde va (por ejemplo «R2-PP1-07 → SW-CORE-12»). Es la misma idea que los logs: dejar registro para que cualquiera entienda qué está pasando.',
+  },
+  repuestos: {
+    title: 'Estante de repuestos',
+    short: 'Piezas listas para cambiar en minutos: SFP, cables, fuentes de poder y discos.',
+    detail:
+      'Esperar días a que llegue una pieza significa días con un servicio caído o sin redundancia, así que se guardan repuestos de lo que más falla. Un SFP es el módulo pequeño que se enchufa al switch para conectar fibra. Los discos viejos se borran o se destruyen antes de tirarlos: pueden tener datos de la empresa.',
+  },
   terminal: {
     title: 'Consola de administración',
     short: 'Desde aquí los administradores entran a los servidores Linux por SSH.',

@@ -21,6 +21,9 @@ const OPTIONAL = [
   // NOC / SOC (build_soc.py)
   'consola_noc', 'relojes', 'pantalla_mapa', 'pantalla_graficas', 'dias_sin_incidentes', 'torreta',
   'pizarron_incidentes', 'telefono_rojo', 'estante_manuales', 'jefe_turno',
+  // MDF / Red (build_red.py)
+  'rack_red', 'piso_levantado', 'diagrama_red', 'mapa_puertos', 'entrada_proveedores', 'carrete_fibra',
+  'mesa_trabajo_red', 'etiquetadora', 'estante_repuestos',
 ];
 
 export async function loadAssets(base = '/models/') {

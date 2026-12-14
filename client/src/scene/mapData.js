@@ -188,6 +188,23 @@ export const SOC = [
   { model: 'garrafon', x: 14.7,  z: 5.0,  rotY: -Math.PI / 2, w: 0.34, d: 0.34, collide: true },
 ];
 
+// MDF / Red (build_red.py): fila de racks de red con su losa levantada, diagrama de la red, mapa de puertos,
+// llegada de los dos proveedores, carrete de fibra, mesa de trabajo con etiquetadora y estante de repuestos.
+const W_RED_OESTE = 5.105;  // cara interior de la pared x = 5
+const W_RED_NORTE = -9.895; // cara interior de la pared z = -10
+const W_RED_ESTE = 14.895;  // cara interior de la pared x = 15
+export const RED = [
+  ...[7.6, 8.4, 9.2].map((x, i) => ({ model: 'rack_red', x, z: -6.95, rotY: 0, w: 0.8, d: 0.8, collide: true, ...(i === 1 ? { info: 'patch_panel' } : {}) })),
+  { model: 'piso_levantado', x: 8.4, z: -5.9, rotY: 0, w: 1.0, d: 1.0, collide: true, info: 'piso_cables' },
+  { model: 'diagrama_red',   x: W_RED_OESTE, z: -7.9, y: 0.85, rotY: Math.PI / 2, w: 3.0, d: 0.3, info: 'diagrama_red' },
+  { model: 'mapa_puertos',   x: 13.9, z: W_RED_NORTE, y: 1.15, rotY: 0, w: 1.0, d: 0.3, info: 'mapa_puertos' },
+  { model: 'entrada_proveedores', x: W_RED_ESTE, z: -8.6, y: 0.85, rotY: -Math.PI / 2, w: 1.1, d: 0.3, info: 'proveedores' },
+  { model: 'carrete_fibra',  x: 14.5, z: -6.9, rotY: -Math.PI / 2, w: 0.5, d: 0.7, collide: true, info: 'fibra' },
+  { model: 'mesa_trabajo_red', x: 14.52, z: -3.6, rotY: -Math.PI / 2, w: 1.6, d: 0.7, collide: true, info: 'mesa_red' },
+  { model: 'etiquetadora',   x: 14.3, z: -3.6, y: 0.75, rotY: -Math.PI / 2 + 0.3, w: 0.5, d: 0.5, info: 'etiquetas' },
+  { model: 'estante_repuestos', x: 5.32, z: -1.5, rotY: Math.PI / 2, w: 1.0, d: 0.4, collide: true, info: 'repuestos' },
+];
+
 // Pantalla del NOC (en la pared norte del NOC).
 export const NOC_SCREEN = { x: 2.6, z: 0.12, y: 1.55, w: 2.6, h: 1.3 };
 // Puerta principal (fachada de la recepción): cerrada en las partidas (ENTRANCE_BLOCK tapa el
