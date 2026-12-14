@@ -3,6 +3,7 @@ import {
   ROOMS, PROPS, WALL_H, WALL_T, BOUNDS, BUILDING, insideBuilding, MEETING_TABLE, DOOR_OPENING,
   wallBoxes, wallTiles, wallJoints, footprint,
   EQUIPMENT, RACKS, COLD_AISLE, NOC_SCREEN, ENTRANCE, ENTRANCE_BLOCK, TURNSTILE_BLOCK, LOBBY, OFFICE,
+  COLD_DOORS, COLD_ROOF, SALA_FRIA,
 } from './mapData.js';
 import { cloneWithOwnMaterials, findMaterial, instanceModel } from './assets.js';
 import { buildExterior } from './exterior.js';
@@ -195,6 +196,34 @@ export function buildWorld(scene, assets) {
   aisleLabel.scale.setScalar(0.35);
   aisleLabel.position.set(0, 0.02, (COLD_AISLE.z1 + COLD_AISLE.z2) / 2);
   scene.add(aisleLabel);
+  // Contención del pasillo frío: techo y puertas corredizas de vidrio (contencion_*.glb, opcionales).
+  // Las puertas abren solas igual que las del edificio; `aisle` = no se bloquean en la Visita.
+  if (assets.contencion_techo) {
+    const roof = assets.contencion_techo.clone(true);
+    roof.position.set(COLD_ROOF.x, COLD_ROOF.y, COLD_ROOF.z);
+    prepareGlass(roof);
+    scene.add(roof);
+  }
+  if (assets.contencion_puerta) {
+    for (const [i, c] of COLD_DOORS.entries()) {
+      const piece = cloneWithOwnMaterials(assets.contencion_puerta);
+      piece.position.set(c.x, 0, c.z);
+      piece.rotation.y = c.rotY;
+      prepareGlass(piece);
+      scene.add(piece);
+      const left = piece.getObjectByName('Door_L');
+      const right = piece.getObjectByName('Door_R');
+      doors.push({
+        x: c.x, z: c.z, left, right,
+        baseL: left?.position.x ?? -0.54,
+        baseR: right?.position.x ?? 0.54,
+        slide: 1.0, // cada hoja (1.07 m) corre por fuera, junto al costado del rack
+        swing: false, rotY: c.rotY, open: 0, near: false, aisle: true,
+      });
+      // ficha en la puerta oeste (la que se ve de frente al entrar desde la oficina)
+      if (i === 0) interactables.push({ kind: 'equipment', id: 'contencion', roomId: 'servidores', object: piece, label: INFO_LABEL.contencion, reach: 0.9, info: 'contencion' });
+    }
+  }
 
   // ---------- Equipos del site (modelo o caja provisional) ----------
   let turnstile = null;
@@ -211,7 +240,7 @@ export function buildWorld(scene, assets) {
   }
 
   // ---------- Decoración: sala de espera del lobby y Oficina (café, escritorios, cuadros, plantas) ----------
-  for (const f of [...LOBBY.map((f) => ({ ...f, room: 'recepcion' })), ...OFFICE.map((f) => ({ ...f, room: 'oficina' }))]) {
+  for (const f of [...LOBBY.map((f) => ({ ...f, room: 'recepcion' })), ...OFFICE.map((f) => ({ ...f, room: 'oficina' })), ...SALA_FRIA.map((f) => ({ room: 'servidores', ...f }))]) {
     if (!assets[f.model]) continue; // decoración opcional
     const obj = assets[f.model].clone(true);
     obj.position.set(f.x, f.y ?? 0, f.z);
@@ -252,7 +281,7 @@ export function buildWorld(scene, assets) {
   const badgeBlocks = new Map();
   const lockInteriorDoors = () => {
     for (const d of doors) {
-      if (d.entrance || d.locked) continue;
+      if (d.entrance || d.locked || d.aisle) continue;
       d.locked = true;
       d.badge = true;
       d.vault = Math.hypot(d.x - 12, d.z - -10) < 0.5;
@@ -392,6 +421,20 @@ function prepareFade(piece) {
   }
 }
 
+// Vidrio de un mueble suelto (contención del pasillo frío): no escribe profundidad, se dibuja
+// después de lo opaco, no da sombra y no cuenta para los rayos.
+function prepareGlass(piece) {
+  piece.traverse((o) => {
+    if (!o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    if (!mats.some((m) => m.name === 'WindowGlass')) return;
+    for (const m of mats) m.depthWrite = false;
+    o.renderOrder = 3;
+    o.castShadow = false;
+    o.raycast = noRaycast;
+  });
+}
+
 // Rótulos de cuarto que no van en el lugar de siempre (z1 + 2.6). En la sala fría ese lugar
 // queda debajo de la fila A de racks: el rótulo va entre la fila B y la pared sur, sobre la
 // franja de losas lisas del piso técnico y lo bastante lejos de la pared para verse en iso.
@@ -404,6 +447,8 @@ const INFO_LABEL = {
   recepcion: 'Recepción', torniquete: 'Torniquete de acceso', ats: 'Tablero de transferencia (ATS)',
   lector: 'Lector de gafete de la bóveda', sala_espera: 'Sala de espera',
   cafeteria: 'Rincón del café', tablero_phishing: 'Tablero anti-phishing',
+  contencion: 'Contención del pasillo frío', supresion: 'Sistema contra incendios',
+  crash_cart: 'Carrito de emergencia', sensor_ambiental: 'Sensor de temperatura y humedad',
 };
 
 // Caja provisional para un equipo cuyo modelo todavía no existe.

@@ -68,6 +68,30 @@ export const INFO = {
     detail:
       'Debajo del piso técnico viaja el aire frío que empuja el aire de precisión, además de bandejas de cables eléctricos y de datos. Las losas perforadas se colocan solo en el pasillo frío, justo frente a los servidores que necesitan enfriarse.',
   },
+  contencion: {
+    title: 'Contención del pasillo frío',
+    short: 'Puertas y techo de vidrio encierran el pasillo frío: el aire helado no se escapa ni se mezcla con el caliente.',
+    detail:
+      'Sin contención, parte del aire frío pasa por encima de los racks y se revuelve con el aire caliente de atrás: el aire acondicionado trabaja de más y algunos servidores se calientan. Al cerrar el pasillo con puertas corredizas y un techo de vidrio o acrílico, todo el frío entra por el frente de los equipos. Es de las formas más baratas de ahorrar energía en un centro de datos. Las puertas se cierran solas: dejarlas abiertas es el error más común.',
+  },
+  supresion: {
+    title: 'Sistema contra incendios con agente limpio',
+    short: 'Aquí no hay aspersores de agua: si hay fuego, estos tanques llenan el cuarto con un gas que lo apaga sin dañar los equipos.',
+    detail:
+      'El agua apagaría el fuego, pero también destruiría los servidores. Por eso las salas de equipo usan un agente limpio (como FM-200 o Novec 1230) o gas inerte: en segundos baja el calor o el oxígeno lo justo para apagar el fuego, no deja residuos y no conduce electricidad. Antes de disparar suena una alarma y hay unos segundos para salir; el botón amarillo del tablero la detiene si es falsa alarma. Detectores de humo muy sensibles en el techo y bajo el piso técnico avisan mucho antes de que haya llamas.',
+  },
+  crash_cart: {
+    title: 'Carrito de emergencia (crash cart)',
+    short: 'Monitor, teclado y cables sobre ruedas: se lleva hasta un servidor que ya no responde por la red.',
+    detail:
+      'Los servidores de un rack no tienen pantalla ni teclado. Normalmente se administran a distancia (SSH, consola remota), pero si uno se cuelga o pierde la red, un técnico empuja este carrito hasta el rack, conecta el monitor y el teclado directo al servidor y ve qué pasó. Lleva también cables de repuesto, etiquetas y herramientas.',
+  },
+  sensor_ambiental: {
+    title: 'Sensor de temperatura y humedad',
+    short: 'La sala se mantiene cerca de 22 °C y 45 % de humedad. Si algo se sale de rango, suena una alerta.',
+    detail:
+      'Los equipos aguantan bien entre 18 y 27 °C. La humedad también importa: muy seca provoca chispas de estática que dañan componentes y muy húmeda condensa agua. Hay sensores repartidos por toda la sala (en el frente de los racks, en los pasillos y bajo el piso) y sus lecturas llegan al NOC: así se detecta un aire acondicionado que falla antes de que los servidores se calienten.',
+  },
   crac: {
     title: 'Aire de precisión (CRAC)',
     short: 'Mantiene la sala entre 18 y 27 °C y controla la humedad, las 24 horas.',

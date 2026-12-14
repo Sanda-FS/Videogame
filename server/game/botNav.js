@@ -73,6 +73,8 @@ const OBSTACLES = [
   { x1: -2.1, x2: 2.1, z1: -4.4, z2: -2.4 }, // fila B de racks
   { x1: -4.7, x2: -1.9, z1: -10, z2: -8.5 }, // CRAC-1
   { x1: 1.9, x2: 4.7, z1: -10, z2: -8.5 }, // CRAC-2
+  { x1: -5, x2: -4.1, z1: -9.3, z2: -7.5 }, // tanques contra incendios (SALA_FRIA)
+  { x1: 4.0, x2: 5, z1: -3.0, z2: -1.6 }, // carrito de emergencia (SALA_FRIA)
   { x1: 0.9, x2: 3.1, z1: -16, z2: -14.8 }, // UPS (cuarto de energía)
   { x1: -3.4, x2: -1.6, z1: -16, z2: -15.2 }, // tablero ATS (la planta de emergencia está afuera)
   { x1: 6.9, x2: 9.9, z1: -16, z2: -14.9 }, // pared de cajas fuertes (bóveda)

@@ -15,6 +15,9 @@ const OPTIONAL = [
   // Oficina (build_office.py): café, escritorios, cuadros y tablero anti-phishing
   'cocineta', 'garrafon', 'mesa_comida', 'escritorio', 'silla_oficina',
   'cuadro_montanas', 'cuadro_lago', 'cuadro_bosque', 'tablero_phishing',
+  // sala fría (build_salafria.py)
+  'contencion_puerta', 'contencion_techo', 'supresion_incendio', 'carrito_emergencia', 'sensor_ambiental',
+  'aviso_comer', 'aviso_personal',
 ];
 
 export async function loadAssets(base = '/models/') {

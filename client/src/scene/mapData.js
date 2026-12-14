@@ -133,6 +133,24 @@ export const RACKS = Object.entries(RACK_ROWS).flatMap(([row, r]) =>
   RACK_XS.map((x, i) => ({ id: `R-${row}${i + 1}`, x, z: r.z, rotY: r.rotY })),
 );
 export const COLD_AISLE = { x1: -1.55, x2: 1.55, z1: -6.12, z2: -3.88 };
+// Contención del pasillo frío: puertas corredizas de vidrio en los dos extremos (se abren solas,
+// como las del edificio, pero no se bloquean en la Visita) y techo de vidrio sobre los racks.
+// rotY: el frente de contencion_puerta.glb (con el letrero) mira hacia afuera del pasillo.
+export const COLD_DOORS = [
+  { x: -1.6, z: -5, rotY: -Math.PI / 2 },
+  { x: 1.6, z: -5, rotY: Math.PI / 2 },
+];
+export const COLD_ROOF = { x: 0, y: 2.02, z: -5 };
+
+// Decoración de la sala fría (mismo formato que LOBBY). Lo de pared lleva y y su origen está
+// en la espalda. El letrero «Solo personal autorizado» va del lado de la oficina, junto a la puerta.
+export const SALA_FRIA = [
+  { model: 'supresion_incendio', x: -4.675, z: -8.4, rotY: Math.PI / 2, w: 1.2, d: 0.45, collide: true, info: 'supresion' },
+  { model: 'carrito_emergencia', x: 4.55,   z: -2.3, rotY: -Math.PI / 2, w: 0.6, d: 0.45, collide: true, info: 'crash_cart' },
+  { model: 'sensor_ambiental',   x: -1.7,   z: -9.895, y: 1.45, rotY: 0, w: 0.8, d: 0.3, info: 'sensor_ambiental' },
+  { model: 'aviso_comer',        x: -4.895, z: -3.3,   y: 1.15, rotY: Math.PI / 2, w: 0.4, d: 0.05 },
+  { model: 'aviso_personal',     x: -0.45,  z: 0.105,  y: 1.4,  rotY: 0, w: 0.5, d: 0.05, room: 'oficina' },
+];
 
 // Pantalla del NOC (en la pared norte del NOC).
 export const NOC_SCREEN = { x: 2.6, z: 0.12, y: 1.55, w: 2.6, h: 1.3 };
