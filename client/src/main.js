@@ -18,6 +18,7 @@ import { createInfoCard } from './ui/infoCard.js';
 import { createTablet } from './ui/tablet.js';
 import { createTour } from './ui/tour.js';
 import { createSpeech } from './ui/speech.js';
+import { createTheme } from './ui/theme.js';
 import { createVisitorBadge, robotPhoto } from './ui/visitorBadge.js';
 
 const SPEED = 4; // m/s
@@ -139,6 +140,7 @@ const meeting = createMeeting({
 const infoCard = createInfoCard();
 // Tablet del jugador: guía de la visita, «¿Sabías que?» y controles (T la saca o la guarda)
 const tablet = createTablet();
+createTheme(); // modo claro/oscuro (botón 🌙 en el menú y en la tablet)
 function showInfo(key) {
   // E otra vez sobre el mismo equipo guarda la tablet
   if (tablet.isOpen && infoCard.current === key) {
