@@ -1,0 +1,5 @@
+# Archivos que SAM no incluye en el bundle de Lambda
+local/
+test/
+node_modules/
+*.test.js

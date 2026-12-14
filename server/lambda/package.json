@@ -1,0 +1,12 @@
+{
+  "name": "intruso-lambda",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Bundle que SAM sube a Lambda. Solo contiene las dependencias de producción.",
+  "dependencies": {
+    "@aws-sdk/client-apigatewaymanagementapi": "^3.0.0",
+    "@aws-sdk/client-dynamodb": "^3.0.0",
+    "@aws-sdk/util-dynamodb": "^3.0.0"
+  }
+}

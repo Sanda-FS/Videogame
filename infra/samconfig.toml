@@ -1,0 +1,21 @@
+# Configuración de SAM para Intruso en la Red.
+# Ejecutar desde la carpeta infra/:
+#   sam deploy --profile SandaHack
+#
+# Primera vez (crea el bucket S3 de artefactos automáticamente):
+#   sam deploy --guided --profile SandaHack
+# Después ya no hace falta --guided.
+
+version = 0.1
+
+[default]
+[default.global.parameters]
+stack_name = "intruso-en-la-red"
+region     = "us-east-1"
+profile    = "SandaHack"
+
+[default.deploy.parameters]
+capabilities       = "CAPABILITY_IAM CAPABILITY_NAMED_IAM"
+resolve_s3         = true          # SAM crea y gestiona el bucket de artefactos
+confirm_changeset  = true          # pide confirmación antes de aplicar cambios
+parameter_overrides = "StageName=prod"

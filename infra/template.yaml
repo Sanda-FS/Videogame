@@ -1,0 +1,161 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Intruso en la Red — backend serverless.
+  API Gateway WebSocket + Lambda (Node.js 22) + DynamoDB tabla única.
+  Sin Bedrock: los bots usan heurística (server/ai/heuristic.js).
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures: [arm64]          # Graviton: ~20% más barato, dentro del Free Tier
+    Timeout: 29                     # API Gateway WebSocket corta a los 29 s
+    MemorySize: 256
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref GameTable
+        STAGE_NAME: !Ref StageName  # para que la Lambda llame de vuelta al WebSocket
+
+Parameters:
+  StageName:
+    Type: String
+    Default: prod
+    Description: Nombre del stage de API Gateway
+
+Outputs:
+  WebSocketURL:
+    Description: URL del WebSocket (úsala en VITE_WS_URL)
+    Value: !Sub "wss://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}"
+  TableName:
+    Description: Nombre de la tabla DynamoDB
+    Value: !Ref GameTable
+
+Resources:
+
+  # ── DynamoDB ────────────────────────────────────────────────────────────────
+  GameTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: IntrusoGame
+      BillingMode: PAY_PER_REQUEST   # on-demand: $0 cuando nadie juega
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+
+  # ── IAM ─────────────────────────────────────────────────────────────────────
+  LambdaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: IntrusoLambdaRole
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: IntrusoGamePolicy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              # DynamoDB: solo la tabla del juego
+              - Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:DeleteItem
+                  - dynamodb:Query
+                  - dynamodb:BatchWriteItem
+                Resource:
+                  - !GetAtt GameTable.Arn
+              # API Gateway: postToConnection para devolver mensajes a los clientes
+              - Effect: Allow
+                Action: execute-api:ManageConnections
+                Resource: !Sub "arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/${StageName}/*"
+
+  # ── API Gateway WebSocket ────────────────────────────────────────────────────
+  WebSocketApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: IntrusoWebSocket
+      ProtocolType: WEBSOCKET
+      RouteSelectionExpression: "$request.body.action"
+
+  # Integración Lambda (una sola función maneja las tres rutas)
+  LambdaIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref WebSocketApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub
+        - "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Arn}/invocations"
+        - Arn: !GetAtt GameFunction.Arn
+
+  RouteConnect:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: $connect
+      AuthorizationType: NONE
+      Target: !Sub "integrations/${LambdaIntegration}"
+
+  RouteDisconnect:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: $disconnect
+      Target: !Sub "integrations/${LambdaIntegration}"
+
+  RouteDefault:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: $default
+      Target: !Sub "integrations/${LambdaIntegration}"
+
+  Deployment:
+    Type: AWS::ApiGatewayV2::Deployment
+    DependsOn: [RouteConnect, RouteDisconnect, RouteDefault]
+    Properties:
+      ApiId: !Ref WebSocketApi
+
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref WebSocketApi
+      StageName: !Ref StageName
+      DeploymentId: !Ref Deployment
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 100
+        ThrottlingRateLimit: 50
+
+  # ── Lambda ──────────────────────────────────────────────────────────────────
+  GameFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: IntrusoGame
+      Role: !GetAtt LambdaRole.Arn
+      CodeUri: ../server/
+      Handler: lambda/index.handler
+      Description: "Maneja $connect, $disconnect y todas las acciones del juego. Sin Bedrock."
+
+  GameFunctionPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt GameFunction.Arn
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/*"
