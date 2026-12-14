@@ -11,13 +11,13 @@ Navegador ──https──▶ AWS Amplify Hosting        página (client/dist, 
 ```
 
 Todo vive en **us-east-2 (Ohio)** con el perfil de AWS CLI `sanda`. El backend se crea con un
-solo comando (`sam deploy`) y la página se sube aparte a Amplify.
+solo comando (`sam deploy`) y la página la publica Amplify sola con cada push a `main`.
 
 ## Lo que hay desplegado
 
 | Pieza | Nombre en AWS |
 |---|---|
-| Página (Amplify, rama `main`) | app `sanda` (`d2j2sllw7nv1b0`) → https://main.d2j2sllw7nv1b0.amplifyapp.com |
+| Página (Amplify conectado a GitHub, rama `main`) | app `sanda-github` (`d2fmunpaysxlhp`) → **https://main.d2fmunpaysxlhp.amplifyapp.com** |
 | Stack de CloudFormation (SAM) | `intruso-sanda` |
 | API Gateway WebSocket, etapa `prod` | `intruso-ws-prod` → `wss://wm0t8k8quc.execute-api.us-east-2.amazonaws.com/prod` |
 | Lambda | `intruso-game-prod` |
@@ -73,24 +73,26 @@ consola de **Amplify** (región Ohio):
    repositorio `Videogame`) → rama `main`.
 2. Marcar **My app is a monorepo** y escribir `client` como carpeta.
 3. Revisar que detecte `amplify.yml` y crear la app. Desde ahí cada push a `main` compila y publica
-   solo; el link nuevo sale en la app (`https://main.<id>.amplifyapp.com`).
+   solo. Ya está hecho: app `sanda-github` (`d2fmunpaysxlhp`) → https://main.d2fmunpaysxlhp.amplifyapp.com.
+   Ver cómo va la compilación: consola → Amplify → `sanda-github` → `main`, o
+   `aws amplify list-jobs --app-id d2fmunpaysxlhp --branch-name main --region us-east-2 --profile sanda`.
 
 El backend no se publica con esto: un cambio en `server/` o `infra/` sigue siendo el paso 1.
 
-### A mano (app `sanda`, sin Git)
+### A mano, sin Git (solo si se arma en otra cuenta sin GitHub)
 
 1. Compilar con la URL del WebSocket y empaquetar (el zip lleva `index.html` en la raíz). No usar `Compress-Archive` de Windows PowerShell 5.1: guarda las rutas con `\` y Amplify responde 404 a `assets/`, así que la página sale sin estilos:
    ```powershell
    $env:VITE_WS_URL = "wss://wm0t8k8quc.execute-api.us-east-2.amazonaws.com/prod"; npm --prefix client run build; python -c "import shutil; shutil.make_archive('sanda-web', 'zip', 'client/dist')"
    ```
-2. Subir el zip a la app `sanda`, rama `main`:
+2. Subir el zip a una app de Amplify sin Git (rama `main`; su id sale en la consola):
    ```powershell
-   $d = aws amplify create-deployment --app-id d2j2sllw7nv1b0 --branch-name main --region us-east-2 --profile sanda | ConvertFrom-Json
+   $d = aws amplify create-deployment --app-id <id-de-la-app> --branch-name main --region us-east-2 --profile sanda | ConvertFrom-Json
    Invoke-WebRequest -Uri $d.zipUploadUrl -Method Put -InFile sanda-web.zip -ContentType application/zip
-   aws amplify start-deployment --app-id d2j2sllw7nv1b0 --branch-name main --job-id $d.jobId --region us-east-2 --profile sanda
+   aws amplify start-deployment --app-id <id-de-la-app> --branch-name main --job-id $d.jobId --region us-east-2 --profile sanda
    ```
-   O en la consola: **Amplify** → `sanda` → `main` → *Deploy updates* → arrastrar `sanda-web.zip`.
-3. En uno o dos minutos https://main.d2j2sllw7nv1b0.amplifyapp.com muestra la versión nueva.
+   O en la consola: **Amplify** → la app → `main` → *Deploy updates* → arrastrar `sanda-web.zip`.
+3. En uno o dos minutos `https://main.<id-de-la-app>.amplifyapp.com` muestra la versión nueva.
 
 Para crear la app desde cero (otra cuenta): consola → **Amplify** → *Create new app* →
 **Deploy without Git** → nombre `sanda` → arrastrar el zip, o
@@ -144,5 +146,5 @@ sam delete --stack-name intruso-sanda --region us-east-2 --profile sanda
 Y la página:
 
 ```powershell
-aws amplify delete-app --app-id d2j2sllw7nv1b0 --region us-east-2 --profile sanda
+aws amplify delete-app --app-id d2fmunpaysxlhp --region us-east-2 --profile sanda
 ```
