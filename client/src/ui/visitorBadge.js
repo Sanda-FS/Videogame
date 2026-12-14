@@ -4,6 +4,7 @@
 // se queda en pantalla toda la visita y brilla cuando abre una puerta.
 import * as THREE from 'three';
 import { createRobot } from '../player/robot.js';
+import { playSound } from './sounds.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -45,6 +46,7 @@ export function createVisitorBadge({ template, color }) {
     },
     // Caseta: abre el formulario modal y pausa al jugador hasta registrarse.
     register() {
+      playSound('cameraShutter');
       photo ??= robotPhoto(template, color);
       photoImg.src = photo;
       nameInput.value = nickname;
