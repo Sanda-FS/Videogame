@@ -128,7 +128,7 @@ const meeting = createMeeting({
 });
 const infoCard = createInfoCard();
 // Tablet del jugador: guía de la visita, «¿Sabías que?» y controles (T la saca o la guarda)
-const tablet = createTablet({ sky });
+const tablet = createTablet();
 function showInfo(key) {
   // E otra vez sobre el mismo equipo guarda la tablet
   if (tablet.isOpen && infoCard.current === key) {
@@ -157,6 +157,11 @@ let reportTarget = null;
 const controls = createControls({
   onInteract() {
     if (!state.player || !nearest || taskModal.isOpen || meeting.isOpen) return;
+    // Panel de la caseta: Día, Tarde o Noche (solo en tu pantalla; el ciclo sigue desde ahí)
+    if (nearest.kind === 'sky') {
+      sky.phase(nearest.phase);
+      return gameUi.toast(`${nearest.label.replace('Hacer de ', '¡Listo! Ahora es de ')} · solo en tu pantalla`);
+    }
     // Fuera de partida (visita o sala de espera), E explica qué es cada equipo
     if (state.status === 'visit' || state.status === 'lobby') {
       if (nearest.info && showInfo(nearest.info)) return;
@@ -909,8 +914,26 @@ function updateAlarm(sNow) {
   }
 }
 
+// Panel «Hora del cielo» de la caseta: la lucecita del botón de la hora actual se prende
+const skyButtons = world.interactables.filter((it) => it.kind === 'sky');
+const LED_OFF = new THREE.Color('#3a4656');
+function drawSkyPanel() {
+  const now = sky.period;
+  for (const b of skyButtons) {
+    const on = b.phase === now;
+    b.led.color.set(on ? b.ledColor : LED_OFF);
+    b.led.emissiveIntensity = on ? 1.6 : 0;
+  }
+}
+// Qué tan lejos (en radianes) está un punto de donde apunta la cámara de primera persona
+function aimOff(p, target) {
+  const a = Math.atan2(target.x - p.x, target.z - p.z);
+  return Math.abs(Math.atan2(Math.sin(a - fp.yaw), Math.cos(a - fp.yaw)));
+}
+
 let lastRoomId;
 function updateHud(sNow) {
+  drawSkyPanel();
   if (!state.player) {
     nearest = null;
     hud.interactKey.classList.remove('ready');
@@ -932,7 +955,9 @@ function updateHud(sNow) {
     let best = INTERACT_RANGE;
     for (const it of world.interactables) {
       if (view === 'fp' && !fp.inFront(p, it.object.position.x, it.object.position.z)) continue;
-      const d = Math.hypot(it.object.position.x - p.x, it.object.position.z - p.z) - it.reach;
+      let d = Math.hypot(it.object.position.x - p.x, it.object.position.z - p.z) - it.reach;
+      // Los botones del panel del cielo están muy juntos: en primera persona gana al que apuntas
+      if (it.kind === 'sky' && view === 'fp') d += aimOff(p, it.object.position);
       if (d < best) {
         best = d;
         nearest = it;
@@ -972,6 +997,8 @@ function updateHud(sNow) {
   else if (reportTarget) gameUi.action('R', `Reportar a ${label(reportTarget.id)} (congelado)`);
   else if (state.role === 'hacker' && hijackTarget)
     gameUi.action('Q', cooldown > 0 ? `Secuestrar sesión (${Math.ceil(cooldown / 1000)} s)` : `Secuestrar a ${label(hijackTarget.id)}`);
+  else if (nearest?.kind === 'sky' && (canInteract || (state.status === 'lobby' && !cinematics.active)))
+    gameUi.action('E', `${nearest.label} (solo en tu pantalla)`);
   else gameUi.action(null);
 
   if (state.role === 'hacker') {
