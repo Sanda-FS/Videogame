@@ -957,7 +957,7 @@ function updateHud(sNow) {
       if (view === 'fp' && !fp.inFront(p, it.object.position.x, it.object.position.z)) continue;
       let d = Math.hypot(it.object.position.x - p.x, it.object.position.z - p.z) - it.reach;
       // Los botones del panel del cielo están muy juntos: en primera persona gana al que apuntas
-      if (it.kind === 'sky' && view === 'fp') d += aimOff(p, it.object.position);
+      if (it.kind === 'sky' && view === 'fp') d += 2 * aimOff(p, it.object.position);
       if (d < best) {
         best = d;
         nearest = it;
