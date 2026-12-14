@@ -3,7 +3,7 @@ import {
   ROOMS, PROPS, WALL_H, WALL_T, BOUNDS, BUILDING, insideBuilding, MEETING_TABLE, DOOR_OPENING,
   wallBoxes, wallTiles, wallJoints, footprint,
   EQUIPMENT, RACKS, COLD_AISLE, NOC_SCREEN, ENTRANCE, ENTRANCE_BLOCK, TURNSTILE_BLOCK, LOBBY, OFFICE,
-  COLD_DOORS, COLD_ROOF, SALA_FRIA, SOC, RED,
+  COLD_DOORS, COLD_ROOF, SALA_FRIA, SOC, RED, BOVEDA,
 } from './mapData.js';
 import { cloneWithOwnMaterials, findMaterial, instanceModel } from './assets.js';
 import { buildExterior } from './exterior.js';
@@ -249,6 +249,7 @@ export function buildWorld(scene, assets) {
     ...SALA_FRIA.map((f) => ({ room: 'servidores', ...f })),
     ...SOC.map((f) => ({ ...f, room: 'soc' })),
     ...RED.map((f) => ({ ...f, room: 'red' })),
+    ...BOVEDA.map((f) => ({ room: 'boveda', ...f })),
   ];
   for (const f of decor) {
     if (!assets[f.model]) continue; // decoración opcional
@@ -478,6 +479,10 @@ const INFO_LABEL = {
   patch_panel: 'Rack de red y patch panels', piso_cables: 'Cables bajo el piso', diagrama_red: 'Diagrama de la red',
   mapa_puertos: 'Mapa de puertos', proveedores: 'Entrada de los proveedores', fibra: 'Carrete de fibra óptica',
   mesa_red: 'Mesa de trabajo de red', etiquetas: 'Etiquetadora', repuestos: 'Estante de repuestos',
+  zona_restringida: 'Zona restringida', puerta_boveda: 'Puerta de la bóveda', camaras: 'Cámaras de seguridad',
+  detector_movimiento: 'Detector de movimiento', extintor_co2: 'Extintor de CO2', bitacora: 'Bitácora de acceso',
+  regla_dos_personas: 'Regla de dos personas', caja_llaves: 'Caja de llaves con PIN', destruccion_datos: 'Destrucción segura',
+  ceremonia_llaves: 'Mesa de ceremonia de llaves',
 };
 
 // Caja provisional para un equipo cuyo modelo todavía no existe.

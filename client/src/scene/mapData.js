@@ -205,6 +205,29 @@ export const RED = [
   { model: 'estante_repuestos', x: 5.32, z: -1.5, rotY: Math.PI / 2, w: 1.0, d: 0.4, collide: true, info: 'repuestos' },
 ];
 
+// Bóveda (build_boveda.py): cámaras, detector, extintor de CO2, bitácora, destrucción segura, regla de dos personas,
+// caja de llaves, mesa de ceremonia de llaves, marco de puerta de bóveda (del lado de MDF / Red) y cinta en el piso.
+const W_BOV_OESTE = 5.105;   // cara interior de la pared x = 5
+const W_BOV_NORTE = -15.895; // cara interior de la pared z = -16
+const W_BOV_ESTE = 14.895;   // cara interior de la pared x = 15
+const W_BOV_SUR = -10.105;   // cara interior de la pared z = -10 (la de la puerta)
+export const BOVEDA = [
+  { model: 'cinta_marco',   x: 10.1, z: -15.2, y: 0.002, rotY: 0, w: 6.6, d: 1.3 },
+  { model: 'cinta_entrada', x: 12, z: -10.45, y: 0.002, rotY: 0, w: 1.6, d: 0.3, info: 'zona_restringida', infoAt: { x: 12, z: -10.9 } },
+  { model: 'puerta_boveda', x: 12, z: -9.88, rotY: 0, w: 1.6, d: 0.15, info: 'puerta_boveda', room: 'red', infoAt: { x: 12, z: -9.4 } },
+  { model: 'camara_seg',    x: W_BOV_OESTE, z: -15.55, y: 2.2, rotY: Math.atan2(1, 0.75), w: 0.4, d: 0.4, info: 'camaras', infoAt: { x: 5.75, z: -15.1 } },
+  { model: 'camara_seg',    x: W_BOV_ESTE,  z: -10.45, y: 2.2, rotY: Math.atan2(-1, -0.75), w: 0.4, d: 0.4 },
+  { model: 'detector_mov',  x: 14.55, z: W_BOV_NORTE, y: 2.25, rotY: -0.5, w: 0.3, d: 0.3, info: 'detector_movimiento', infoAt: { x: 14.3, z: -15.3 } },
+  { model: 'extintor_co2',  x: 10.3, z: W_BOV_SUR, rotY: Math.PI, w: 0.32, d: 0.32, collide: true, info: 'extintor_co2', infoAt: { x: 10.3, z: -10.75 } },
+  { model: 'bitacora',      x: 13.6, z: -10.8, rotY: -Math.PI / 2, w: 0.5, d: 0.42, collide: true, info: 'bitacora', infoAt: { x: 13.1, z: -10.8 } },
+  { model: 'letrero_dos_personas', x: 10.9, z: W_BOV_NORTE, y: 1.2, rotY: 0, w: 0.6, d: 0.3, info: 'regla_dos_personas', infoAt: { x: 10.9, z: -15.3 } },
+  { model: 'caja_llaves',   x: W_BOV_OESTE, z: -11.3, y: 1.05, rotY: Math.PI / 2, w: 0.5, d: 0.3, info: 'caja_llaves', infoAt: { x: 5.65, z: -11.3 } },
+  { model: 'destruccion_segura', x: 5.38, z: -13.4, rotY: Math.PI / 2, w: 1.0, d: 0.5, collide: true, info: 'destruccion_datos' },
+  { model: 'mesa_ceremonia', x: 7.6, z: -12.3, rotY: 0, w: 1.4, d: 0.8, collide: true, info: 'ceremonia_llaves' },
+  { model: 'silla_oficina',  x: 7.25, z: -11.65, rotY: Math.PI, w: 0.5, d: 0.5, collide: true },
+  { model: 'silla_oficina',  x: 7.95, z: -11.65, rotY: Math.PI, w: 0.5, d: 0.5, collide: true },
+];
+
 // Pantalla del NOC (en la pared norte del NOC).
 export const NOC_SCREEN = { x: 2.6, z: 0.12, y: 1.55, w: 2.6, h: 1.3 };
 // Puerta principal (fachada de la recepción): cerrada en las partidas (ENTRANCE_BLOCK tapa el

@@ -279,6 +279,66 @@ export const INFO = {
     detail:
       'Esperar días a que llegue una pieza significa días con un servicio caído o sin redundancia, así que se guardan repuestos de lo que más falla. Un SFP es el módulo pequeño que se enchufa al switch para conectar fibra. Los discos viejos se borran o se destruyen antes de tirarlos: pueden tener datos de la empresa.',
   },
+  zona_restringida: {
+    title: 'Zona restringida',
+    short: 'La cinta amarilla y negra marca hasta dónde se puede pasar sin permiso.',
+    detail:
+      'Al entrar a la bóveda hay que detenerse en la franja y mostrar el gafete, aunque la puerta ya te haya dejado pasar. Alrededor de las cajas fuertes y del HSM hay otro marco: ahí solo se entra para una tarea autorizada. Son capas de seguridad (defensa en profundidad): si una falla, la siguiente todavía detiene al intruso.',
+  },
+  puerta_boveda: {
+    title: 'Puerta de la bóveda',
+    short: 'Marco reforzado de acero: la entrada a la zona de más alta seguridad del site.',
+    detail:
+      'La bóveda guarda las llaves y credenciales maestras de la empresa. Su puerta solo abre con gafete más PIN (dos factores) y cada apertura queda en el log de accesos. Una puerta que se queda abierta o que alguien sostiene para otro es justo lo que buscan los intrusos.',
+  },
+  camaras: {
+    title: 'Cámaras de seguridad (CCTV)',
+    short: 'Graban todo lo que pasa en la bóveda, día y noche.',
+    detail:
+      'Las cámaras apuntan a la entrada y a los equipos, sin puntos ciegos. La grabación se guarda en un lugar distinto (para que un intruso no pueda borrarla) y se cruza con los logs: si el lector dice que entró Ana a las 3:00, el video debe mostrar a Ana, no a otra persona con su gafete.',
+  },
+  detector_movimiento: {
+    title: 'Detector de movimiento',
+    short: 'Avisa al SOC si algo se mueve en la bóveda cuando no debería haber nadie.',
+    detail:
+      'Funciona con infrarrojo: detecta el calor de una persona que se mueve. Fuera del horario autorizado, cualquier movimiento genera una alerta en el SOC. Es como una alerta en los logs: no impide la entrada, pero hace que nadie pueda estar ahí sin que se sepa.',
+  },
+  extintor_co2: {
+    title: 'Extintor de CO2',
+    short: 'Para fuego en equipos eléctricos: apaga sin mojar ni dejar residuos.',
+    detail:
+      'El agua conduce la electricidad y arruina los equipos, por eso en un centro de datos se usan extintores de CO2 o de agente limpio. El CO2 desplaza el oxígeno que alimenta el fuego y luego se evapora. Ojo: en un cuarto cerrado también desplaza el aire que respiramos, así que después de usarlo hay que salir.',
+  },
+  bitacora: {
+    title: 'Bitácora de acceso',
+    short: 'Todo el que entra firma con su nombre, la hora y el motivo.',
+    detail:
+      'Aunque el lector de gafetes ya registra la entrada, la bitácora en papel agrega el motivo y la firma de quien acompaña. Si un día los registros electrónicos fallan o los alteran, el papel sirve para comparar. Revisar que ambos registros coincidan es parte de una auditoría.',
+  },
+  regla_dos_personas: {
+    title: 'Regla de dos personas',
+    short: 'Nadie trabaja solo en la bóveda: siempre entran dos.',
+    detail:
+      'Las tareas más delicadas (sacar una llave maestra, cambiar una credencial importante) necesitan a dos personas autorizadas, cada una con su parte del acceso. Así una sola persona, aunque tenga malas intenciones o la hayan engañado, no puede hacer el daño por su cuenta. También se llama «control dual».',
+  },
+  caja_llaves: {
+    title: 'Caja de llaves con PIN',
+    short: 'Las llaves físicas también se prestan con registro: quién, cuándo y para qué.',
+    detail:
+      'Las llaves de los racks y de los gabinetes se guardan en una caja que se abre con PIN. Cada llave que sale queda anotada y el hueco muestra cuál falta. Si una llave no regresa, se cambian las cerraduras: igual que cuando una contraseña se filtra, se cambia.',
+  },
+  destruccion_datos: {
+    title: 'Destrucción segura',
+    short: 'Papeles y discos viejos se trituran: nunca van a la basura normal.',
+    detail:
+      'Un disco que «ya se borró» todavía puede tener datos recuperables. Por eso los discos viejos se borran con herramientas especiales y luego se trituran o se perforan, y se guarda un certificado de destrucción. Los papeles con contraseñas o datos de clientes van a la trituradora. Buscar en la basura es un ataque real (dumpster diving).',
+  },
+  ceremonia_llaves: {
+    title: 'Ceremonia de llaves',
+    short: 'Aquí se crean las llaves maestras: con testigos, en una laptop sin red.',
+    detail:
+      'Las llaves más importantes (por ejemplo la que firma los certificados de la empresa) se generan en una «ceremonia»: varias personas presentes, todo grabado y siguiendo un guion. La laptop nunca se ha conectado a internet (air gap), así nadie puede robar la llave por la red. Las copias se reparten en tarjetas inteligentes y sobres sellados que se guardan en la bóveda.',
+  },
   terminal: {
     title: 'Consola de administración',
     short: 'Desde aquí los administradores entran a los servidores Linux por SSH.',

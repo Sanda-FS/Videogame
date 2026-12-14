@@ -24,6 +24,9 @@ const OPTIONAL = [
   // MDF / Red (build_red.py)
   'rack_red', 'piso_levantado', 'diagrama_red', 'mapa_puertos', 'entrada_proveedores', 'carrete_fibra',
   'mesa_trabajo_red', 'etiquetadora', 'estante_repuestos',
+  // Bóveda (build_boveda.py)
+  'cinta_marco', 'cinta_entrada', 'puerta_boveda', 'camara_seg', 'detector_mov', 'extintor_co2', 'bitacora',
+  'letrero_dos_personas', 'caja_llaves', 'destruccion_segura', 'mesa_ceremonia',
 ];
 
 export async function loadAssets(base = '/models/') {

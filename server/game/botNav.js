@@ -86,6 +86,10 @@ const OBSTACLES = [
   { x1: 13.95, x2: 15, z1: -7.45, z2: -6.35 }, // carrete de fibra
   { x1: 13.95, x2: 15, z1: -4.6, z2: -2.6 }, // mesa de trabajo de red
   { x1: 5, x2: 5.75, z1: -2.2, z2: -0.8 }, // estante de repuestos
+  { x1: 6.4, x2: 8.8, z1: -13.05, z2: -11.15 }, // mesa de ceremonia de llaves y sus sillas (bóveda)
+  { x1: 5, x2: 5.9, z1: -14.15, z2: -12.65 }, // trituradora y caja de destrucción segura
+  { x1: 13.2, x2: 14.0, z1: -11.3, z2: -10.3 }, // bitácora de acceso
+  { x1: 10.0, x2: 10.6, z1: -10.75, z2: -10 }, // extintor de CO2
   { x1: 0.9, x2: 3.1, z1: -16, z2: -14.8 }, // UPS (cuarto de energía)
   { x1: -3.4, x2: -1.6, z1: -16, z2: -15.2 }, // tablero ATS (la planta de emergencia está afuera)
   { x1: 6.9, x2: 9.9, z1: -16, z2: -14.9 }, // pared de cajas fuertes (bóveda)
