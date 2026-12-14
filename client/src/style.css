@@ -1475,3 +1475,20 @@ body.cine-on #role-reveal {
 }
 .card button.entry-theme .ico { width: 18px; height: 18px; }
 .card button.entry-theme:hover { border-color: var(--ok); background: var(--ok); color: #0b3b36; }
+
+/* X para ocultar el globo del guía (vuelve solo con la siguiente instrucción) */
+.dialogue-card button.dialogue-close {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 2px; /* lejos de la esquina redonda de la tarjeta */
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #d8e5f0;
+  cursor: pointer;
+}
+.dialogue-card button.dialogue-close .ico { width: 14px; height: 14px; }
+.dialogue-card button.dialogue-close:hover { background: #f36b6b; color: #ffffff; filter: none; }

@@ -92,6 +92,9 @@
               </span>
               <span class="dialogue-who">Guía del recorrido</span>
               <span class="dialogue-step" id="tour-step">1 / 14</span>
+              <button type="button" id="tour-close" class="dialogue-close" title="Ocultar al guía (vuelve con su siguiente instrucción)" aria-label="Ocultar al guía">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+              </button>
             </div>
             <div class="dialogue-body">
               <h3 id="tour-title"></h3>
@@ -144,6 +147,7 @@
       </div>
 
       <div id="tour-controls" class="hud-chip hidden">
+        <button type="button" id="tour-show" class="hidden">Ver al guía</button>
         <button type="button" id="tour-more">Ver más</button>
         <button type="button" id="tour-exit">Salir de la visita</button>
       </div>

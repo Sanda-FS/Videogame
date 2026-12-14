@@ -4,6 +4,7 @@ import { loadAssets } from './scene/assets.js';
 import { createIsoCamera } from './scene/camera.js';
 import { createFirstPerson, buildCeiling } from './scene/firstPerson.js';
 import { createSky } from './scene/sky.js';
+import { buildMountains } from './scene/mountains.js';
 import { SPAWN, VISIT_SPAWN, GUARD_SPOT, BOOTH_GUARD, roomAt } from './scene/mapData.js';
 import { createRobot, moveWithCollisions, fixRobotTemplate, nameTags, NAME_TAG_Y } from './player/robot.js';
 import { createControls } from './player/controls.js';
@@ -51,6 +52,10 @@ const lights = buildLights(scene);
 const assets = await loadAssets();
 const world = buildWorld(scene, assets);
 const sky = createSky(scene, { lights, night: world.night, pixelRatio: renderer.getPixelRatio() });
+// Cerros y cordilleras al fondo: solo en primera persona y en el fondo del menú
+const mountains = buildMountains(scene);
+mountains.group.visible = false;
+world.fpOnly.push(mountains.group);
 
 const hud = {
   room: document.getElementById('hud-room-name'),
@@ -725,6 +730,7 @@ function tick(now) {
   const inMenu = !player && !cinematics.active;
   if (inMenu) updateMenuCam(now / 1000);
   sky.update(dt, inMenu ? menuCam : fp.camera, inMenu || view === 'fp');
+  mountains.update(sky.state.night);
   updateAlarm(sNow);
 
   const robotPositions = [...remotes.positions()];
@@ -829,7 +835,8 @@ const bufferSize = new THREE.Vector2();
 const FOG_OPACITY = 0.62;
 function updateRoomFog(dt) {
   const player = state.player;
-  const active = !!player && view === 'iso' && state.status === 'playing' && state.alive && !cinematics.inWorld;
+  // En Defensa todos son del mismo equipo: no se tapan las otras salas (como en la visita)
+  const active = !!player && view === 'iso' && state.status === 'playing' && state.mode !== 'defensa' && state.alive && !cinematics.inWorld;
   const mine = active ? roomAt(player.root.position.x, player.root.position.z)?.id ?? null : null;
   const k = Math.min(1, dt * 6);
   for (const c of world.roomCovers) {

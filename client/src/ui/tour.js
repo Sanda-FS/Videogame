@@ -22,6 +22,9 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
   const detail = $('tour-detail');
   const more = $('tour-more');
   const end = $('tour-end');
+  const closeBtn = $('tour-close');
+  const showBtn = $('tour-show');
+  let closed = false; // el jugador ocultó al guía con la X
   let index = -1;
   let stuck = 0;
   let waiting = false; // la parada espera algo (el registro, la revisión) antes de mostrar la meta
@@ -54,6 +57,19 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
     routeLine.setGoal(on ? TOUR[index].goal : null);
   };
 
+  // X: oculta el globo; «Ver al guía» lo regresa (y cualquier instrucción nueva también)
+  const setClosed = (on) => {
+    closed = on;
+    panel.classList.toggle('hidden', on);
+    showBtn.classList.toggle('hidden', !on);
+    more.classList.toggle('hidden', on || !detail.textContent);
+  };
+  closeBtn.addEventListener('click', () => setClosed(true));
+  showBtn.addEventListener('click', () => {
+    setClosed(false);
+    pulse(panel);
+  });
+
   more.addEventListener('click', () => {
     const open = detail.classList.toggle('hidden') === false;
     more.textContent = open ? 'Ver menos' : 'Ver más';
@@ -85,7 +101,7 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
     more.textContent = 'Ver más';
     more.classList.toggle('hidden', !detail.textContent);
     end.classList.toggle('hidden', !!step.goal);
-    panel.classList.remove('hidden');
+    setClosed(false);
     pulse(panel);
     if (step.unlock) {
       world.unlockDoorAt(step.unlock.x, step.unlock.z);
@@ -108,9 +124,8 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
         waiting = false;
         then();
         setGuideSpeech(step.title, step.done);
-        panel.classList.remove('hidden');
+        setClosed(false);
         pulse(panel);
-        more.classList.toggle('hidden', !detail.textContent);
         showMarker(!!step.goal);
         onStep?.(i, step, true); // nueva instrucción en la misma parada
       });
@@ -145,8 +160,9 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
             title.textContent = 'Acceso restringido · Bóveda';
             short.textContent =
               '¡Alto ahí! A la Bóveda de credenciales solo entra personal autorizado con gafete especial y PIN. Ni a mí me pasan la clave… y eso que doy los tours.';
+            setClosed(false); // aviso importante: el globo vuelve aunque lo hayas ocultado
             pulse(panel);
-            onStep?.(index, TOUR[index], true); // con la tablet guardada, avisa
+            onStep?.(index, TOUR[index], true);
           }
           continue;
         }
