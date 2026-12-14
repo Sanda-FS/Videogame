@@ -92,6 +92,8 @@ export function publicRoomState(meta, players, youId) {
       z: p.z,
       rot: p.rot,
       alive: p.alive !== false,
+      down: !!p.down, // desconectado en el piso por un secuestro (se puede reportar)
+      hijacked: !!p.hijackedAt, // eliminado por secuestro (no por votación)
       frozenUntil: p.frozenUntil ?? 0,
     })),
   };

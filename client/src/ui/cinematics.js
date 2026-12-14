@@ -259,10 +259,21 @@ export function createCinematics({ scene, iso, template, assets, renderer }) {
       }
 
       const crew = [];
+      const boxes = [];
+      // Eliminados (despedidos o con la sesión secuestrada): en vez del robot, su caja de
+      // cartón con papeles y su nombre de usuario encima.
+      const addBox = (p, x, z, scale = 1) => {
+        const box = eliminatedBox(p.nickname ?? p.label ?? '');
+        box.position.set(x, 0, z);
+        box.scale.setScalar(scale);
+        s3.add(box);
+        boxes.push({ box, x, phase: Math.random() * 6 });
+      };
       const place = (list, z, spacing, scale = 1) => {
         list.forEach((p, i) => {
-          const robot = createRobot(template, { color: p.color });
           const x = (i - (list.length - 1) / 2) * spacing;
+          if (p.alive === false) return addBox(p, x, z, scale);
+          const robot = createRobot(template, { color: p.color });
           robot.root.position.set(x, 0, z);
           robot.root.scale.setScalar(scale);
           s3.add(robot.root);
@@ -273,7 +284,8 @@ export function createCinematics({ scene, iso, template, assets, renderer }) {
       if (hackerWon) {
         place(admins, -0.6, 1.25);
         for (const c of crew) c.robot.root.rotation.x = 0.35; // cabizbajos
-        if (hacker) {
+        if (hacker?.alive === false) addBox(hacker, 0, 1.3, 1.3);
+        else if (hacker) {
           boss = createRobot(template, { color: hacker.color });
           boss.root.position.set(0, 0, 1.3);
           boss.root.scale.setScalar(1.3);
@@ -281,7 +293,8 @@ export function createCinematics({ scene, iso, template, assets, renderer }) {
         }
       } else {
         place(admins, 0.6, 1.05);
-        if (hacker) {
+        if (hacker?.alive === false) addBox(hacker, -(admins.length / 2) * 1.05 - 1.4, -0.4);
+        else if (hacker) {
           // El hacker, atrapado y desconectado, a un lado
           boss = createRobot(template, { color: hacker.color });
           boss.root.position.set(-(admins.length / 2) * 1.05 - 1.4, 0, -0.4);
@@ -873,4 +886,58 @@ function labelTexture(text, bg, fg) {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+// Caja de cartón con papeles (y el nombre del jugador eliminado flotando encima).
+function eliminatedBox(name) {
+  const g = new THREE.Group();
+  g.name = 'eliminated_box_papers';
+  const cardboard = new THREE.MeshStandardMaterial({ color: '#c79a62', roughness: 0.9 });
+  const dark = new THREE.MeshStandardMaterial({ color: '#8a6438', roughness: 0.9 });
+  const paper = new THREE.MeshStandardMaterial({ color: '#fbfbf7', roughness: 0.7, side: THREE.DoubleSide });
+  const W = 0.62;
+  const H = 0.42;
+  const D = 0.46;
+  const T = 0.03;
+  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.rotation.set(rx, ry, rz);
+    g.add(m);
+    return m;
+  };
+  add(new THREE.BoxGeometry(W, T, D), dark, 0, T / 2, 0); // fondo
+  add(new THREE.BoxGeometry(W, H, T), cardboard, 0, H / 2, D / 2); // frente
+  add(new THREE.BoxGeometry(W, H, T), cardboard, 0, H / 2, -D / 2); // atrás
+  add(new THREE.BoxGeometry(T, H, D), cardboard, W / 2, H / 2, 0); // lados
+  add(new THREE.BoxGeometry(T, H, D), cardboard, -W / 2, H / 2, 0);
+  // Solapas abiertas
+  add(new THREE.BoxGeometry(W, T, D * 0.45), cardboard, 0, H + 0.08, D / 2 + 0.09, 0.9, 0, 0);
+  add(new THREE.BoxGeometry(W, T, D * 0.45), cardboard, 0, H + 0.08, -D / 2 - 0.09, -0.9, 0, 0);
+  // Papeles asomándose
+  const sheet = new THREE.PlaneGeometry(0.3, 0.38);
+  add(sheet, paper, -0.12, H + 0.06, 0.02, -0.15, 0.2, 0.18);
+  add(sheet, paper, 0.08, H + 0.1, -0.05, 0.1, -0.3, -0.12);
+  add(sheet, paper, 0.16, H + 0.02, 0.08, -0.3, 0.5, 0.35);
+  // Nombre de usuario
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = 'rgba(26, 36, 51, 0.85)';
+  ctx.beginPath();
+  ctx.roundRect?.(4, 8, 248, 48, 24);
+  ctx.fill();
+  ctx.font = '700 28px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(name.length > 16 ? `${name.slice(0, 15)}…` : name, 128, 33);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  label.scale.set(1.0, 0.25, 1);
+  label.position.set(0, H + 0.55, 0);
+  g.add(label);
+  return g;
 }

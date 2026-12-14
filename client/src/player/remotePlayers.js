@@ -21,6 +21,23 @@ export function createRemotePlayers(scene, template) {
     });
   }
 
+  // Robot desconectado en el piso: acostado y apagado (congelado), sin moverse
+  function setDown(entry, down, at) {
+    if (entry.down === down) return;
+    entry.down = down;
+    const { root } = entry.robot;
+    if (down) {
+      entry.plan = null;
+      if (at && Number.isFinite(at.x)) {
+        entry.target.set(at.x, 0, at.z);
+        root.position.set(at.x, 0, at.z);
+      }
+    }
+    // Acostado boca arriba: desde la cámara de arriba se reconoce como robot caído
+    root.rotation.x = down ? -Math.PI / 2 : 0;
+    root.position.y = down ? 0.28 : 0;
+  }
+
   function remove(id) {
     const entry = players.get(id);
     if (!entry) return;
@@ -42,7 +59,9 @@ export function createRemotePlayers(scene, template) {
         }
         const entry = players.get(p.id);
         entry.alive = p.alive !== false;
-        entry.robot.root.visible = entry.alive;
+        // Secuestrado: queda desconectado en el piso (se ve y se puede reportar) hasta la reunión
+        setDown(entry, !entry.alive && !!p.down, p);
+        entry.robot.root.visible = entry.alive || entry.down;
         entry.robot.setFrozen((p.frozenUntil ?? 0) > serverNow);
         entry.frozenUntil = p.frozenUntil ?? 0;
       }
@@ -69,6 +88,14 @@ export function createRemotePlayers(scene, template) {
       const entry = players.get(id);
       if (entry) entry.plan = points;
     },
+    // Llega «playerHijacked»: el robot cae al piso donde estaba
+    hijacked(id, x, z) {
+      const entry = players.get(id);
+      if (!entry) return;
+      entry.alive = false;
+      setDown(entry, true, { x, z });
+      entry.robot.root.visible = true;
+    },
     setFrozenUntil(id, until) {
       const entry = players.get(id);
       if (entry) entry.frozenUntil = until;
@@ -77,6 +104,10 @@ export function createRemotePlayers(scene, template) {
       const k = 1 - Math.exp(-dt * 10);
       for (const entry of players.values()) {
         const { robot, target } = entry;
+        if (entry.down) {
+          robot.setFrozen(true);
+          continue;
+        }
         robot.setFrozen(entry.frozenUntil > serverNow);
         if (entry.plan) {
           const p = samplePlan(entry.plan, serverNow);
@@ -95,12 +126,12 @@ export function createRemotePlayers(scene, template) {
     // [{ id, position, frozen, alive }]
     *entries(serverNow) {
       for (const [id, e] of players) {
-        yield { id, position: e.robot.root.position, frozen: e.frozenUntil > serverNow, alive: e.alive };
+        yield { id, position: e.robot.root.position, frozen: e.frozenUntil > serverNow, alive: e.alive, down: !!e.down };
       }
     },
     // Para ocultar a los robots de otros cuartos (techos grises de la vista de arriba)
     *robots() {
-      for (const [id, e] of players) yield { id, root: e.robot.root, alive: e.alive };
+      for (const [id, e] of players) yield { id, root: e.robot.root, alive: e.alive || !!e.down };
     },
     *positions() {
       for (const e of players.values()) if (e.alive) yield e.robot.root.position;

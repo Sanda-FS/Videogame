@@ -15,6 +15,8 @@ import { createCinematics } from './ui/cinematics.js';
 import { createGameUi } from './ui/gameUi.js';
 import { createTaskModal } from './ui/taskModal.js';
 import { createMeeting } from './ui/meeting.js';
+import { createHijackPicker } from './ui/hijackPicker.js';
+import { createAreaMap } from './ui/areaMap.js';
 import { createInfoCard } from './ui/infoCard.js';
 import { createTablet } from './ui/tablet.js';
 import { createTour } from './ui/tour.js';
@@ -24,8 +26,7 @@ import { createVisitorBadge, robotPhoto } from './ui/visitorBadge.js';
 
 const SPEED = 4; // m/s
 const INTERACT_RANGE = 1.6;
-const HIJACK_RANGE = 1.6;
-const REPORT_RANGE = 2.2;
+const REPORT_RANGE = 2.4;
 const MOVE_SEND_MS = 200; // PROYECTO.md: posición cada 200 ms, solo si se movió
 const MIN_PLAYERS = 1; // humanos mínimos (el servidor decide; esto solo es para el botón)
 const FILL_TO = 4; // al empezar, el servidor completa la sala con bots hasta 4
@@ -131,6 +132,7 @@ const gameUi = createGameUi({
   onRemoveBot: () => net.send('removeBot'),
   onSabotage: (type) => trySabotage(type),
   onWipe: () => tryWipe(),
+  onHijack: () => openHijackPicker(),
   onFakeTask: () => tryFakeTask(),
   onSetMode: (mode) => {
     if (state.hostId === state.youId && state.status === 'lobby' && mode !== state.mode) net.send('setMode', { mode });
@@ -168,8 +170,22 @@ const lobby = createLobby({
 });
 
 let nearest = null; // consola / botón cercano
-let hijackTarget = null;
 let reportTarget = null;
+
+// Mapa de áreas (M o botón 🗺️): no bloquea nada; se cierra solo con reuniones y animaciones
+const mapButton = document.getElementById('map-toggle');
+const areaMap = createAreaMap({ button: mapButton });
+
+// Secuestro remoto: el hacker elige a cualquier robot activo de una lista
+const hijackPicker = createHijackPicker({ onPick: (targetId) => net.send('hijack', { targetId }) });
+function openHijackPicker() {
+  if (state.role !== 'hacker' || !canAct()) return;
+  if (serverNow() < state.hijackReadyAt) return gameUi.toast('El secuestro se está recargando');
+  const targets = [...state.players.values()].filter((p) => p.id !== state.youId && p.alive !== false);
+  if (!targets.length) return gameUi.toast('No queda nadie a quien secuestrar');
+  controls.clear();
+  hijackPicker.show(targets);
+}
 
 const controls = createControls({
   onInteract() {
@@ -219,9 +235,8 @@ const controls = createControls({
     });
   },
   onHijack() {
-    if (state.role !== 'hacker' || !canAct() || !hijackTarget) return;
-    if (serverNow() < state.hijackReadyAt) return gameUi.toast('El secuestro se está recargando');
-    net.send('hijack', { targetId: hijackTarget.id });
+    if (hijackPicker.isOpen) return hijackPicker.hide();
+    openHijackPicker();
   },
   onReport() {
     if (!canAct() || !reportTarget) return;
@@ -236,6 +251,10 @@ const controls = createControls({
   onTablet() {
     if (!state.player || taskModal.isOpen || meeting.isOpen || cinematics.active) return;
     tablet.toggle();
+  },
+  onMap() {
+    if (!state.player || taskModal.isOpen || meeting.isOpen || cinematics.active) return;
+    areaMap.toggle();
   },
   onHotkey(n) {
     if (n === 4) tryWipe();
@@ -366,6 +385,8 @@ net.on('roomState', (msg) => {
   state.endsAt = msg.endsAt ?? 0;
   state.wave = msg.wave ?? 0;
   state.players = new Map(msg.players.map((p) => [p.id, p]));
+  // Si alguien se desconecta con la votación abierta, su tarjeta desaparece para todos
+  meeting.updatePlayers(state.players);
   state.alive = me.alive !== false;
   state.frozenUntil = me.frozenUntil ?? 0;
   state.player.root.visible = state.alive && view !== 'fp';
@@ -464,6 +485,18 @@ net.on('playerFrozen', (msg) => {
   }
 });
 
+// Secuestro de sesión: la víctima cae desconectada al piso y pasa a espectador
+net.on('playerHijacked', (msg) => {
+  syncClock(msg);
+  if (msg.id === state.youId) {
+    taskModal.close();
+    controls.clear();
+    gameUi.toast('Te secuestraron la sesión: quedaste desconectado. Ahora eres espectador.', 5000);
+  } else {
+    remotes.hijacked(msg.id, msg.x, msg.z);
+  }
+});
+
 net.on('hackerState', (msg) => {
   syncClock(msg);
   state.hijackReadyAt = msg.hijackReadyAt;
@@ -531,7 +564,7 @@ net.on('meetingStarted', (msg) => {
   meeting.open(msg, state.players, state.youId);
 });
 
-net.on('chatMessage', (msg) => meeting.chat(msg.id, msg.text));
+net.on('chatMessage', (msg) => meeting.chat(msg.id, msg.text, !!msg.ghost));
 net.on('voteCast', (msg) => meeting.voteCast(msg.voterId));
 
 let voteRevealTimer = null;
@@ -540,7 +573,11 @@ net.on('voteResult', (msg) => {
   syncClock(msg);
   meeting.revealVotes(msg.counts);
   const p = msg.expelledId ? state.players.get(msg.expelledId) : null;
-  const text = p ? `${p.label} (${p.nickname}) fue despedido. ${msg.wasHacker ? 'Era el hacker.' : 'No era el hacker.'}` : 'Nadie fue despedido (empate o se saltó el voto).';
+  const text = p
+    ? `${p.label} (${p.nickname}) fue despedido. ${msg.wasHacker ? 'Era el hacker.' : 'No era el hacker.'}`
+    : msg.tie
+      ? '¡Empate! Nadie fue despedido.'
+      : 'Nadie fue despedido: ganó «saltar voto».';
   const fired = p && { color: p.color, label: p.label, nickname: p.nickname, wasHacker: msg.wasHacker, style: msg.ejectStyle };
   // Se dejan visibles los votos revelados un instante antes de cerrar la reunión.
   clearTimeout(voteRevealTimer);
@@ -557,10 +594,12 @@ net.on('voteResult', (msg) => {
       }
       return;
     }
-    if (!p) return gameUi.toast(text, 4500);
+    if (!p) return msg.tie ? null : gameUi.toast(text, 4500);
     // Animación del despido (tornado, caja o papelera); después queda el aviso por si alguien la saltó
     cinematics.eject(fired).then(() => gameUi.toast(text, 3500));
-  }, 2200);
+  }, msg.tie ? 3800 : 2200);
+  // Empate: la balanza aparece sobre la votación (todos la ven a la vez; el servidor pausa la partida)
+  if (msg.tie) setTimeout(() => meeting.showTie(msg.counts), 900);
 });
 
 net.on('gameOver', (msg) => {
@@ -696,7 +735,9 @@ function tick(now) {
   if (player) {
     player.setFrozen(state.frozenUntil > sNow);
     const canMove =
-      state.alive && !player.frozen && !cinematics.active && !taskModal.isOpen && !meeting.isOpen && !visitorBadge?.isOpen && state.status !== 'meeting';
+      state.alive && !player.frozen && !cinematics.active && !taskModal.isOpen && !meeting.isOpen && !visitorBadge?.isOpen &&
+      // En la sala de espera (lobby) nadie camina hasta que el anfitrión inicia la partida
+      (state.status === 'playing' || state.status === 'visit');
     const a = canMove ? controls.axis() : { x: 0, y: 0 };
     const isFp = view === 'fp';
     if (isFp) {
@@ -738,6 +779,13 @@ function tick(now) {
   updateDoors(world.doors, robotPositions, dt);
   updateSoc(world.socFx, dt, state.status === 'playing' && !!state.sabotage);
   updateTurnstile(world.turnstile, robotPositions, dt);
+  // Mapa de áreas: botón visible con robot en pantalla; se cierra si empieza una reunión o animación
+  mapButton.classList.toggle('hidden', !player || cinematics.active || meeting.isOpen);
+  if (areaMap.isOpen) {
+    if (!player || meeting.isOpen || cinematics.active) areaMap.hide();
+    else areaMap.update(player.root.position, player.root.rotation.y, roomAt(player.root.position.x, player.root.position.z)?.id ?? null);
+  }
+
   if (tour?.active && player) {
     tour.update(dt, now / 1000, player.root.position);
     robotPositions.push(guide.root.position);
@@ -1001,23 +1049,17 @@ function updateHud(sNow) {
     (state.status === 'visit' || canAct());
   hud.interactKey.classList.toggle('ready', canInteract);
 
-  // Robots cercanos: a quién secuestrar o reportar
-  hijackTarget = null;
+  // Robots desconectados (secuestrados) en el piso cerca: se pueden reportar
   reportTarget = null;
-  let bestHijack = HIJACK_RANGE;
   let bestReport = REPORT_RANGE;
   if (state.status === 'playing' && state.alive) {
     for (const r of remotes.entries(sNow)) {
-      if (!r.alive) continue;
+      if (!r.down) continue;
       if (view === 'fp' && !fp.inFront(p, r.position.x, r.position.z)) continue;
       const d = Math.hypot(r.position.x - p.x, r.position.z - p.z);
-      if (r.frozen && d < bestReport) {
+      if (d < bestReport) {
         bestReport = d;
         reportTarget = r;
-      }
-      if (!r.frozen && d < bestHijack) {
-        bestHijack = d;
-        hijackTarget = r;
       }
     }
   }
@@ -1026,9 +1068,9 @@ function updateHud(sNow) {
   const buttonBlocked = nearest?.kind === 'emergency' && state.status === 'playing' && state.mode !== 'defensa' && !!state.sabotage;
   if (meeting.isOpen || isFrozen()) gameUi.action(null);
   else if (buttonBlocked) gameUi.action('E', 'Botón bloqueado: hay un ataque en curso', true);
-  else if (reportTarget) gameUi.action('R', `Reportar a ${label(reportTarget.id)} (congelado)`);
-  else if (state.role === 'hacker' && hijackTarget)
-    gameUi.action('Q', cooldown > 0 ? `Secuestrar sesión (${Math.ceil(cooldown / 1000)} s)` : `Secuestrar a ${label(hijackTarget.id)}`);
+  else if (reportTarget) gameUi.action('R', `Reportar a ${label(reportTarget.id)} (desconectado)`);
+  else if (state.role === 'hacker' && state.status === 'playing' && state.alive)
+    gameUi.action('Q', cooldown > 0 ? `Secuestrar sesión (${Math.ceil(cooldown / 1000)} s)` : 'Secuestrar sesión: elige a un robot', cooldown > 0);
   else if (nearest?.kind === 'sky' && (canInteract || (state.status === 'lobby' && !cinematics.active)))
     gameUi.action('E', `${nearest.label} (solo en tu pantalla)`);
   else gameUi.action(null);
@@ -1052,7 +1094,10 @@ function updateHud(sNow) {
       const left = Math.max(0, Math.ceil((sab.deadline - sNow) / 1000));
       const temp = sab.type === 'S_COOLING' ? ` · ${roomTemp(sNow).toFixed(1)} °C` : '';
       gameUi.banner(`${SAB_ICON[sab.type]} ${sab.label}${temp} · ${left} s · ${sab.hint}`, sab.critical ? 'crit' : 'warn');
-    } else if (!state.alive) gameUi.banner('Te despidieron: ahora solo observas', 'info');
+    } else if (!state.alive) {
+      const hijacked = !!state.players.get(state.youId)?.hijacked;
+      gameUi.banner(hijacked ? 'Te secuestraron la sesión: ahora eres espectador' : 'Te despidieron: ahora solo observas', 'info');
+    }
     else gameUi.banner(null);
   } else {
     gameUi.banner(null);
@@ -1225,7 +1270,7 @@ window.addEventListener('resize', () => {
   cinematics.resize();
 });
 
-if (import.meta.env.DEV) window.__game = { state, remotes, world, renderer, net, fp, iso, sky, setView: (v) => setView(v), placeRogueDevice: (sab) => placeRogueDevice(sab), cinematics };
+if (import.meta.env.DEV) window.__game = { state, remotes, world, renderer, net, fp, iso, sky, setView: (v) => setView(v), placeRogueDevice: (sab) => placeRogueDevice(sab), cinematics, meeting, areaMap };
 
 hud.room.textContent = 'Oficina';
 if (localStorage.getItem('intruso.view') === 'fp') setView('fp');

@@ -99,21 +99,23 @@ test('partida completa: tareas, secuestro, reporte, chat, voto y victoria', asyn
     const progress = await clients[admin2].next('taskProgress', (m) => m.done === 1);
     assert.equal(progress.done, 1);
 
-    // Secuestro: aún en enfriamiento inicial no pasa nada; luego sí
-    clients[hackerId].send('move', { x: 9, z: -5, rot: 0, room: 'red' });
+    // Secuestro remoto: aún en enfriamiento inicial no pasa nada; luego sí, desde otro cuarto
+    clients[hackerId].send('move', { x: -4, z: 3, rot: 0, room: 'oficina' });
     clients[admin2].send('move', { x: 9.5, z: -5, rot: 0, room: 'red' });
     await wait(100);
     clients[hackerId].send('hijack', { targetId: admin2 });
     await wait(100);
-    assert.equal((await db.listPlayers(code)).find((p) => p.id === admin2).frozenUntil ?? 0, 0, 'enfriamiento inicial');
+    assert.equal((await db.listPlayers(code)).find((p) => p.id === admin2).alive, true, 'enfriamiento inicial');
+    // Con 2 admins un secuestro deja solo 1 y gana el hacker: en la prueba se quita ese límite
+    await db.updateRoom(code, { initialAdmins: 0 });
     await db.updatePlayer(code, hackerId, { hijackReadyAt: 0 }); // saltar la espera en la prueba
     clients[hackerId].send('hijack', { targetId: admin2 });
-    const frozen = await clients[admin1].next('playerFrozen');
-    assert.equal(frozen.id, admin2);
+    const down = await clients[admin1].next('playerHijacked');
+    assert.equal(down.id, admin2);
     const hr = await clients[hackerId].next('hackerState', (m) => m.compromised === 1);
     assert.equal(hr.compromised, 1);
 
-    // El congelado no puede moverse; otro admin en el cuarto lo reporta
+    // Otro admin entra al cuarto, lo encuentra en el piso y lo reporta
     clients[admin1].send('move', { x: 9, z: -6, rot: 0, room: 'red' });
     await wait(100);
     clients[admin1].send('callMeeting', { reason: 'report', targetId: admin2 });
@@ -123,26 +125,24 @@ test('partida completa: tareas, secuestro, reporte, chat, voto y victoria', asyn
     assert.ok(hijackLine, 'el log de la reunión trae el secuestro');
     assert.equal(hijackLine.actor, 'BOT-???');
     const hackerIp = (await db.listPlayers(code)).find((p) => p.id === hackerId).ip;
-    assert.equal(hijackLine.ip, hackerIp, 'muestra la IP real del hacker');
+    assert.match(hackerIp, /^10\.0\.1\.\d\d$/);
+    assert.equal(hijackLine.ip, hackerIp.slice(0, -1) + '*', 'del hacker solo se ve la decena de su IP');
     assert.ok(meeting.logs.some((l) => l.action === 'enter' && l.target === 'MDF'), 'logs de movimiento');
 
     // Chat y votos (antes de terminar la discusión no se aceptan)
-    clients[admin1].send('chat', { text: 'La IP del hijack es la de alguien...' });
+    clients[admin1].send('chat', { text: 'La IP del hijack empieza como la de alguien...' });
     const chat = await clients[hackerId].next('chatMessage');
     assert.equal(chat.id, admin1);
     clients[admin1].send('vote', { targetId: hackerId });
     await wait(100);
     assert.equal((await db.listVotes(code, meeting.round)).length, 0, 'voto antes de tiempo ignorado');
     await wait(600);
-    // admin2 seguía congelado al empezar la reunión: no puede votar (ver rules.test.js).
-    assert.deepEqual(meeting.mutedIds, [admin2]);
-    clients[admin2].send('vote', { targetId: hackerId });
-    assert.match((await clients[admin2].next('error')).message, /secuestrada/);
-    // Para seguir probando el despido del hacker, se le devuelve el voto en la prueba.
+    clients[admin1].send('vote', { targetId: hackerId });
+    // El hacker no vota: la reunión se cierra al acabarse el tiempo, con el voto de admin1
+    await clients[admin1].next('voteCast');
     const live = await db.getRoom(code);
-    await db.updateRoom(code, { meeting: { ...live.meeting, mutedIds: [] } });
-    for (const id of [admin1, admin2]) clients[id].send('vote', { targetId: hackerId });
-    clients[hackerId].send('vote', { targetId: 'skip' });
+    await db.updateRoom(code, { meeting: { ...live.meeting, votingEndsAt: Date.now() - 1 } });
+    clients[admin1].send('meetingTimeout');
 
     const result = await clients[admin1].next('voteResult');
     assert.equal(result.expelledId, hackerId);

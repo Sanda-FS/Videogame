@@ -80,8 +80,9 @@ const ACTIONS = {
     const [meta, players] = await Promise.all([db.getRoom(conn.roomCode), db.listPlayers(conn.roomCode)]);
     const me = players.find((p) => p.id === conn.playerId);
     if (!me || !meta) return;
-    // Durante la reunión, congelado o expulsado no se mueve
-    if (meta.status === 'meeting') return;
+    // En la sala de espera nadie se mueve hasta que el anfitrión inicia; tampoco en la reunión,
+    // congelado o eliminado
+    if (meta.status !== 'playing') return;
     if (me.alive === false || (me.frozenUntil ?? 0) > Date.now()) return;
 
     const room = typeof msg.room === 'string' ? msg.room.slice(0, 20) : null;

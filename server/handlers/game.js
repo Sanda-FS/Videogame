@@ -3,7 +3,7 @@
 // Las funciones do* tienen la lógica y las usan tanto los humanos como los bots.
 import { RULES, assignRoles, taskProgress, checkWin, tallyVotes, buildClues } from '../game/match.js';
 import { taskSolved, TASKS, publicTask } from '../game/tasks.js';
-import { ROOMS, isRoom, botLabel, botIp, logEntry, purgeEntry } from '../game/logs.js';
+import { ROOMS, isRoom, botLabel, assignIps, maskIp, publicLog, logEntry, purgeEntry } from '../game/logs.js';
 import { SABOTAGES, startSabotage, publicSabotage, holdsComplete, HOLD_WINDOW_MS } from '../game/sabotage.js';
 import { seatPosition, lobbyPosition } from '../game/rooms.js';
 import { sampleAt, navRoomAt } from '../game/botNav.js';
@@ -68,32 +68,36 @@ export async function doCompleteTask(ctx, s, me, task, at = s.now) {
   return finishIfWon(ctx, s.code);
 }
 
+// Secuestro de sesión (remoto): la víctima queda desconectada en el piso de su cuarto (los
+// demás la pueden reportar) y pasa a espectador. Compromete el servidor de ese cuarto.
 export async function doHijack(ctx, s, me, target) {
   const { code, meta, now } = s;
-  // La recepción no tiene servidor: ahí el secuestro congela pero no compromete nada.
-  const server = ROOMS[me.room]?.server ?? null;
-  const frozenUntil = now + RULES.freezeMs;
+  const pos = target.isBot ? (sampleAt(target.brain?.plan, now) ?? target) : target;
+  const room = (target.isBot ? navRoomAt(pos.x, pos.z) : target.room) ?? target.room;
+  // La recepción y energía no tienen servidor: ahí solo desconecta a la víctima.
+  const server = ROOMS[room]?.server ?? null;
   me.hijackReadyAt = now + RULES.hijackCooldownMs;
-  target.frozenUntil = frozenUntil;
+  const patch = { alive: false, down: true, hijackedAt: now, x: pos.x, z: pos.z, room, frozenUntil: 0 };
   if (target.isBot) {
-    stopBot(target, now, frozenUntil);
-    await ctx.db.updatePlayer(code, target.id, { frozenUntil, brain: target.brain, x: target.x, z: target.z, room: target.room });
-    await sendToRoom(ctx, s.players, { type: 'botPlan', id: target.id, points: target.brain.plan });
-  } else {
-    await ctx.db.updatePlayer(code, target.id, { frozenUntil });
+    stopBot(target, now, now + 24 * 3600_000, pos); // ya no se mueve (sin Infinity: DynamoDB no lo acepta)
+    patch.brain = target.brain;
   }
+  Object.assign(target, patch);
+  await ctx.db.updatePlayer(code, target.id, patch);
   await ctx.db.updatePlayer(code, me.id, { hijackReadyAt: me.hijackReadyAt, hijacksSinceWipe: (me.hijacksSinceWipe ?? 0) + 1 });
   if (server && !meta.compromised.includes(server)) {
     meta.compromised = [...meta.compromised, server];
     await ctx.db.updateRoom(code, { compromised: meta.compromised });
   }
-  // La línea del secuestro no muestra al autor, pero sí su IP real.
-  const logTarget = server ?? ROOMS[me.room]?.tag ?? me.room;
-  await addLog(ctx, code, logEntry({ actor: 'BOT-???', ip: me.ip, target: logTarget, action: 'session hijack', room: me.room, kind: 'hijack' }, now));
+  // La línea del secuestro no muestra al autor y de su IP solo deja ver la decena (10.0.1.4*).
+  const logTarget = server ?? ROOMS[room]?.tag ?? room;
+  await addLog(ctx, code, logEntry({ actor: 'BOT-???', ip: maskIp(me.ip), owner: me.id, target: logTarget, action: 'session hijack', room, kind: 'hijack' }, now));
 
-  await sendToRoom(ctx, s.players, { type: 'playerFrozen', id: target.id, until: frozenUntil, now });
+  await sendToRoom(ctx, s.players, { type: 'playerHijacked', id: target.id, x: pos.x, z: pos.z, now });
   await sendHackerState(ctx, me, meta, now);
-  return finishIfWon(ctx, code);
+  if (await finishIfWon(ctx, code)) return true;
+  await broadcastRoomState(ctx, code);
+  return false;
 }
 
 export async function doCallMeeting(ctx, s, me, reason, reportedId = null) {
@@ -109,6 +113,11 @@ export async function doCallMeeting(ctx, s, me, reason, reportedId = null) {
     // A quien le secuestraron la sesión y sigue congelado no vota ni escribe en esta reunión.
     mutedIds: players.filter((p) => p.alive && isFrozen(p, now)).map((p) => p.id),
   };
+  // Los robots desconectados que había en el piso se retiran (como en cualquier reporte)
+  for (const p of players.filter((x) => x.down)) {
+    p.down = false;
+    await ctx.db.updatePlayer(code, p.id, { down: false });
+  }
 
   // Todos vuelven a la mesa y se descongelan; un sabotaje activo se cancela.
   const positions = [];
@@ -126,13 +135,13 @@ export async function doCallMeeting(ctx, s, me, reason, reportedId = null) {
   const logs = await ctx.db.listLogs(code, 40);
   meeting.botQueue = scheduleBots(players, logs, meeting, now);
   await ctx.db.updateRoom(code, { status: 'meeting', round, meeting, sabotage: null });
-  await addLog(ctx, code, logEntry({ actor: me.label, ip: me.ip, target: 'ALL', action: reason === 'report' ? 'reporte de robot congelado' : 'reunión de emergencia', room: 'oficina', kind: 'meeting' }, now));
+  await addLog(ctx, code, logEntry({ actor: me.label, ip: me.ip, target: 'ALL', action: reason === 'report' ? 'reporte de robot desconectado' : 'reunión de emergencia', room: 'oficina', kind: 'meeting' }, now));
 
   const { botQueue: _q, ...publicMeeting } = meeting;
   await sendToRoom(ctx, players, {
     type: 'meetingStarted',
     ...publicMeeting,
-    logs,
+    logs: logs.map(publicLog),
     compromised: (meta.compromised ?? []).length,
     positions,
     now,
@@ -192,7 +201,9 @@ export async function doSabotage(ctx, s, me, type) {
   }
   await ctx.db.updateRoom(code, patch);
   const actor = me.external ? 'INTERNET' : 'BOT-???';
-  await addLog(ctx, code, logEntry({ actor, ip: me.ip, target: def.server, action: def.action, room: def.room, kind: 'sabotage' }, now));
+  // Del hacker solo se ve la decena de la IP; de internet, la IP completa.
+  const ip = me.external ? me.ip : maskIp(me.ip);
+  await addLog(ctx, code, logEntry({ actor, ip, owner: me.external ? undefined : me.id, target: def.server, action: def.action, room: def.room, kind: 'sabotage' }, now));
   await sendToRoom(ctx, s.players, { type: 'sabotageStarted', sabotage: publicSabotage(sabotage), wave: meta.wave ?? 0, now });
   if (me.external) return broadcastRoomState(ctx, code);
   me.sabotageReadyAt = sabotage.deadline + RULES.sabotageCooldownMs; // se ajusta cuando termine
@@ -215,8 +226,8 @@ export async function endSabotage(ctx, s, { fixed, by = null }) {
     const hacker = players.find((p) => p.id === meta.hackerId);
     if (!meta.compromised.includes(def.server)) patch.compromised = meta.compromised = [...meta.compromised, def.server];
     const actor = sab.attackerIp ? 'INTERNET' : 'BOT-???';
-    const ip = sab.attackerIp ?? hacker?.ip ?? '';
-    await addLog(ctx, code, logEntry({ actor, ip, target: def.server, action: def.lossAction, room: def.room, kind: 'hijack' }, now));
+    const ip = sab.attackerIp ?? maskIp(hacker?.ip ?? '');
+    await addLog(ctx, code, logEntry({ actor, ip, owner: sab.attackerIp ? undefined : hacker?.id, target: def.server, action: def.lossAction, room: def.room, kind: 'hijack' }, now));
   }
   if (meta.mode === 'defensa') {
     // Siguiente ataque: cada oleada llega un poco antes.
@@ -262,7 +273,7 @@ export async function holdConsole(ctx, s, me, consoleId) {
 export async function doWipeLogs(ctx, s, me) {
   const { code, meta, now } = s;
   const logs = await ctx.db.listLogs(code);
-  const mine = logs.filter((l) => l.ip === me.ip && l.kind !== 'purge').slice(-RULES.wipeCount);
+  const mine = logs.filter((l) => (l.ip === me.ip || l.owner === me.id) && l.kind !== 'purge').slice(-RULES.wipeCount);
   if (!mine.length) return false;
   await ctx.db.deleteLogs(code, mine.map((l) => l.id));
   await addLog(ctx, code, purgeEntry(now));
@@ -313,6 +324,7 @@ export const GAME_ACTIONS = {
     const defense = meta.mode === 'defensa';
     const roles = new Map(assignRoles(players, Math.random, meta.mode).map((r) => [r.id, r]));
     await ctx.db.clearLogs(code);
+    const ips = assignIps(players.map((p) => p.id));
     for (const p of players) {
       const r = roles.get(p.id);
       Object.assign(p, {
@@ -326,7 +338,9 @@ export const GAME_ACTIONS = {
         hijacksSinceWipe: 0,
         fakeTaskLogs: [],
         label: botLabel(p.color),
-        ip: botIp(p.seat),
+        ip: ips.get(p.id),
+        down: false,
+        hijackedAt: 0,
         room: 'oficina',
         ...seatPosition(p.seat),
       });
@@ -407,11 +421,8 @@ export const GAME_ACTIONS = {
     if (!canAct(s, me) || me.role !== 'hacker') return;
     if (now < (me.hijackReadyAt ?? 0)) return;
     const target = players.find((p) => p.id === msg.targetId);
-    if (!target || target.id === me.id || !target.alive || isFrozen(target, now)) return;
-    // Mismo cuarto. Los bots pueden haber cambiado de cuarto en el camino: se mira su posición real.
-    const targetRoom = target.isBot ? navRoomAt(...xz(sampleAt(target.brain?.plan, now) ?? target)) : target.room;
-    if (!me.room || targetRoom !== me.room) return;
-    if (target.isBot) target.room = targetRoom;
+    // Remoto: el hacker elige a cualquier robot activo, esté donde esté.
+    if (!target || target.id === me.id || !target.alive) return;
     await doHijack(ctx, s, me, target);
   },
 
@@ -425,7 +436,8 @@ export const GAME_ACTIONS = {
     let reportedId = null;
     if (msg.reason === 'report') {
       const target = players.find((p) => p.id === msg.targetId);
-      if (!target || !isFrozen(target, now) || target.room !== me.room) return;
+      // Se reporta a un robot desconectado que sigue en el piso del mismo cuarto
+      if (!target || !target.down || target.room !== me.room) return;
       reportedId = target.id;
     } else {
       if (me.room !== 'oficina') return;
@@ -444,7 +456,15 @@ export const GAME_ACTIONS = {
     const s = await load(ctx, connectionId);
     if (!s) return;
     const { code, meta, players, me, now } = s;
-    if (meta.status !== 'meeting' || !me.alive) return;
+    if (meta.status !== 'meeting') return;
+    if (!me.alive) {
+      // Eliminados: canal aparte que solo leen otros eliminados
+      if (now - (me.lastChatAt ?? 0) < 700) return;
+      const text = String(msg.text ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, RULES.chatMax);
+      if (!text) return;
+      await ctx.db.updatePlayer(code, me.id, { lastChatAt: now });
+      return sendToRoom(ctx, players.filter((p) => !p.alive), { type: 'chatMessage', id: me.id, text, ghost: true, now });
+    }
     if (isMuted(meta.meeting, me.id)) return ctx.send(connectionId, { type: 'error', message: 'Tu sesión fue secuestrada: no puedes escribir en esta reunión' });
     if (now - (me.lastChatAt ?? 0) < 700) return;
     const text = String(msg.text ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, RULES.chatMax);
@@ -462,7 +482,12 @@ export const GAME_ACTIONS = {
     if (isMuted(m, me.id)) return ctx.send(connectionId, { type: 'error', message: 'Tu sesión fue secuestrada: no puedes votar en esta reunión' });
     if (now < m.discussionEndsAt) return;
     const targetId = msg.targetId === 'skip' ? 'skip' : String(msg.targetId ?? '');
-    if (targetId !== 'skip' && !players.some((p) => p.id === targetId && p.alive)) return;
+    // Nadie vota por sí mismo (saltar sí se puede)
+    if (targetId === me.id) return ctx.send(connectionId, { type: 'error', message: 'No puedes votar por ti mismo' });
+    // Solo robots activos y conectados (al desconectarse, el jugador sale de la sala)
+    if (targetId !== 'skip' && !players.some((p) => p.id === targetId && p.alive)) {
+      return ctx.send(connectionId, { type: 'error', message: 'Ese robot ya no está en la partida' });
+    }
     await castVote(ctx, s, me, targetId);
   },
 
@@ -574,7 +599,7 @@ export async function resolveMeeting(ctx, code, round) {
 
   const players = await db.listPlayers(code);
   const votes = await db.listVotes(code, round);
-  const { counts, expelledId } = tallyVotes(votes, players, meta.meeting.mutedIds);
+  const { counts, expelledId, tie } = tallyVotes(votes, players, meta.meeting.mutedIds);
   const now = Date.now();
   const expelled = players.find((p) => p.id === expelledId);
   if (expelled) {
@@ -582,8 +607,9 @@ export async function resolveMeeting(ctx, code, round) {
     await db.updatePlayer(code, expelled.id, { alive: false });
     await addLog(ctx, code, logEntry({ actor: 'SYSTEM', ip: '10.0.0.1', target: expelled.label, action: 'sesión revocada (despedido)', kind: 'system' }, now));
   }
-  // Si despiden a alguien, todos ven la misma animación (tornado, caja o papelera): la partida se pausa
-  const pause = expelled ? RULES.ejectMs : 0;
+  // Si despiden a alguien, todos ven la misma animación (tornado, caja o papelera); si hay
+  // empate, la del empate. Mientras tanto la partida se pausa.
+  const pause = expelled ? RULES.ejectMs : tie ? RULES.tieMs : 0;
   if (pause) await db.updateRoom(code, { pausedUntil: now + pause });
   const hacker = players.find((p) => p.role === 'hacker');
   if (hacker) {
@@ -602,6 +628,7 @@ export async function resolveMeeting(ctx, code, round) {
     expelledId: expelled?.id ?? null,
     wasHacker: expelled ? expelled.role === 'hacker' : false,
     ejectStyle: expelled ? Math.floor(Math.random() * 3) : null,
+    tie: !!tie,
     counts,
     now,
   });
@@ -628,7 +655,7 @@ export async function finishIfWon(ctx, code) {
     hackerId: meta.hackerId,
     hackerLabel: hacker?.label ?? null,
     hackerNickname: hacker?.nickname ?? null,
-    clues: buildClues(logs, hacker),
+    clues: buildClues(logs, hacker, players),
     phishLessons: meta.phishLessons ?? [],
     progress: taskProgress(players),
     compromised: (meta.compromised ?? []).length,

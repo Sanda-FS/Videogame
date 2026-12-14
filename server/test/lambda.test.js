@@ -39,9 +39,9 @@ test('lambda: entrar varios a la vez no repite colores y el candado se libera', 
   assert.equal(new Set(players.map((p) => p.color)).size, 5, 'cada quien su color');
   assert.equal(last('h', 'roomState').players.length, 5, 'el anfitrión ve a todos');
 
-  // El movimiento no toma candado pero sí se reenvía a los demás
+  // El movimiento no toma candado; en la sala de espera nadie se mueve (no se reenvía)
   await handler(ev('a', '$default', { action: 'move', x: 1, z: 2, rot: 0, room: 'oficina' }));
-  assert.ok(last('h', 'playerMoved'), 'el anfitrión recibe el movimiento');
+  assert.equal(last('h', 'playerMoved'), undefined, 'en el lobby no se camina');
 
   assert.ok(![...fake.items.keys()].some((k) => k.endsWith('\u0000LOCK')), 'no queda ningún candado puesto');
 

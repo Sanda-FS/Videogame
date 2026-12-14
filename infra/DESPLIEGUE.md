@@ -53,7 +53,7 @@ Parámetros opcionales: `--parameter-overrides StageName=prod AlertEmail=<correo
 el 80 % de 5 USD). La URL del WebSocket sale en **Outputs** → `WebSocketUrl`; si el stack ya
 existía, no cambia.
 
-Prueba rápida del backend desplegado (debe imprimir cuatro ✔: conexión, sala, segundo jugador y movimiento):
+Prueba rápida del backend desplegado (debe imprimir cuatro ✔: conexión, sala, segundo jugador y un bot que agrega el anfitrión):
 
 ```powershell
 node server/local/smoke.js wss://wm0t8k8quc.execute-api.us-east-2.amazonaws.com/prod

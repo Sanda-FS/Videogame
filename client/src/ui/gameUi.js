@@ -16,7 +16,7 @@ const ROOM_NAMES = {
 
 const secs = (ms) => (ms > 0 ? `${Math.ceil(ms / 1000)} s` : 'lista');
 
-export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, onSabotage, onWipe, onFakeTask, onSetMode, onLeave }) {
+export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, onSabotage, onWipe, onHijack, onFakeTask, onSetMode, onLeave }) {
   const ui = {
     progress: $('progress'),
     progressFill: $('progress-fill'),
@@ -30,6 +30,7 @@ export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, 
     sabCooldown: $('sab-cooldown'),
     sabButtons: [...document.querySelectorAll('#hacker-info [data-sab]')],
     wipeButton: $('wipe-button'),
+    hijackButton: $('hijack-button'),
     wipeCooldown: $('wipe-cooldown'),
     fakeButton: $('fake-task-button'),
     fakeLeft: $('fake-task-left'),
@@ -68,6 +69,7 @@ export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, 
   ui.botRemove.addEventListener('click', onRemoveBot);
   for (const b of ui.sabButtons) b.addEventListener('click', () => onSabotage(b.dataset.sab));
   ui.wipeButton.addEventListener('click', onWipe);
+  ui.hijackButton.addEventListener('click', () => onHijack?.());
   ui.fakeButton.addEventListener('click', onFakeTask);
 
   let toastTimer = 0;
@@ -109,8 +111,8 @@ export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, 
         mode === 'defensa'
           ? 'Todos son admins. Desde internet atacarán el centro de datos en oleadas cada vez más seguidas: arreglen cada ataque antes de que venza y resistan hasta que termine el turno. Si comprometen 3 servidores, pierden.'
           : role === 'hacker'
-            ? 'Secuestra sesiones (Q) para comprometer 3 servidores, sabotea (1–3, 5–7) y borra tus huellas (4) sin que te descubran. Tus tareas son falsas: con 8 dejas hasta 2 en el log como coartada.'
-            : 'Haz tus tareas, arregla los sabotajes y lee los logs en las reuniones para descubrir al hacker. Reporta (R) a los robots congelados.';
+            ? 'Secuestra sesiones a distancia (Q): desconectas a un robot y comprometes el servidor de su cuarto. Compromete 3, sabotea (1–3, 5–7) y borra tus huellas (4) sin que te descubran. Tus tareas son falsas: con 8 dejas hasta 2 en el log como coartada.'
+            : 'Haz tus tareas, arregla los sabotajes y lee los logs en las reuniones para descubrir al hacker. Si encuentras un robot desconectado en el piso, repórtalo (R).';
       ui.reveal.classList.remove('hidden');
       setTimeout(() => ui.reveal.classList.add('hidden'), 3500);
     },
@@ -134,6 +136,7 @@ export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, 
     hacker({ compromised, cooldownLeft, sabotageLeft, wipeLeft, fakeTasksLeft = 0, sabotageActive }) {
       ui.hackerCompromised.textContent = `${compromised}/3`;
       ui.hackerCooldown.textContent = secs(cooldownLeft);
+      ui.hijackButton.disabled = cooldownLeft > 0;
       ui.sabCooldown.textContent = sabotageActive ? 'en curso' : secs(sabotageLeft);
       for (const b of ui.sabButtons) b.disabled = sabotageActive || sabotageLeft > 0;
       ui.wipeCooldown.textContent = secs(wipeLeft);

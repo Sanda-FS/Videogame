@@ -29,7 +29,8 @@ export function createMeeting({ onVote, onChat, onTimeout }) {
   chatForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = chatInput.value.trim();
-    if (!text || !m?.alive || m.silenced) return;
+    // Los eliminados escriben en su propio canal (solo los leen otros eliminados)
+    if (!text || !m || (m.alive && m.silenced)) return;
     onChat(text);
     chatInput.value = '';
   });
@@ -51,7 +52,7 @@ export function createMeeting({ onVote, onChat, onTimeout }) {
     const reported = meeting.reportedId ? players.get(meeting.reportedId) : null;
     sub.textContent =
       meeting.reason === 'report'
-        ? `${caller?.label ?? 'Alguien'} reportó a ${reported?.label ?? 'un robot'} congelado · Servidores comprometidos: ${meeting.compromised}/3`
+        ? `${caller?.label ?? 'Alguien'} encontró a ${reported?.label ?? 'un robot'} desconectado en el piso · Servidores comprometidos: ${meeting.compromised}/3`
         : `${caller?.label ?? 'Alguien'} presionó el botón de emergencia · Servidores comprometidos: ${meeting.compromised}/3`;
 
     logBody.replaceChildren(
@@ -71,9 +72,9 @@ export function createMeeting({ onVote, onChat, onTimeout }) {
     requestAnimationFrame(() => (scroll.scrollTop = scroll.scrollHeight));
 
     chatLog.replaceChildren();
-    chatInput.disabled = !m.alive || m.silenced;
+    chatInput.disabled = m.alive && m.silenced;
     chatInput.placeholder = !m.alive
-      ? 'Los despedidos no pueden escribir'
+      ? 'Chat de eliminados: solo te leen otros eliminados'
       : m.silenced ? 'Tu sesión fue secuestrada: no puedes escribir' : 'Escribe tu sospecha… (Enter)';
     const others = [...muted].filter((id) => id !== youId).map((id) => players.get(id)?.label ?? 'Un robot');
     const lines = [];
@@ -84,7 +85,37 @@ export function createMeeting({ onVote, onChat, onTimeout }) {
     summary.classList.add('hidden');
     renderVotes();
     root.classList.remove('hidden');
-    if (m.alive && !m.silenced) chatInput.focus();
+    if (!m.silenced || !m.alive) chatInput.focus();
+    tieEl?.remove();
+    tieEl = null;
+  }
+
+  // Animación del empate: una balanza que no se decide, con los robots empatados a cada lado
+  let tieEl = null;
+  function showTie(counts) {
+    if (!m) return;
+    const max = Math.max(0, ...Object.values(counts ?? {}));
+    const tied = Object.entries(counts ?? {}).filter(([, n]) => n === max && max > 0).map(([id]) => id);
+    const chip = (id) =>
+      id === 'skip'
+        ? el('span', { className: 'tie-chip skip', textContent: 'Saltar' })
+        : el('span', { className: 'tie-chip', style: `--robot-color:${m.players.get(id)?.color ?? '#8a97a6'}` }, robotIcon(m.players.get(id)?.color ?? '#8a97a6'), m.players.get(id)?.label ?? 'Robot');
+    const left = tied.filter((_, i) => i % 2 === 0);
+    const right = tied.filter((_, i) => i % 2 === 1);
+    tieEl = el('div', { className: 'tie-overlay', role: 'status', 'aria-live': 'assertive' },
+      el('div', { className: 'tie-card' },
+        el('div', { className: 'tie-title', textContent: '¡Empate!' }),
+        el('div', { className: 'tie-scale' },
+          el('div', { className: 'tie-beam' },
+            el('div', { className: 'tie-pan left' }, ...left.map(chip)),
+            el('div', { className: 'tie-pan right' }, ...right.map(chip)),
+          ),
+          el('div', { className: 'tie-post' }),
+        ),
+        el('div', { className: 'tie-sub', textContent: `${max} ${max === 1 ? 'voto' : 'votos'} cada uno: nadie es despedido` }),
+      ),
+    );
+    root.querySelector('.meeting-card').append(tieEl);
   }
 
   function renderVotes() {
@@ -106,7 +137,9 @@ export function createMeeting({ onVote, onChat, onTimeout }) {
         if (p.alive === false) b.classList.add('dead');
         if (m.myVote === id) b.classList.add('mine');
         b.title = p.nickname;
-        b.disabled = !canVote || p.alive === false;
+        // No se puede votar por uno mismo (saltar sí)
+        b.disabled = !canVote || p.alive === false || id === m.youId;
+        if (id === m.youId) b.title = 'No puedes votar por ti mismo';
         b.addEventListener('click', () => vote(id));
         return b;
       }),
@@ -156,6 +189,12 @@ export function createMeeting({ onVote, onChat, onTimeout }) {
       m = null;
       root.classList.add('hidden');
     },
+    // Lista nueva de jugadores (llega con cada roomState): quien se desconectó ya no sale
+    updatePlayers(players) {
+      if (!m) return;
+      m.players = players;
+      renderVotes();
+    },
     voteCast(voterId) {
       if (!m) return;
       m.voted.add(voterId);
@@ -168,11 +207,12 @@ export function createMeeting({ onVote, onChat, onTimeout }) {
       clock.textContent = 'Votos revelados';
       renderVotes();
     },
-    chat(from, text) {
+    showTie,
+    chat(from, text, ghost = false) {
       if (!m) return;
       const p = m.players.get(from);
-      const line = el('div', {},
-        el('span', { className: 'who', style: `color:${p?.color ?? '#333'}`, textContent: `${p?.label ?? '???'}: ` }),
+      const line = el('div', { className: ghost ? 'ghost' : '', title: ghost ? 'Chat de eliminados' : '' },
+        el('span', { className: 'who', style: `color:${p?.color ?? '#333'}`, textContent: `${ghost ? '👻 ' : ''}${p?.label ?? '???'}: ` }),
         document.createTextNode(text),
       );
       chatLog.append(line);

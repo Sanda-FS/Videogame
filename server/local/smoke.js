@@ -1,6 +1,7 @@
 // Prueba rápida contra el WebSocket ya desplegado en AWS (o el local):
-//   node server/local/smoke.js wss://<id>.execute-api.us-east-1.amazonaws.com/prod
-// Crea una sala, entra un segundo jugador, se mueve y sale. No deja nada guardado.
+//   node server/local/smoke.js wss://<id>.execute-api.us-east-2.amazonaws.com/prod
+// Crea una sala, entra un segundo jugador, el anfitrión agrega y quita un bot, y salen.
+// No deja nada guardado.
 import WebSocket from 'ws';
 
 const url = process.argv[2] || 'ws://localhost:8080';
@@ -46,9 +47,12 @@ try {
   b.send('joinRoom', { roomCode: code, nickname: 'Prueba2' });
   await b.next('roomState');
   console.log(`✔ segundo jugador adentro (${ms()})`);
-  b.send('move', { x: 1, z: 2, rot: 0, room: 'oficina' });
-  await a.next('playerMoved');
-  console.log(`✔ el movimiento llega al otro jugador (${ms()})`);
+  // En la sala de espera nadie camina; se prueba una acción del anfitrión que ven todos
+  a.send('addBot');
+  const withBot = await b.next('roomState');
+  if (withBot.players.length !== 3) throw new Error(`se esperaban 3 robots y hay ${withBot.players.length}`);
+  a.send('removeBot');
+  console.log(`✔ el anfitrión agrega un bot y el otro jugador lo ve (${ms()})`);
   a.close();
   b.close();
   console.log('Todo bien: el backend responde.');

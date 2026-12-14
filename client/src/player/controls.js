@@ -6,7 +6,7 @@ const MOVE_KEYS = {
   KeyD: 'right', ArrowRight: 'right',
 };
 
-export function createControls({ onInteract, onHijack, onReport, onHotkey, onToggleView, onSpectate, onTablet } = {}) {
+export function createControls({ onInteract, onHijack, onReport, onHotkey, onToggleView, onSpectate, onTablet, onMap } = {}) {
   const held = new Set();
   const typing = (e) =>
     e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
@@ -25,6 +25,7 @@ export function createControls({ onInteract, onHijack, onReport, onHotkey, onTog
     if (e.code === 'KeyR') onReport?.();
     if (e.code === 'KeyV') onToggleView?.();
     if (e.code === 'KeyT') onTablet?.();
+    if (e.code === 'KeyM') onMap?.();
     if (/^Digit[1-8]$/.test(e.code)) onHotkey?.(Number(e.code.slice(5)));
   });
   window.addEventListener('keyup', (e) => {

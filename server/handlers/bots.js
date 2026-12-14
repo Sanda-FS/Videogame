@@ -164,6 +164,7 @@ async function runBots(ctx, s) {
   for (const bot of s.players.filter((p) => p.isBot && p.alive && p.brain)) {
     const fresh = await ctx.db.getRoom(s.code);
     if (fresh?.status !== 'playing') return; // una acción de otro bot terminó la fase
+    if (!bot.alive) continue; // lo secuestraron en esta misma vuelta
     s.meta = fresh;
     await stepBot(ctx, s, bot);
   }
@@ -285,13 +286,12 @@ async function decide(ctx, s, bot, pos) {
   const b = bot.brain;
 
   if (bot.role === 'admin') {
-    // ¿Hay un robot congelado cerca? Lo reporta.
-    const frozen = players.find(
-      (p) => p.id !== bot.id && p.alive && isFrozen(p, now) && near(pos, playerPos(p, now), 5) && navRoomAt(...xz(playerPos(p, now))) === bot.room,
-    );
-    if (frozen) {
+    // ¿Hay un robot desconectado (secuestrado) en el piso cerca? Lo reporta.
+    const down = players.find((p) => p.id !== bot.id && p.down && near(pos, p, 5) && p.room === navRoomAt(pos.x, pos.z));
+    if (down) {
+      bot.room = navRoomAt(pos.x, pos.z);
       await save(ctx, s, bot, pos);
-      return doCallMeeting(ctx, s, bot, 'report', frozen.id);
+      return doCallMeeting(ctx, s, bot, 'report', down.id);
     }
     const task = bot.tasks.find((t) => !t.done);
     // Entre tarea y tarea a veces da una vuelta (si no, los bots terminan todo en un minuto).
@@ -310,11 +310,16 @@ async function decide(ctx, s, bot, pos) {
     await save(ctx, s, bot, pos);
     await doWipeLogs(ctx, s, bot);
   }
-  if (now >= (bot.hijackReadyAt ?? 0)) {
-    const victims = players.filter((p) => p.id !== bot.id && p.alive && !isFrozen(p, now));
-    const sameRoom = victims.filter((p) => navRoomAt(...xz(playerPos(p, now))) === navRoomAt(pos.x, pos.z));
-    const target = sameRoom.length ? pick(sameRoom) : Math.random() < 0.5 ? pick(victims) : null;
-    if (target) return go(ctx, s, bot, pos, playerPos(target, now), { mode: 'chase', targetId: target.id });
+  // Secuestro remoto: elige a un admin activo, de preferencia lejos (en otro cuarto) para no quedar cerca
+  if (now >= (bot.hijackReadyAt ?? 0) && Math.random() < 0.5) {
+    const victims = players.filter((p) => p.id !== bot.id && p.alive);
+    const far = victims.filter((p) => navRoomAt(...xz(playerPos(p, now))) !== navRoomAt(pos.x, pos.z));
+    const target = pick(far.length ? far : victims);
+    if (target) {
+      await save(ctx, s, bot, pos);
+      if (await doHijack(ctx, s, bot, target)) return; // ganó la partida
+      // y sigue fingiendo tareas o caminando (abajo)
+    }
   }
   if (Math.random() < 0.5) {
     const task = pick(bot.tasks);

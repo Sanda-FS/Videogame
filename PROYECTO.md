@@ -29,29 +29,29 @@ Hacer una experiencia multijugador en el navegador que sea divertida y que adem�
 
 ### 2.1 Flujo de partida (6–8 min)
 
-1. **Lobby:** el jugador escribe un apodo y crea o se une a una sala con un código de 4 letras. La sala admite de 4 a 8 jugadores, y si faltan se completan con bots al empezar (el host también puede agregar o quitar bots en el lobby; basta 1 persona para jugar). Mientras esperan, los robots están en la **parada del camión** del personal, afuera de la barda.
+1. **Lobby:** el jugador escribe un apodo y crea o se une a una sala con un código de 4 letras. La sala admite de 4 a 8 jugadores, y si faltan se completan con bots al empezar (el host también puede agregar o quitar bots en el lobby; basta 1 persona para jugar). Mientras esperan, los robots están en la **parada del camión** del personal, afuera de la barda. Ahí nadie se mueve hasta que el anfitrión inicia la partida.
 2. **Llegada y roles:** al empezar, el camión recoge a los robots, los deja en la entrada del site y cruzan el torniquete (animación de ~6 s; se salta con un botón o `Esc`). Después se revela el rol: 1 hacker en secreto; los demás son admins. Mientras corre la animación el servidor pausa la partida (`pausedUntil`), así que saltarla no da ventaja.
 3. **Fase de trabajo:** los admins hacen tareas y el hacker sabotea y finge que trabaja.
-4. **Reunión:** se convoca con el botón de emergencia en la mesa de juntas o al encontrar a un robot congelado.
+4. **Reunión:** se convoca con el botón de emergencia en la mesa de juntas o al encontrar a un robot desconectado en el piso (secuestrado).
 5. **Discusión (60 s):** todos ven el **log de red** reciente y debaten en un **chat de texto** (solo activo durante la reunión, máximo 120 caracteres por mensaje). Los bots también escriben ahí.
-6. **Votación (30 s):** se vota por un jugador o se salta. El más votado es expulsado: un **tornado** se lo lleva y se dice si era el hacker o un admin (~4.5 s, la partida se pausa igual que en la llegada).
+6. **Votación (30 s):** se vota por un jugador o se salta. Nadie puede votar por sí mismo ni por un robot que ya se desconectó (su tarjeta desaparece para todos). Si hay empate (entre robots o contra «saltar»), todos ven la animación de la balanza y nadie sale. El más votado es expulsado: un **tornado** se lo lleva y se dice si era el hacker o un admin (~4.5 s, la partida se pausa igual que en la llegada).
 7. Si nadie ha ganado, vuelve la fase de trabajo.
 8. **Resultado y aprendizaje:** primero una escena corta según quién ganó (los admins festejan con confeti y el hacker desconectado a un lado, o el hacker se ríe frente a los racks en rojo), y luego se revela quién era el hacker y una **pantalla final educativa** explica las pistas clave de los logs que lo delataban (o que se pasaron por alto).
 
 ### 2.2 Condiciones de victoria
 
 - **Admins ganan:** cuando terminan todas las tareas (las de los bots admins también cuentan) **o** expulsan al hacker.
-- **Hacker gana:** cuando compromete **3 servidores**, **o** cuando un sabotaje crítico no se resuelve a tiempo, **o** cuando quedan solo 2 admins activos (en partidas de prueba con menos de 4 robots: en cuanto expulsan a un admin).
+- **Hacker gana:** cuando compromete **3 servidores**, **o** cuando un sabotaje crítico no se resuelve a tiempo, **o** cuando quedan muy pocos admins activos (despedidos por error o secuestrados): 2 con 5 admins o más al empezar; 1 en partidas chicas.
 
 ### 2.3 Roles
 
 **Admin (robot de mantenimiento)**
 - Hace sus 3 tareas asignadas.
 - Arregla sabotajes.
-- Reporta robots congelados y convoca reuniones.
+- Reporta robots desconectados (en el piso) y convoca reuniones.
 
 **Hacker**
-- **Secuestrar sesión:** congela a un robot cercano durante 20 s y compromete el servidor del cuarto (ver tabla de servidores en 3.1). En la recepción y en el cuarto de energía, que no tienen servidor, solo congela. Un servidor ya comprometido no vuelve a contar. Tiene un enfriamiento de 30 s.
+- **Secuestrar sesión (remoto):** el hacker elige de una lista a cualquier robot activo, esté donde esté. La víctima queda eliminada: su robot cae desconectado al piso de su cuarto (los demás lo pueden reportar) y el jugador pasa a **espectador** (sin colisiones, tareas ni votos; en las reuniones solo escribe en el chat de eliminados). Compromete el servidor del cuarto de la víctima (ver tabla en 3.1); en la recepción y en energía, que no tienen servidor, solo la elimina. Un servidor ya comprometido no vuelve a contar. Enfriamiento de 45 s.
 - **Sabotajes:** tienen un enfriamiento de 40 s; los tipos están en la sección 2.5.
 - **Borrar logs:** elimina sus últimas 3 entradas, pero deja una línea `[LOG PURGED]` visible. Tiene un enfriamiento de 60 s.
 - **Tareas falsas:** puede pararse en una tarea para fingir que trabaja, pero esto no genera un log de tarea completada.
@@ -80,9 +80,9 @@ Hacer una experiencia multijugador en el navegador que sea divertida y que adem�
 
 - **Dónde se arreglan:** `S_WEB_DOWN` en las dos consolas de la sala de servidores (rack `SRV-WEB` y terminal de `T_RESTART`), sostenidas por **dos robots distintos** a la vez (cada uno solo puede sostener una); `S_PORT_OPEN` en la terminal del firewall o en `FW-01`, bloqueando la regla de telnet; `S_PHISHING` en la terminal de correo de la oficina o en `SRV-MAIL`, marcándolo como phishing.
 - **Si se vence:** un sabotaje crítico da la victoria al hacker. Si nadie reporta el phishing, el hacker roba credenciales y **compromete `SRV-MAIL`** (cuenta para los 3 servidores).
-- Solo puede haber un sabotaje a la vez. Mientras hay uno crítico, el botón de emergencia no funciona; reportar a un robot congelado sí, y la reunión cancela el sabotaje.
+- Solo puede haber un sabotaje a la vez. Mientras hay uno crítico, el botón de emergencia no funciona; reportar a un robot desconectado sí, y la reunión cancela el sabotaje.
 - El enfriamiento de 40 s empieza cuando termina el sabotaje.
-- Cada sabotaje deja en el log una línea `BOT-???` con la IP real del hacker (igual que el secuestro): es una pista.
+- Cada sabotaje deja en el log una línea `BOT-???` con la IP **parcial** del hacker (igual que el secuestro): es una pista.
 - Aviso para todos con cuenta regresiva; `S_WEB_DOWN` pone en rojo las luces de todo el mapa y los otros, las de sus consolas.
 
 ### 2.6 Logs de red (mecánica central)
@@ -93,28 +93,28 @@ Cada acción relevante genera una línea:
 19:04:12  BOT-ROJO   10.0.1.12 → SRV-WEB    ssh login OK
 19:04:30  BOT-AZUL   10.0.1.15 → SW-CORE    task T_CABLES done
 19:04:38  BOT-VERDE  10.0.1.18 → CUARTO-RED enter
-19:04:41  BOT-???    10.0.1.18 → SW-CORE    session hijack
+19:04:41  BOT-???    10.0.1.4* → SW-CORE    session hijack
 19:04:55  [LOG PURGED]
 ```
 
 - **Logs de movimiento:** cada vez que un robot cambia de cuarto, el servidor genera una línea `enter` con su nombre, IP y cuarto (lo detecta cuando `move` trae un `room` distinto al último guardado).
-- La línea de `session hijack` aparece **sin autor real** (`BOT-???`), pero sí muestra la IP y el servidor afectado.
+- La línea de `session hijack` aparece **sin autor real** (`BOT-???`) y con la IP **parcial**: solo la decena (`10.0.1.4*`). Al empezar, las IP se reparten en parejas (o tríos) que comparten la decena, así que la IP apunta a 2–3 sospechosos y hay que cruzarla con otras pistas (tareas registradas, cuartos, borrados). Así no se resuelve de inmediato.
 - Los admins deducen al hacker cruzando la evidencia: quién estaba en ese cuarto según los logs de movimiento, y quién no tiene tareas registradas.
 - Otras contradicciones que delatan al hacker: un robot que aparece en un cuarto donde no podía estar y accesos relacionados con un sabotaje (justo antes o durante).
 - Borrar logs nunca elimina toda la evidencia: la línea `[LOG PURGED]` funciona como **alerta de auditoría** y deja un hueco en la línea de tiempo que también se puede investigar.
-- "Sus últimas 3 entradas" son las 3 líneas más recientes con la IP del hacker (movimientos, secuestros o sabotajes).
+- "Sus últimas 3 entradas" son las 3 líneas más recientes del hacker (movimientos, secuestros o sabotajes; el servidor sabe cuáles son suyas aunque la IP salga parcial).
 
 ### 2.7 Bots con IA (Amazon Bedrock)
 
 - Los bots se mueven entre cuartos con reglas simples (waypoints): pasan por las puertas y rodean la mesa de juntas.
-- **Bot admin:** va a sus consolas y tarda 10–16 s en cada tarea; entre tarea y tarea a veces da una vuelta. Si hay un sabotaje deja todo y va a arreglarlo (en `S_WEB_DOWN` cada bot elige la consola libre). Si ve a un robot congelado en su cuarto, lo reporta.
+- **Bot admin:** va a sus consolas y tarda 10–16 s en cada tarea; entre tarea y tarea a veces da una vuelta. Si hay un sabotaje deja todo y va a arreglarlo (en `S_WEB_DOWN` cada bot elige la consola libre). Si ve a un robot desconectado en el piso de su cuarto, lo reporta.
 - **Bot hacker:** persigue a una víctima para secuestrarla, sabotea al azar, borra sus huellas después de un secuestro y finge tareas.
 - Un **bot admin** completa sus tareas de verdad (tarda un tiempo en cada una y genera su log). Un **bot hacker** solo finge, igual que un hacker humano.
 - **En la reunión**, una Lambda envía a Bedrock el log reciente y el rol del bot. Bedrock responde en JSON y el mensaje se publica en el chat:
   ```json
   { "message": "BOT-VERDE entró al cuarto de red justo antes del hijack a SW-CORE.", "vote": "BOT-VERDE" }
   ```
-- Si Bedrock falla o tarda más de 4 s, el bot usa una heurística simple (`server/ai/heuristic.js`, la que se usa hoy): un admin busca la IP del secuestro o del sabotaje en las otras líneas del log y vota a su dueño; si no hay, vota al que tenga menos tareas registradas o salta. El bot hacker culpa a quien entró al cuarto del incidente.
+- Si Bedrock falla o tarda más de 4 s, el bot usa una heurística simple (`server/ai/heuristic.js`, la que se usa hoy): un admin busca qué robots tienen una IP que empieza como la del incidente y, entre ellos, vota al que tenga menos tareas registradas (si está muy parejo, a veces salta). El bot hacker culpa al otro robot con su misma decena de IP, o a quien entró al cuarto del incidente.
 - Bedrock también **pre-genera** un pool de correos de phishing que se guarda en DynamoDB para reutilizarlo, lo que reduce costo y latencia.
 
 ---
@@ -123,7 +123,9 @@ Cada acción relevante genera una línea:
 
 - **Estilo:** oficina corporativa low-poly con colores claros, iluminación suave y acentos de color por equipo.
 - **Cámara:** isométrica, sigue al jugador.
-- **Controles:** `WASD` para moverse, `E` para interactuar (tareas, sabotajes y botón de emergencia), `R` para reportar, `Q` para secuestrar sesión, y para el hacker `1`–`3` sabotajes y `4` borrar logs (también con botones en su panel).
+- **Controles:** `WASD` para moverse, `E` para interactuar (tareas, sabotajes y botón de emergencia), `R` para reportar, `M` para el mapa de áreas, `Q` para secuestrar sesión (abre la lista de robots), y para el hacker `1`–`3` sabotajes y `4` borrar logs (también con botones en su panel).
+- **Mapa de áreas (`M` o botón 🗺️):** plano con los nombres de los cuartos, sus puertas y un marcador con tu posición. No pausa nada ni bloquea mensajes del servidor; se cierra solo al empezar una reunión.
+- **Pantalla final:** los robots eliminados (despedidos o secuestrados) aparecen como una **caja de cartón con papeles** y su nombre de usuario.
 - **Colores de estado** (sobre el tema claro, en HUD, luces y logs):
   - Turquesa `#39D6C3`: actividad normal.
   - Ámbar `#FFB84D`: advertencias.
@@ -213,7 +215,7 @@ Todos los assets de terceros se acreditan en el README.
 | PK | SK | Atributos |
 |---|---|---|
 | `ROOM#ABCD` | `META` | `status` (lobby/playing/meeting/ended), `hostId`, `hackerId`, `compromised[]`, `round`, `meeting` (`discussionEndsAt`, `votingEndsAt`, `botQueue[]` con lo que dirán y votarán los bots), `sabotage` (`type`, `deadline`, `data`, `answer`, `holds` de `S_WEB_DOWN`), `buttonReadyAt`, `initialAdmins`, `createdAt`, `ttl` |
-| `ROOM#ABCD` | `PLAYER#<id>` | `nickname`, `color`, `label` (BOT-ROJO…), `ip`, `seat`, `isBot`, `role`, `tasks[]` (con la respuesta, que nunca sale del servidor), `frozenUntil`, `hijackReadyAt`, `sabotageReadyAt`, `wipeReadyAt`, `alive`, `room` (último cuarto, para los logs de movimiento), `x`/`z`/`posAt` (posición aproximada), `brain` (solo bots: modo, ruta y entradas pendientes), `connectionId` (vacío en los bots) |
+| `ROOM#ABCD` | `PLAYER#<id>` | `nickname`, `color`, `label` (BOT-ROJO…), `ip`, `seat`, `isBot`, `role`, `tasks[]` (con la respuesta, que nunca sale del servidor), `frozenUntil`, `down` (desconectado en el piso hasta la siguiente reunión), `hijackedAt`, `hijackReadyAt`, `sabotageReadyAt`, `wipeReadyAt`, `alive`, `room` (último cuarto, para los logs de movimiento), `x`/`z`/`posAt` (posición aproximada), `brain` (solo bots: modo, ruta y entradas pendientes), `connectionId` (vacío en los bots) |
 | `ROOM#ABCD` | `LOG#<timestamp>#<id>` | `id`, `actor`, `ip`, `target`, `action`, `room`, `kind` (enter/task/hijack/sabotage/fix/purge/meeting/system) |
 | `ROOM#ABCD` | `VOTE#<round>#<voterId>` | `targetId` |
 | `CONN#<connectionId>` | `META` | `roomCode`, `playerId` |
@@ -236,7 +238,7 @@ Todos los assets de terceros se acreditan en el README.
 | `fixSabotage` | `type`, `consoleId`, `answer` (en `S_WEB_DOWN` no hay respuesta: el cliente lo repite cada segundo mientras sostiene la consola) |
 | `hijack` | `targetId` |
 | `wipeLogs` | — |
-| `callMeeting` | `reason` (`button` / `report`), `targetId` (el robot congelado, si es `report`) |
+| `callMeeting` | `reason` (`button` / `report`), `targetId` (el robot desconectado, si es `report`) |
 | `vote` | `targetId` o `skip` (solo después de la discusión) |
 | `chat` | `text` (máx. 120 caracteres, solo durante la reunión, como mucho 1 mensaje cada 0.7 s) |
 | `meetingTimeout` | — (el cliente avisa que se acabó el tiempo de votación; el servidor cierra la reunión solo si de verdad terminó) |
@@ -248,7 +250,7 @@ Todos los assets de terceros se acreditan en el README.
 
 | type | datos |
 |---|---|
-| `roomState` | `code`, `status`, `hostId`, `you` (tu id), `compromised`, `sabotage` (el activo o `null`), `players[]` (`id`, `nickname`, `label`, `color`, `isBot`, `x`, `z`, `rot`, `alive`, `frozenUntil`); sin roles |
+| `roomState` | `code`, `status`, `hostId`, `you` (tu id), `compromised`, `sabotage` (el activo o `null`), `players[]` (`id`, `nickname`, `label`, `color`, `isBot`, `x`, `z`, `rot`, `alive`, `down`, `hijacked`, `frozenUntil`); sin roles |
 | `roleAssigned` | `role`, `tasks[]` (sin la respuesta; las del hacker van sin datos porque son falsas). Solo a ese jugador |
 | `playerMoved` | `id`, `x`, `z`, `rot` |
 | `taskResult` | `taskId`, `ok`, `reason`, `hold` (solo a quien la intentó; también responde a `fixSabotage`, con `taskId` = tipo de sabotaje) |
@@ -256,12 +258,13 @@ Todos los assets de terceros se acreditan en el README.
 | `hackerState` | `hijackReadyAt`, `sabotageReadyAt`, `wipeReadyAt`, `compromised` (solo al hacker, cada vez que cambian) |
 | `botPlan` | `id`, `points[]` (`x`, `z`, `t`: ruta del bot con hora de llegada a cada punto) |
 | `playerFrozen` | `id`, `until` |
+| `playerHijacked` | `id`, `x`, `z` (la víctima cae al piso y pasa a espectador) |
 | `chatMessage` | `id`, `text` (humanos y bots) |
 | `voteCast` | `voterId` (quién ya votó, no por quién) |
 | `sabotageStarted` | `sabotage` (`type`, `label`, `hint`, `critical`, `room`, `consoles[]`, `deadline`, `data`: reglas del firewall o el correo falso; sin respuesta) |
 | `sabotageEnded` | `sabotageType`, `fixed`, `by` (quién lo arregló), `compromised` |
 | `meetingStarted` | `round`, `reason`, `calledBy`, `reportedId`, `logs[]` (con `kind`), `compromised`, `discussionEndsAt`, `votingEndsAt`, `positions[]` (todos vuelven a la mesa; un sabotaje activo se cancela); los mensajes de los bots llegan como `chatMessage` |
-| `voteResult` | `expelledId` (o `null` si hubo empate o se saltó), `wasHacker`, `counts` |
+| `voteResult` | `expelledId` (o `null` si hubo empate o se saltó), `wasHacker`, `tie` (empate: todos ven la animación de la balanza y la partida se pausa 4 s), `counts` |
 | `gameOver` | `winner`, `reason`, `hackerId`, `hackerLabel`, `hackerNickname`, `clues[]` (pistas para la pantalla final), `progress`, `compromised` |
 | `error` / `notice` | `message` (`notice` es un aviso que no es error, como la confirmación de borrar logs) |
 
@@ -354,11 +357,11 @@ Actualizar este apartado.
 | Jugadores por sala | 4–8 (mínimo 1 persona; al empezar se completa con bots hasta 4) |
 | Tarea de un bot admin | 10–16 s (60% de las veces pasea entre una tarea y otra) |
 | `tick` del host | cada 1 s |
-| Primer secuestro | 15 s después de empezar o de cada reunión |
+| Primer secuestro | 25 s después de empezar o de cada reunión |
 | Recarga del botón de emergencia | 15 s |
 | Hackers | 1 |
 | Tareas por admin | 3 |
-| Enfriamiento de hijack | 30 s |
+| Enfriamiento de hijack | 45 s |
 | Duración del congelamiento | 20 s |
 | Enfriamiento de sabotaje | 40 s (desde que termina; el primero, 15 s después de empezar) |
 | Duración de los sabotajes | `S_WEB_DOWN` 45 s · `S_PHISHING` 60 s · `S_PORT_OPEN` 50 s |

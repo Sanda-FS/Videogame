@@ -35,8 +35,9 @@ test('con cualquier ataque en curso el botón de emergencia no sirve (reportar s
     assert.match((await clients[a1].next('error')).message, /ataque en curso/);
     assert.equal((await db.getRoom(code)).status, 'playing');
 
-    // Reportar a un robot congelado sigue funcionando aunque haya ataque
-    await db.updatePlayer(code, a2, { frozenUntil: Date.now() + 60_000 });
+    // Reportar a un robot desconectado en el piso sigue funcionando aunque haya ataque
+    const me = (await db.listPlayers(code)).find((p) => p.id === a1);
+    await db.updatePlayer(code, a2, { alive: false, down: true, room: me.room });
     clients[a1].send('callMeeting', { reason: 'report', targetId: a2 });
     const m = await clients[a1].next('meetingStarted');
     assert.equal(m.reason, 'report');
@@ -46,35 +47,58 @@ test('con cualquier ataque en curso el botón de emergencia no sirve (reportar s
   }
 });
 
-test('el robot con la sesión secuestrada no vota ni escribe; la reunión se cierra sin su voto', async () => {
+test('secuestro remoto: la víctima queda en el piso, pasa a espectador y su chat solo lo leen eliminados', async () => {
   const { server, db, code, clients, hackerId, admins } = await setup(PORT + 1);
   try {
     const [a1, a2, a3] = admins;
-    for (const id of [hackerId, a1]) clients[id].send('move', { x: 9, z: -5, rot: 0, room: 'red' });
+    // El hacker está en la oficina y la víctima en el cuarto de red: no hace falta estar cerca
+    clients[hackerId].send('move', { x: -4, z: 3, rot: 0, room: 'oficina' });
+    clients[a1].send('move', { x: 9, z: -5, rot: 0, room: 'red' });
     await wait(80);
     await db.updatePlayer(code, hackerId, { hijackReadyAt: 0 });
     clients[hackerId].send('hijack', { targetId: a1 });
-    await clients[a2].next('playerFrozen');
+    const down = await clients[a2].next('playerHijacked');
+    assert.equal(down.id, a1);
+    const victim = (await db.listPlayers(code)).find((p) => p.id === a1);
+    assert.equal(victim.alive, false, 'queda eliminado');
+    assert.equal(victim.down, true, 'en el piso, para que lo reporten');
+    assert.ok((await db.getRoom(code)).compromised.includes('SW-CORE'), 'compromete el servidor del cuarto de la víctima');
+    // El eliminado ya no se mueve ni hace tareas
+    clients[a1].send('move', { x: 0, z: 0, rot: 0, room: 'soc' });
+    await wait(80);
+    assert.equal((await db.listPlayers(code)).find((p) => p.id === a1).room, 'red');
 
+    // Un admin entra al cuarto, lo encuentra y lo reporta
     clients[a2].send('move', { x: 9.4, z: -5.4, rot: 0, room: 'red' });
     await wait(80);
     clients[a2].send('callMeeting', { reason: 'report', targetId: a1 });
     const m = await clients[a1].next('meetingStarted');
-    assert.deepEqual(m.mutedIds, [a1], 'la reunión dice quién no vota');
+    assert.equal(m.reportedId, a1);
+    const line = m.logs.find((l) => l.action === 'session hijack');
+    const hackerIp = (await db.listPlayers(code)).find((p) => p.id === hackerId).ip;
+    assert.equal(line.ip, hackerIp.slice(0, -1) + '*', 'del hacker solo se ve la decena de la IP');
+    assert.equal('owner' in line, false, 'el dueño de la línea nunca sale del servidor');
+    assert.equal((await db.listPlayers(code)).find((p) => p.id === a1).down, false, 'el cuerpo se retira al reportar');
 
-    clients[a1].send('chat', { text: '¡Fue él!' });
-    assert.match((await clients[a1].next('error')).message, /secuestrada/);
+    // Chat de eliminados: a1 escribe y solo lo ve otro eliminado (él mismo), no los activos
+    clients[a1].send('chat', { text: '¡Me secuestraron!' });
+    const ghost = await clients[a1].next('chatMessage');
+    assert.equal(ghost.ghost, true);
+    await wait(150);
+    assert.equal(clients[a2].drain().some((x) => x.type === 'chatMessage'), false, 'los activos no leen a los eliminados');
+
     await wait(500);
     clients[a1].send('vote', { targetId: hackerId });
-    assert.match((await clients[a1].next('error')).message, /no puedes votar/);
-
-    // Votan los demás (3 de 4): con eso basta para cerrar la reunión
+    clients[a2].send('vote', { targetId: a2 });
+    assert.match((await clients[a2].next('error')).message, /ti mismo/);
+    // Votan los activos (3): con eso basta para cerrar la reunión
     clients[a2].send('vote', { targetId: hackerId });
     clients[a3].send('vote', { targetId: hackerId });
     clients[hackerId].send('vote', { targetId: 'skip' });
     const vr = await clients[a2].next('voteResult', () => true, 1500);
     assert.equal(vr.expelledId, hackerId);
     assert.equal(vr.counts[hackerId], 2);
+    assert.equal(vr.tie, false);
     assert.ok([0, 1, 2].includes(vr.ejectStyle), 'animación de despido elegida por el servidor');
     assert.equal((await db.listVotes(code, m.round)).some((v) => v.voterId === a1), false);
     for (const c of Object.values(clients)) c.close();
@@ -143,7 +167,8 @@ test('la segunda partida en la misma sala no reutiliza los votos de la primera',
       return m;
     };
     // Partida 1: todos votan por el hacker
-    const m1 = await meetingAndVote(Object.fromEntries(Object.keys(clients).map((id) => [id, hackerId])));
+    // (el hacker no puede votar por sí mismo: salta)
+    const m1 = await meetingAndVote(Object.fromEntries(Object.keys(clients).map((id) => [id, id === hackerId ? 'skip' : hackerId])));
     await host.next('gameOver');
     host.drain();
     host.send('returnToLobby');
@@ -163,4 +188,20 @@ test('la segunda partida en la misma sala no reutiliza los votos de la primera',
   } finally {
     await server.close();
   }
+});
+
+test('conteo de votos: empate entre robots o contra «saltar» no despide a nadie', async () => {
+  const { tallyVotes } = await import('../game/match.js');
+  const players = ['a', 'b', 'c', 'd'].map((id) => ({ id, alive: true }));
+  const v = (pairs) => pairs.map(([voterId, targetId]) => ({ voterId, targetId }));
+  let r = tallyVotes(v([['a', 'b'], ['b', 'a'], ['c', 'skip']]), players);
+  assert.equal(r.tie, true);
+  assert.equal(r.expelledId, null);
+  r = tallyVotes(v([['a', 'b'], ['c', 'skip']]), players);
+  assert.equal(r.tie, true, 'empate contra saltar');
+  r = tallyVotes(v([['a', 'b'], ['c', 'b'], ['d', 'skip']]), players);
+  assert.equal(r.tie, false);
+  assert.equal(r.expelledId, 'b');
+  r = tallyVotes([], players);
+  assert.equal(r.tie, false, 'sin votos no es empate');
 });

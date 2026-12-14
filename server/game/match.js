@@ -16,11 +16,11 @@ const envNumber = (name, fallback) => {
 export const RULES = {
   minPlayers: envSeconds('MIN_PLAYERS', 1), // humanos mínimos; el resto se completa con bots
   fillTo: envNumber('FILL_BOTS', 4), // al empezar, la sala se completa con bots hasta este número
-  hijackCooldownMs: 30_000,
+  hijackCooldownMs: 45_000, // el secuestro es remoto y elimina: va más espaciado
   sabotageCooldownMs: 40_000,
   wipeCooldownMs: 60_000,
   wipeCount: 3,
-  firstHijackMs: 15_000,
+  firstHijackMs: 25_000,
   freezeMs: 20_000,
   fakeTaskMax: 2, // líneas falsas de «task … done» que el hacker puede dejar por partida (coartada)
   serversToWin: 3,
@@ -35,6 +35,7 @@ export const RULES = {
   // Animaciones que ven todos: la partida se pausa mientras duran (el cliente las puede saltar)
   introMs: envNumber('INTRO_S', 6) * 1000, // el camión llega al centro de datos
   ejectMs: envNumber('EJECT_S', 4.5) * 1000, // animación del despido (tornado, caja o papelera)
+  tieMs: envNumber('TIE_S', 4) * 1000, // animación del empate en la votación
 };
 
 export const MODES = ['intruso', 'defensa'];
@@ -90,11 +91,17 @@ export function checkWin(meta, players, now = Date.now()) {
   const { done, total } = taskProgress(players);
   if (total > 0 && done >= total) return { winner: 'admins', reason: 'Los admins terminaron todas sus tareas antes de que el hacker ganara.' };
 
+  // Pocos admins activos (despedidos por error o con la sesión secuestrada): gana el hacker.
+  // Con 5 admins o más el límite es 2; en partidas chicas, 1 (así un solo secuestro no la acaba).
   const aliveAdmins = players.filter((p) => p.role === 'admin' && p.alive).length;
-  const limit = Math.min(2, (meta.initialAdmins ?? 3) - 1);
+  const admins0 = meta.initialAdmins ?? 3;
+  const limit = Math.min(admins0 >= 5 ? 2 : 1, admins0 - 1); // con 1 admin (pruebas) no aplica
   if (aliveAdmins <= limit) {
-    const left = aliveAdmins === 1 ? 'Solo queda 1 admin activo' : `Solo quedan ${aliveAdmins} admins activos`;
-    return { winner: 'hacker', reason: `Despidieron a demasiados admins inocentes. ${left}: son muy pocos para cuidar el centro de datos y el hacker se queda con él.` };
+    const left = aliveAdmins === 1 ? 'Solo queda 1 admin activo' : aliveAdmins === 0 ? 'No queda ningún admin activo' : `Solo quedan ${aliveAdmins} admins activos`;
+    const lost = players.filter((p) => p.role === 'admin' && !p.alive);
+    const hijacked = lost.filter((p) => p.hijackedAt).length;
+    const why = hijacked === lost.length ? 'El hacker secuestró la sesión de demasiados admins' : hijacked ? 'Entre secuestros y despidos por error se perdieron demasiados admins' : 'Despidieron a demasiados admins inocentes';
+    return { winner: 'hacker', reason: `${why}. ${left}: son muy pocos para cuidar el centro de datos y el hacker se queda con él.` };
   }
   return null;
 }
@@ -137,27 +144,33 @@ export function tallyVotes(votes, players, mutedIds = []) {
     }
   }
   const expelledId = !best || tie || best === 'skip' ? null : best;
-  return { counts, expelledId };
+  // Empate: el máximo lo comparten dos o más (robots o «saltar»)
+  return { counts, expelledId, tie: !!best && tie };
 }
 
 // Pistas para la pantalla final: qué líneas del log delataban al hacker.
-export function buildClues(logs, hacker) {
+export function buildClues(logs, hacker, players = []) {
   if (!hacker) return [];
   const clues = [];
   const sorted = [...logs].sort((a, b) => a.t - b.t);
+  // Quiénes comparten la IP parcial del incidente (10.0.1.4* → el hacker y 1–2 robots más)
+  const sharing = (masked) => players.filter((p) => p.ip && p.ip.slice(0, -1) + '*' === masked).map((p) => p.label);
+  const suspects = (masked) => {
+    const list = sharing(masked);
+    const others = list.filter((l) => l !== hacker.label);
+    return others.length
+      ? `solo ${[hacker.label, ...others].join(' y ')} tenían IPs que empiezan así; había que cruzarlo con otras pistas`
+      : `la única IP que empieza así es la de ${hacker.label}`;
+  };
   for (const line of sorted) {
-    if (line.kind !== 'hijack') continue;
+    if (line.kind !== 'hijack' || !line.ip?.endsWith('*')) continue;
     const room = ROOMS[line.room];
     const what = room?.server ? `El secuestro de ${line.target}` : `El secuestro en ${room?.name ?? line.room}`;
-    clues.push(`${what} salió de la IP ${line.ip}, la misma que usa ${hacker.label} en sus otras líneas.`);
-    const entered = sorted
-      .filter((l) => l.kind === 'enter' && l.t <= line.t && l.actor === hacker.label && l.room === line.room)
-      .pop();
-    if (entered) clues.push(`${hacker.label} entró a ${room?.name ?? line.room} justo antes del secuestro.`);
+    clues.push(`${what} salió de ${line.ip}: ${suspects(line.ip)}.`);
   }
   for (const line of sorted) {
-    if (line.kind === 'sabotage' && line.ip === hacker.ip) {
-      clues.push(`El sabotaje en ${line.target} («${line.action}») salió de la IP ${line.ip}, la de ${hacker.label}.`);
+    if (line.kind === 'sabotage' && line.ip?.endsWith('*')) {
+      clues.push(`El sabotaje en ${line.target} («${line.action}») salió de ${line.ip}: ${suspects(line.ip)}.`);
     }
   }
   const purges = sorted.filter((l) => l.kind === 'purge').length;
