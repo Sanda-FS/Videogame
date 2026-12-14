@@ -99,6 +99,33 @@ export const LOBBY = [
   { model: 'letrero_logo', x: -3.4, z: 10.105, y: 1.15, rotY: 0, w: 2.4, d: 0.1 },
 ];
 
+// Oficina (build_office.py). Como el lobby: decoración con collide (huella) e info opcional. Todo
+// lejos de la mesa de juntas (los asientos de las reuniones van de x -9.9 a -5.1, z 3.5 a 6.5) y del
+// paso entre puertas. Lo colgado va en las paredes que se ven desde la cámara: norte (cara z = 0.1)
+// y oeste (cara x = -14.9). Los bots rodean el café, los escritorios y las plantas (botNav.js).
+const W_OESTE = -14.895;
+const W_NORTE = 0.105;
+export const OFFICE = [
+  // Rincón del café, contra la pared oeste (el frente mira a +X)
+  { model: 'cocineta',    x: -14.6,  z: 4.3,  rotY: Math.PI / 2, w: 2.0, d: 0.6, collide: true, info: 'cafeteria' },
+  { model: 'garrafon',    x: -14.7,  z: 5.75, rotY: Math.PI / 2, w: 0.34, d: 0.34, collide: true },
+  { model: 'mesa_comida', x: -14.45, z: 7.2,  rotY: Math.PI / 2, w: 1.2, d: 0.7, collide: true },
+  { model: 'cuadro_bosque', x: W_OESTE, z: 7.2, y: 1.15, rotY: Math.PI / 2, w: 0.9, d: 0.05 },
+  // Pared norte: cuadros y el tablero anti-phishing junto a la compu de «Revisar correo»
+  { model: 'cuadro_montanas',  x: -12.3, z: W_NORTE, y: 1.15, rotY: 0, w: 0.9, d: 0.05 },
+  { model: 'cuadro_lago',      x: -7.9,  z: W_NORTE, y: 1.15, rotY: 0, w: 0.9, d: 0.05 },
+  { model: 'tablero_phishing', x: -4.4,  z: W_NORTE, y: 0.95, rotY: 0, w: 1.3, d: 0.3, info: 'tablero_phishing' },
+  // Dos escritorios en la parte libre del sureste: las pantallas miran a la cámara
+  { model: 'escritorio',    x: -3.3, z: 7.0,  rotY: 0, w: 1.4, d: 0.7, collide: true },
+  { model: 'escritorio',    x: -1.8, z: 7.0,  rotY: 0, w: 1.4, d: 0.7, collide: true },
+  { model: 'silla_oficina', x: -3.2, z: 7.65, rotY: Math.PI - 0.25, w: 0.5, d: 0.5, collide: true },
+  { model: 'silla_oficina', x: -1.9, z: 7.7,  rotY: Math.PI + 0.3, w: 0.5, d: 0.5, collide: true },
+  // Plantas en las esquinas (planta.glb del lobby)
+  { model: 'planta', x: -14.45, z: 9.45, rotY: 1.2, w: 0.42, d: 0.42, collide: true },
+  { model: 'planta', x: -0.6,   z: 0.6,  rotY: 0.4, w: 0.42, d: 0.42, collide: true },
+  { model: 'planta', x: -0.55,  z: 7.0,  rotY: 2.6, w: 0.42, d: 0.42, collide: true },
+];
+
 // Racks de la sala fría: dos filas frente a frente con el pasillo frío en medio (z = -5).
 export const RACK_ROWS = { A: { z: -6.6, rotY: 0 }, B: { z: -3.4, rotY: Math.PI } };
 export const RACK_XS = [-1.24, -0.62, 0, 0.62, 1.24];

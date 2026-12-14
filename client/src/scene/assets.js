@@ -12,6 +12,9 @@ const OPTIONAL = [
   'crac', 'ups', 'generador', 'recepcion', 'torniquete', 'piso_tecnico', 'dispositivo', 'extintor', 'lector', 'hsm',
   // Lobby de la recepción (build_lobby.py): fachada de cristal y sala de espera
   'pared_cristal', 'puerta_cristal', 'sillon', 'butaca', 'mesa_centro', 'tapete', 'planta', 'letrero_logo',
+  // Oficina (build_office.py): café, escritorios, cuadros y tablero anti-phishing
+  'cocineta', 'garrafon', 'mesa_comida', 'escritorio', 'silla_oficina',
+  'cuadro_montanas', 'cuadro_lago', 'cuadro_bosque', 'tablero_phishing',
 ];
 
 export async function loadAssets(base = '/models/') {

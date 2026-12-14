@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {
   ROOMS, PROPS, WALL_H, WALL_T, BOUNDS, BUILDING, insideBuilding, MEETING_TABLE, DOOR_OPENING,
   wallBoxes, wallTiles, wallJoints, footprint,
-  EQUIPMENT, RACKS, COLD_AISLE, NOC_SCREEN, ENTRANCE, ENTRANCE_BLOCK, TURNSTILE_BLOCK, LOBBY,
+  EQUIPMENT, RACKS, COLD_AISLE, NOC_SCREEN, ENTRANCE, ENTRANCE_BLOCK, TURNSTILE_BLOCK, LOBBY, OFFICE,
 } from './mapData.js';
 import { cloneWithOwnMaterials, findMaterial, instanceModel } from './assets.js';
 import { buildExterior } from './exterior.js';
@@ -210,8 +210,8 @@ export function buildWorld(scene, assets) {
     if (e.model === 'torniquete') turnstile = { object: obj, left: obj.getObjectByName('Gate_L'), right: obj.getObjectByName('Gate_R'), open: 0, locked: true };
   }
 
-  // ---------- Sala de espera del lobby (recepción): sillón, butacas, mesa, tapete, plantas ----------
-  for (const f of LOBBY) {
+  // ---------- Decoración: sala de espera del lobby y Oficina (café, escritorios, cuadros, plantas) ----------
+  for (const f of [...LOBBY.map((f) => ({ ...f, room: 'recepcion' })), ...OFFICE.map((f) => ({ ...f, room: 'oficina' }))]) {
     if (!assets[f.model]) continue; // decoración opcional
     const obj = assets[f.model].clone(true);
     obj.position.set(f.x, f.y ?? 0, f.z);
@@ -219,7 +219,7 @@ export function buildWorld(scene, assets) {
     if (f.model === 'tapete') obj.traverse((o) => { o.castShadow = false; });
     scene.add(obj);
     if (f.collide) colliders.push(footprint(f.x, f.z, f.w, f.d, f.rotY));
-    if (f.info) interactables.push({ kind: 'equipment', id: f.info, roomId: 'recepcion', object: obj, label: INFO_LABEL[f.info] ?? f.info, reach: Math.max(f.w, f.d) / 2, info: f.info });
+    if (f.info) interactables.push({ kind: 'equipment', id: f.info, roomId: f.room, object: obj, label: INFO_LABEL[f.info] ?? f.info, reach: Math.max(f.w, f.d) / 2, info: f.info });
   }
 
   // ---------- Pantalla del NOC: se redibuja desde main.js con datos en vivo ----------
@@ -403,6 +403,7 @@ const INFO_LABEL = {
   crac: 'Aire de precisión (CRAC)', ups: 'UPS y baterías', generador: 'Planta de emergencia',
   recepcion: 'Recepción', torniquete: 'Torniquete de acceso', ats: 'Tablero de transferencia (ATS)',
   lector: 'Lector de gafete de la bóveda', sala_espera: 'Sala de espera',
+  cafeteria: 'Rincón del café', tablero_phishing: 'Tablero anti-phishing',
 };
 
 // Caja provisional para un equipo cuyo modelo todavía no existe.

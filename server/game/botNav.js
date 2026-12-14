@@ -65,6 +65,10 @@ const OBSTACLES = [
   { x1: -9.6, x2: -5.4, z1: 3.7, z2: 6.3 }, // mesa de juntas
   { x1: -15, x2: -12.1, z1: 11.4, z2: 14.6 }, // mostrador de la recepción (y la recepcionista)
   { x1: -6.1, x2: 0, z1: 10, z2: 13.25 }, // sala de espera del lobby (sillón, butacas, mesa, plantas: LOBBY)
+  { x1: -15, x2: -13.7, z1: 3.0, z2: 8.1 }, // rincón del café de la oficina (barra, garrafón, mesa con comida: OFFICE)
+  { x1: -15, x2: -14.0, z1: 9.0, z2: 10 }, // planta de la esquina suroeste de la oficina
+  { x1: -4.35, x2: -0.1, z1: 6.3, z2: 8.25 }, // escritorios, sillas y planta del sureste de la oficina
+  { x1: -1.0, x2: 0, z1: 0, z2: 1.0 }, // planta de la esquina noreste de la oficina
   { x1: -2.1, x2: 2.1, z1: -7.6, z2: -5.6 }, // fila A de racks (sala fría)
   { x1: -2.1, x2: 2.1, z1: -4.4, z2: -2.4 }, // fila B de racks
   { x1: -4.7, x2: -1.9, z1: -10, z2: -8.5 }, // CRAC-1

@@ -20,6 +20,18 @@ export const INFO = {
     detail:
       'Un lobby bonito y con mucho cristal da buena impresión, pero también es parte de la seguridad: desde recepción se ve quién llega y nadie puede esconderse. Los vidrios de fachada suelen ser laminados (si se rompen, no se caen a pedazos). Más allá de este punto ya no se camina solo: el visitante espera aquí a su anfitrión y entra acompañado, con el gafete a la vista.',
   },
+  cafeteria: {
+    title: 'Rincón del café',
+    short: 'Se come y se bebe aquí, en la oficina. En la sala de servidores, nunca.',
+    detail:
+      'En los cuartos de equipo está prohibido meter comida o bebida: un café derramado sobre un servidor o un enchufe es un accidente caro, y las migajas atraen plagas que muerden cables. Por eso el personal toma sus descansos en un área aparte, lejos de los racks, y se lava las manos antes de volver a tocar equipo.',
+  },
+  tablero_phishing: {
+    title: 'Tablero anti-phishing',
+    short: 'Tres preguntas antes de dar clic: ¿quién lo manda?, ¿por qué tanta prisa?, ¿lo puedo reportar?',
+    detail:
+      'El phishing es un correo o mensaje falso que se hace pasar por alguien de confianza (tu banco, tu jefe, soporte técnico) para que entregues tu contraseña o abras un archivo con malware. Las señales clásicas: un remitente que casi es el correcto, prisa o amenazas («tu cuenta se cierra hoy»), enlaces raros y faltas de ortografía. Ante la duda no se da clic: se reporta al equipo de seguridad. Las empresas ponen carteles como este y hacen simulacros para entrenar a su gente.',
+  },
   torniquete: {
     title: 'Torniquete perimetral',
     short: 'Solo pasa una persona por vuelta: así nadie se cuela detrás de otro.',
