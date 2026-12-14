@@ -17,6 +17,7 @@ import { createMeeting } from './ui/meeting.js';
 import { createInfoCard } from './ui/infoCard.js';
 import { createTablet } from './ui/tablet.js';
 import { createTour } from './ui/tour.js';
+import { createSpeech } from './ui/speech.js';
 import { createVisitorBadge, robotPhoto } from './ui/visitorBadge.js';
 
 const SPEED = 4; // m/s
@@ -67,6 +68,15 @@ let pendingReveal = false; // la tarjeta del rol espera a que el camión llegue
 const robotHeight = new THREE.Box3().setFromObject(template).max.y;
 const fp = createFirstPerson({ canvas, eyeHeight: robotHeight * 0.88 }); // ≈ 1 m: un poco arriba de la pantalla del robot
 const ceiling = buildCeiling(scene);
+
+// Fondo de la pantalla de inicio: el site visto desde la calle, un poco en alto (caseta,
+// reja, torniquete y la fachada de cristal), con un paneo lento para que se sienta vivo.
+const menuCam = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 400);
+const MENU_LOOK = new THREE.Vector3(-8.5, 1.4, 22);
+function updateMenuCam(t) {
+  menuCam.position.set(-4.5 + Math.sin(t * 0.04) * 1.6, 4.4, 37.5);
+  menuCam.lookAt(MENU_LOOK);
+}
 let view = 'iso';
 const crosshair = document.getElementById('crosshair');
 const lookHint = document.getElementById('look-hint');
@@ -710,7 +720,9 @@ function tick(now) {
   remotes.update(dt, sNow);
   meeting.tick(sNow);
   keepHolding(sNow);
-  sky.update(dt, fp.camera, view === 'fp');
+  const inMenu = !player && !cinematics.active;
+  if (inMenu) updateMenuCam(now / 1000);
+  sky.update(dt, inMenu ? menuCam : fp.camera, inMenu || view === 'fp');
   updateAlarm(sNow);
 
   const robotPositions = [...remotes.positions()];
@@ -722,13 +734,16 @@ function tick(now) {
     tour.update(dt, now / 1000, player.root.position);
     robotPositions.push(guide.root.position);
   }
-  lights.follow(player && !cinematics.inWorld ? player.root.position : iso.target);
+  lights.follow(inMenu ? MENU_LOOK : player && !cinematics.inWorld ? player.root.position : iso.target);
   updateRogueDevice(sNow);
   drawNoc(sNow);
   updateWallFade(dt);
   updateRoomFog(dt);
   tablet.setEnabled(!!player);
   layoutNameTags(dt);
+  if (state.status === 'visit') {
+    speech.update(view === 'fp' ? fp.camera : iso.camera, { firstPerson: view === 'fp', width: canvas.clientWidth, height: canvas.clientHeight });
+  }
   updateHud(sNow);
 
   // Animación: escena aparte (tornado, final) o el mapa visto desde la cámara isométrica (camión)
@@ -741,6 +756,13 @@ function tick(now) {
     renderer.render(scene, iso.camera);
     ceiling.visible = isFp;
     for (const o of world.fpOnly) o.visible = isFp;
+  } else if (inMenu) {
+    // Desde afuera se ven los techos
+    ceiling.visible = true;
+    for (const o of world.fpOnly) o.visible = true;
+    renderer.render(scene, menuCam);
+    ceiling.visible = view === 'fp';
+    for (const o of world.fpOnly) o.visible = view === 'fp';
   } else renderer.render(scene, view === 'fp' ? fp.camera : iso.camera);
   requestAnimationFrame(tick);
 }
@@ -1129,6 +1151,7 @@ function updateRogueDevice(sNow) {
 // (con tu nombre, la foto de tu robot y el motivo); en recepción lo revisan y sigue el recorrido.
 let tour = null;
 let guide = null;
+const speech = createSpeech(); // globos de diálogo del guía, el guardia y la recepcionista
 let visitorBadge = null;
 let matchBadgePhoto = null;
 const VISITOR_COLOR = '#3b82f6';
@@ -1157,6 +1180,12 @@ function startVisit(nickname) {
   receptionist.root.position.set(GUARD_SPOT.x, 0, GUARD_SPOT.z);
   receptionist.setYaw(GUARD_SPOT.rot);
   scene.add(guide.root, guard.root, receptionist.root);
+  // Cada quien habla desde su globo, sobre su cabeza
+  const bubble = (who) => document.querySelector(`.speech[data-speaker="${who}"]`);
+  speech.clear();
+  speech.attach(bubble('guide'), guide.root);
+  speech.attach(bubble('guard'), guard.root, { dock: false }); // el guardia solo habla en la caseta
+  speech.attach(bubble('reception'), receptionist.root);
   visitorBadge = createVisitorBadge({ template, color: VISITOR_COLOR });
   visitorBadge.setNickname(nickname);
   tour = createTour({
@@ -1166,13 +1195,9 @@ function startVisit(nickname) {
     toast: (text) => gameUi.toast(text),
     onPlay: (mode) => (location.href = `${location.pathname}?modo=${mode}`),
     onExit: () => (location.href = `${location.pathname}?salida=visita`),
-    // Cada parada llega a la tablet: la primera la abre; las demás avisan si está guardada
-    onStep(i, step, updated) {
-      tablet.setAvailable('guia', true);
+    // Lo que dice el guía sale en su globo; la parada cuenta como «¿Sabías que?» descubierto
+    onStep(i, step) {
       if (step.info) infoCard.learn(step.info);
-      if (updated) tablet.notify('guia', 'La guía tiene una nueva instrucción');
-      else if (i === 0) tablet.show('guia');
-      else tablet.notify('guia', `Parada ${i + 1}: ${step.title}`);
     },
   });
   tour.start(state.player.root.position);
@@ -1186,6 +1211,8 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
   iso.resize();
   fp.resize();
+  menuCam.aspect = window.innerWidth / window.innerHeight;
+  menuCam.updateProjectionMatrix();
   cinematics.resize();
 });
 

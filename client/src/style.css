@@ -1395,15 +1395,48 @@ body.cine-on #role-reveal {
   #toast { bottom: 56px; }
 }
 
-/* La guía de la visita dentro de la tablet: sin pico de globo ni barra flotante */
-#tablet .dialogue-card { box-shadow: none; }
-#tablet .dialogue-card::before,
-#tablet .dialogue-card::after { display: none; }
-#tablet #tour-controls { position: static; padding: 0; margin-top: 10px; }
-/* Mientras el guardia o la recepcionista te atienden, el guía cede la palabra */
-#tablet [data-page="guia"]:has(#tour-panel.hidden)::before {
-  content: 'Atiende el trámite en pantalla; el guía te espera.';
-  display: block;
-  margin-bottom: 10px;
-  color: #5b6b7b;
+
+/* ---------- Globos de diálogo de los NPC (speech.js los coloca sobre su cabeza) ---------- */
+.speech-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.speech {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: min(340px, calc(100vw - 24px));
+  padding-bottom: 12px; /* espacio para el pico */
+  will-change: transform;
+}
+.speech.off { display: none; }
+.speech .dialogue-card { border-radius: 16px; }
+/* El pico apunta hacia abajo, a la cabeza del robot */
+.speech .dialogue-card::before,
+.speech .dialogue-card::after {
+  left: var(--tail-x, 50%);
+  top: auto;
+  transform: translateX(-50%);
+}
+.speech .dialogue-card::before {
+  bottom: -12px;
+  border-width: 12px 10px 0 10px;
+  border-color: #22c55e transparent transparent transparent;
+}
+.speech .dialogue-card::after {
+  bottom: -8px;
+  border-width: 9px 7px 0 7px;
+  border-color: #ffffff transparent transparent transparent;
+}
+.speech .dialogue-card.reception-box::before { border-color: #8b5cf6 transparent transparent transparent; }
+.speech .dialogue-card.guard-box { border-color: #475569; }
+.speech .dialogue-card.guard-box::before { border-color: #475569 transparent transparent transparent; }
+.dialogue-avatar.guard { background: #475569; color: #fff; }
+/* Sin lugar arriba de la cabeza o fuera de la pantalla: sin pico */
+.speech.below .dialogue-card::before,
+.speech.below .dialogue-card::after,
+.speech.docked .dialogue-card::before,
+.speech.docked .dialogue-card::after { display: none; }
+.speech.docked { width: min(520px, calc(100vw - 24px)); padding-bottom: 0; }
+.speech .dialogue-pop { animation: speech-pop 0.3s cubic-bezier(0.2, 1.3, 0.4, 1); }
+@keyframes speech-pop {
+  from { transform: scale(0.94); opacity: 0.6; }
+  to { transform: none; opacity: 1; }
 }

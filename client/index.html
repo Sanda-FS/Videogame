@@ -81,9 +81,50 @@
       </div>
 
 
-      <!-- La recepcionista habla en pantalla (hay que contestarle); la guía vive en la tablet -->
-      <div id="side-right">
-        <div id="tour-dock" class="hidden">
+      <!-- Lo que dicen el guía, el guardia y la recepcionista sale en un globo sobre su cabeza
+           (speech.js lo coloca cada cuadro; si el robot no se ve, el globo baja como subtítulo). -->
+      <div id="tour-dock" class="speech-layer hidden">
+        <div class="speech" data-speaker="guide">
+          <section id="tour-panel" class="dialogue-card guide-box hidden" aria-live="polite">
+            <div class="dialogue-bar">
+              <span class="dialogue-avatar guide" aria-hidden="true">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="3"/><path d="M12 2v4M9 11h.01M15 11h.01M9 15h6"/></svg>
+              </span>
+              <span class="dialogue-who">Guía del recorrido</span>
+              <span class="dialogue-step" id="tour-step">1 / 14</span>
+            </div>
+            <div class="dialogue-body">
+              <h3 id="tour-title"></h3>
+              <p id="tour-short" class="dialogue-text"></p>
+              <p id="tour-detail" class="dialogue-detail hidden"></p>
+              <div id="tour-end" class="info-actions hidden">
+                <button type="button" class="primary with-ico" data-play="intruso">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7a5 5 0 1 0 5 5"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><path d="M12 12 19 5"/></svg>
+                  Jugar Intruso
+                </button>
+                <button type="button" class="primary with-ico" data-play="defensa">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6.2v5.3c0 4.8 3.2 8.9 7.5 10.3 4.3-1.4 7.5-5.5 7.5-10.3V6.2L12 3Z"/><path d="m9 12.2 2 2 4-4"/></svg>
+                  Jugar Defensa
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="speech" data-speaker="guard">
+          <div id="guard-say" class="hidden">
+            <div class="dialogue-card guard-box">
+              <div class="dialogue-bar">
+                <span class="dialogue-avatar guard" aria-hidden="true">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.4 3 8.3 7 9.5 4-1.2 7-5.1 7-9.5V6l-7-3Z"/></svg>
+                </span>
+                <span class="dialogue-who">Guardia</span>
+                <span class="dialogue-step">Caseta</span>
+              </div>
+              <div class="dialogue-body"><p id="guard-line" class="dialogue-text" aria-live="polite"></p></div>
+            </div>
+          </div>
+        </div>
+        <div class="speech" data-speaker="reception">
           <div id="checkin" class="hidden">
             <div class="dialogue-card reception-box checkin-card" role="region" aria-labelledby="checkin-line">
               <div class="dialogue-bar">
@@ -102,7 +143,12 @@
         </div>
       </div>
 
-      <!-- Tablet del jugador (como el celular de GTA): guía de la visita, «¿Sabías que?» y
+      <div id="tour-controls" class="hud-chip hidden">
+        <button type="button" id="tour-more">Ver más</button>
+        <button type="button" id="tour-exit">Salir de la visita</button>
+      </div>
+
+      <!-- Tablet del jugador (como el celular de GTA): «¿Sabías que?» y
            controles. Se saca y se guarda con T o con su botón, para no tapar la vista. -->
       <div id="tablet" class="closed" aria-label="Tablet">
         <div class="tablet-frame">
@@ -112,41 +158,10 @@
             <button type="button" id="tablet-hide" title="Guardar la tablet (T)">Guardar <kbd>T</kbd></button>
           </div>
           <nav class="tablet-tabs" role="tablist">
-            <button type="button" data-app="guia" class="hidden" role="tab">🧭 Guía</button>
             <button type="button" data-app="info" role="tab">💡 ¿Sabías que?</button>
             <button type="button" data-app="ayuda" role="tab">🎮 Controles</button>
           </nav>
           <div class="tablet-screen">
-            <section class="tablet-page" data-page="guia">
-                <section id="tour-panel" class="dialogue-card guide-box hidden" aria-live="polite">
-                  <div class="dialogue-bar">
-                    <span class="dialogue-avatar guide" aria-hidden="true">
-                      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="3"/><path d="M12 2v4M9 11h.01M15 11h.01M9 15h6"/></svg>
-                    </span>
-                    <span class="dialogue-who">Guía del recorrido</span>
-                    <span class="dialogue-step" id="tour-step">1 / 14</span>
-                  </div>
-                  <div class="dialogue-body">
-                    <h3 id="tour-title"></h3>
-                    <p id="tour-short" class="dialogue-text"></p>
-                    <p id="tour-detail" class="dialogue-detail hidden"></p>
-                    <div id="tour-end" class="info-actions hidden">
-                      <button type="button" class="primary with-ico" data-play="intruso">
-                        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7a5 5 0 1 0 5 5"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><path d="M12 12 19 5"/></svg>
-                        Jugar Intruso
-                      </button>
-                      <button type="button" class="primary with-ico" data-play="defensa">
-                        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6.2v5.3c0 4.8 3.2 8.9 7.5 10.3 4.3-1.4 7.5-5.5 7.5-10.3V6.2L12 3Z"/><path d="m9 12.2 2 2 4-4"/></svg>
-                        Jugar Defensa
-                      </button>
-                    </div>
-                  </div>
-                </section>
-                <div id="tour-controls" class="info-actions hidden">
-                  <button type="button" id="tour-more">Ver más</button>
-                  <button type="button" id="tour-exit">Salir de la visita</button>
-                </div>
-            </section>
             <section class="tablet-page" data-page="info">
               <div id="info-card" aria-live="polite">
                 <p id="info-empty" class="tablet-hint">Acércate a cualquier equipo (rack, aire de precisión, UPS, torniquete…) y presiona <kbd>E</kbd>: aquí aparece qué es.</p>

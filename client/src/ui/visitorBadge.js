@@ -22,6 +22,16 @@ export function createVisitorBadge({ template, color }) {
   const timeText = $('register-time');
   const badge = $('badge');
   const status = $('badge-status');
+  const guardSay = $('guard-say');
+  const guardLine = $('guard-line');
+  let guardTimer = 0;
+  // El guardia habla desde su globo, arriba de la caseta
+  const guard = (text, ms = 0) => {
+    clearTimeout(guardTimer);
+    guardLine.textContent = text;
+    guardSay.classList.remove('hidden');
+    if (ms) guardTimer = setTimeout(() => guardSay.classList.add('hidden'), ms);
+  };
   let photo = null;
   let has = false;
   let open = false;
@@ -54,6 +64,7 @@ export function createVisitorBadge({ template, color }) {
       const now = new Date();
       timeText.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
       modal.classList.remove('hidden');
+      guard('Buenas. Para pasar necesito una identificación: te anoto en la bitácora y te doy tu gafete.');
       open = true;
       setTimeout(() => nameInput.focus(), 50);
       return new Promise((resolve) => {
@@ -73,6 +84,7 @@ export function createVisitorBadge({ template, color }) {
           badge.classList.add('new');
           setTimeout(() => badge.classList.remove('new'), 1200);
           has = true;
+          guard(`Listo, ${name}. Aquí está tu gafete; pasa por el torniquete y sigue a tu guía.`, 7000);
           resolve(name);
         };
       });
@@ -136,6 +148,7 @@ export function createVisitorBadge({ template, color }) {
       badge.classList.add('hidden');
       modal.classList.add('hidden');
       checkin.classList.add('hidden');
+      guardSay.classList.add('hidden');
       open = false;
     },
   };
