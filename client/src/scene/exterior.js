@@ -261,7 +261,7 @@ export function buildExterior(scene) {
   // Letrero del site, en la banqueta
   const monument = new THREE.Group();
   monument.add(box(3.4, 1.0, 0.36, C.dark, 0, 0.5, 0));
-  const text = labelPlane('CENTRO DE DATOS', 3.1, 0.42, null, '#ffffff', 'Visitas: regístrate en la caseta');
+  const text = labelPlane('SANDA', 3.1, 0.42, null, '#ffffff', 'Centro de datos');
   text.position.set(0, 0.55, 0.186);
   monument.add(text);
   monument.position.set(-18.5, 0, F + 1.55);
