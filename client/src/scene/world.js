@@ -12,7 +12,7 @@ import { buildOverhead } from './overhead.js';
 
 export function buildWorld(scene, assets) {
   const walls = []; // piezas que se desvanecen si tapan al jugador
-  const doors = []; // puertas corredizas
+  const doors = []; // puertas corredizas (y la de cristal de la entrada, abatible)
   const interactables = [];
   const colliders = wallBoxes();
   const entranceBlock = { ...ENTRANCE_BLOCK };
@@ -60,8 +60,11 @@ export function buildWorld(scene, assets) {
   // Paredes y puertas (una pieza por tramo de 2 m)
   for (const t of wallTiles()) {
     const entrance = t.x === ENTRANCE.x && t.z === ENTRANCE.z;
-    // Fachada del lobby: tramo de cristal (pared_cristal.glb) si existe; la puerta sigue igual
-    const piece = cloneWithOwnMaterials(t.door ? assets.puerta : (t.glass && assets.pared_cristal) || assets.pared);
+    // Fachada del lobby: tramos de cristal (pared_cristal.glb) y, en la entrada principal, puerta
+    // de cristal con hojas abatibles que abren hacia dentro (puerta_cristal.glb), si existen.
+    const swing = entrance && !!assets.puerta_cristal;
+    const model = swing ? assets.puerta_cristal : t.door ? assets.puerta : (t.glass && assets.pared_cristal) || assets.pared;
+    const piece = cloneWithOwnMaterials(model);
     piece.position.set(t.x, 0, t.z);
     piece.rotation.y = t.rotY;
     piece.scale.x = t.len / 2; // tramo corto al final de un muro que no mide múltiplo de 2
@@ -77,6 +80,7 @@ export function buildWorld(scene, assets) {
         baseR: right?.position.x ?? 0.25,
         // Cada hoja recorre su propio ancho (= medio hueco) y queda dentro del pilar
         slide: DOOR_OPENING / 2,
+        swing, // abatible: las hojas giran en su bisagra hacia dentro (-Z de la pieza) en vez de correr
         rotY: t.rotY,
         open: 0,
         near: false,
@@ -466,6 +470,7 @@ const OPEN_ALONG = 1.1;
 const OPEN_ACROSS = 1.8;
 const CLOSE_ALONG = 1.4;
 const CLOSE_ACROSS = 2.2;
+const SWING_ANGLE = Math.PI / 2; // puertas abatibles: abiertas quedan pegadas a las jambas
 
 export function updateDoors(doors, positions, dt) {
   for (const door of doors) {
@@ -488,6 +493,12 @@ export function updateDoors(doors, positions, dt) {
     const step = dt * (near ? 3.2 : 2.2);
     door.open = near ? Math.min(1, door.open + step) : Math.max(0, door.open - step);
     const e = door.open * door.open * (3 - 2 * door.open);
+    if (door.swing) {
+      // puerta_cristal.glb: +90° lleva Door_L hacia -Z (adentro) y -90° a Door_R
+      if (door.left) door.left.rotation.y = e * SWING_ANGLE;
+      if (door.right) door.right.rotation.y = -e * SWING_ANGLE;
+      continue;
+    }
     if (door.left) door.left.position.x = door.baseL - door.slide * e;
     if (door.right) door.right.position.x = door.baseR + door.slide * e;
   }

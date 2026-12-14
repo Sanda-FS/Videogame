@@ -16,7 +16,7 @@ Convenciones (iguales que build_props.py):
   propio nodo (`ParedCristal_Glass`, material `WindowGlass` con alfa 0.22) para que el juego lo dibuje
   aparte (transparente, sin escribir profundidad).
 
-Modelos: pared_cristal, sillon, butaca, mesa_centro, tapete, planta, letrero.
+Modelos: pared_cristal, puerta_cristal (entrada principal, hojas abatibles), sillon, butaca, mesa_centro, tapete, planta, letrero.
 """
 import bpy, bmesh, os, math
 from mathutils import Matrix, Vector
@@ -128,6 +128,50 @@ a.mesh(p)
 p = Part("ParedCristal_Glass")
 p.add(tbox(L - 0.02, 0.02, 2.24, (0, 0, 0.16 + 1.12)), "window_glass")          # una hoja continua (atrás de los parteluces)
 a.mesh(p)
+ASSETS.append(a)
+
+# ================================================================= PUERTA DE CRISTAL abatible (tramo de 2 m, entrada principal)
+# Mismo perfil que ParedCristal. Hueco de 1 m al centro (DOOR_OPENING del juego) con dos hojas de vidrio
+# que abren HACIA DENTRO (+Y en Blender = -Z en glTF). `Door_L` y `Door_R` tienen el origen en su bisagra
+# (x = -0.48 / +0.48, un poco hacia dentro); para abrir: Door_L.rotation.y = +π/2, Door_R.rotation.y = -π/2.
+# A los lados, dos paños fijos de vidrio. El vidrio de cada hoja es un hijo aparte (material WindowGlass).
+a = Asset("PuertaCristal", "puerta_cristal.glb")
+OW, OH, HY = 1.0, 2.055, 0.05          # hueco, alto de las hojas (hasta el travesaño), bisagra hacia dentro
+p = Part("PuertaCristal_Frame")
+for sx in (-1, 1):
+    cx = sx * (OW / 2 + 0.06 + (1 - OW / 2 - 0.06) / 2)
+    ln = 1 - OW / 2 - 0.06
+    p.add(tbox(ln, 0.22, 0.1, (cx, 0, 0.05)), "dark")                                  # zoclo de los paños fijos
+    p.add(tbox(ln, 0.16, 0.06, (cx, 0, 0.13)), "metal")                                # riel inferior
+    p.add(tbox(0.06, 0.14, H - 0.06, (sx * (OW / 2 + 0.03), 0, (H - 0.06) / 2)), "dark")  # jambas
+    p.add(tbox(0.035, 0.12, H - 0.28, (sx * (1 - 0.0175), 0, 0.16 + (H - 0.28) / 2)), "dark")  # medio parteluz del extremo
+p.add(tbox(2.0, 0.22, 0.12, (0, 0, H - 0.06)), "metal")                                 # cabezal
+p.add(tbox(2.0, 0.14, 0.05, (0, 0, OH + 0.025)), "dark")                                # travesaño (dintel de las hojas)
+p.add(tbox(OW, 0.2, 0.01, (0, 0, 0.005)), "metal")                                      # umbral
+frame = a.mesh(p)
+p = Part("PuertaCristal_Glass")
+for sx in (-1, 1):
+    p.add(tbox(1 - OW / 2 - 0.08, 0.02, OH - 0.16, (sx * (OW / 2 + 0.06 + (1 - OW / 2 - 0.06) / 2), 0, 0.16 + (OH - 0.16) / 2)), "window_glass")
+p.add(tbox(1.98, 0.02, H - 0.12 - OH - 0.05, (0, 0, OH + 0.05 + (H - 0.12 - OH - 0.05) / 2)), "window_glass")  # claraboya
+a.mesh(p)
+p = Part("Puerta_Light")                                                                 # barra de estado sobre el hueco
+for sy in (1, -1):
+    p.add(tbox(0.36, 0.02, 0.03, (0, sy * 0.075, OH + 0.025)), "status")
+a.mesh(p)
+LW = OW / 2 - 0.02                                                                       # ancho de cada hoja
+for side, sx in (("L", -1), ("R", 1)):
+    hx = sx * (OW / 2 - 0.02)                                                            # bisagra
+    d = -sx                                                                              # la hoja va de la bisagra hacia el centro
+    p = Part(f"Door_{side}")
+    p.add(tbox(0.04, 0.04, OH - 0.03, (hx + d * 0.02, HY, (OH - 0.03) / 2 + 0.01)), "dark")          # larguero de la bisagra
+    p.add(tbox(0.04, 0.04, OH - 0.03, (hx + d * (LW - 0.02), HY, (OH - 0.03) / 2 + 0.01)), "dark")   # larguero del centro
+    p.add(tbox(LW, 0.04, 0.05, (hx + d * LW / 2, HY, OH - 0.045)), "dark")                          # riel superior
+    p.add(tbox(LW, 0.042, 0.12, (hx + d * LW / 2, HY, 0.07)), "metal")                              # zoclo de la hoja
+    p.add(tbox(0.025, 0.16, 0.7, (hx + d * (LW - 0.09), HY, 1.0)), "metal")                         # jaladera (por los dos lados)
+    hoja = a.mesh(p, pivot=(hx, HY, 0))
+    p = Part(f"Door_{side}_Glass")
+    p.add(tbox(LW - 0.08, 0.012, OH - 0.2, (hx + d * LW / 2, HY, 0.13 + (OH - 0.2) / 2)), "window_glass")
+    a.mesh(p, pivot=(hx, HY, 0), parent=hoja)
 ASSETS.append(a)
 
 # ================================================================= SILLÓN de 3 plazas 1.8 x 0.75
