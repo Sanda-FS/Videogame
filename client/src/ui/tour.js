@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { INFO, TOUR } from '../data/site.js';
 import { moveWithCollisions } from '../player/robot.js';
+import { createRouteGuide } from '../scene/routeGuide.js';
 
 const $ = (id) => document.getElementById(id);
 const REACH = 1.1; // qué tan cerca del marcador hay que llegar
@@ -46,6 +47,12 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
   marker.position.y = 0.03;
   marker.visible = false;
   scene.add(marker);
+  // Línea azul con flechas desde ti hasta el marcador (rodea paredes y pasa por puertas abiertas)
+  const routeLine = createRouteGuide({ scene, colliders: world.colliders });
+  const showMarker = (on) => {
+    marker.visible = on;
+    routeLine.setGoal(on ? TOUR[index].goal : null);
+  };
 
   more.addEventListener('click', () => {
     const open = detail.classList.toggle('hidden') === false;
@@ -104,7 +111,7 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
         panel.classList.remove('hidden');
         pulse(panel);
         more.classList.toggle('hidden', !detail.textContent);
-        marker.visible = !!step.goal;
+        showMarker(!!step.goal);
         onStep?.(i, step, true); // nueva instrucción en la misma parada
       });
     };
@@ -120,7 +127,7 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
         world.unlockDoorAt(-10, 10); // recepción → oficina
       });
     }
-    marker.visible = !!step.goal && !waiting;
+    showMarker(!!step.goal && !waiting);
   }
 
   // Puertas con lector: se desbloquean por sala; la bóveda siempre está restringida en la visita.
@@ -184,6 +191,7 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
       const step = TOUR[index];
       if (step.goal && !waiting && Math.hypot(player.position.x - step.goal.x, player.position.z - step.goal.z) < REACH) show(index + 1);
       badgeDoors(player.position, t);
+      routeLine.update(dt, player.position, REACH);
 
       // El guía te sigue sin atravesar paredes; si se atora, aparece detrás de ti
       const g = guide.root.position;
