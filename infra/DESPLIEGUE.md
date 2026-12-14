@@ -61,9 +61,9 @@ node server/local/smoke.js wss://wm0t8k8quc.execute-api.us-east-2.amazonaws.com/
 
 ## 2. Página (Amplify Hosting, sin Git)
 
-1. Compilar con la URL del WebSocket y empaquetar (el zip lleva `index.html` en la raíz, por eso `client/dist/*`):
+1. Compilar con la URL del WebSocket y empaquetar (el zip lleva `index.html` en la raíz). No usar `Compress-Archive` de Windows PowerShell 5.1: guarda las rutas con `\` y Amplify responde 404 a `assets/`, así que la página sale sin estilos:
    ```powershell
-   $env:VITE_WS_URL = "wss://wm0t8k8quc.execute-api.us-east-2.amazonaws.com/prod"; npm --prefix client run build; Compress-Archive -Path client/dist/* -DestinationPath sanda-web.zip -Force
+   $env:VITE_WS_URL = "wss://wm0t8k8quc.execute-api.us-east-2.amazonaws.com/prod"; npm --prefix client run build; python -c "import shutil; shutil.make_archive('sanda-web', 'zip', 'client/dist')"
    ```
 2. Subir el zip a la app `sanda`, rama `main`:
    ```powershell
