@@ -28,7 +28,7 @@ export async function loadRoom(ctx, code) {
 }
 
 export const isFrozen = (p, now) => (p.frozenUntil ?? 0) > now;
-// pausedUntil: mientras corre una animación para todos (llegada en camión, expulsión) nadie actúa.
+// pausedUntil: mientras corre una animación para todos (llegada en camión, despido) nadie actúa.
 const canAct = (s, p) => s.meta.status === 'playing' && p.alive && !isFrozen(p, s.now) && s.now >= (s.meta.pausedUntil ?? 0);
 
 export async function addLog(ctx, code, entry) {
@@ -43,6 +43,7 @@ export async function sendHackerState(ctx, hacker, meta, now = Date.now()) {
     hijackReadyAt: hacker.hijackReadyAt ?? 0,
     sabotageReadyAt: hacker.sabotageReadyAt ?? 0,
     wipeReadyAt: hacker.wipeReadyAt ?? 0,
+    fakeTasksLeft: Math.max(0, RULES.fakeTaskMax - (hacker.fakeTaskLogs?.length ?? 0)),
     compromised: (meta.compromised ?? []).length,
     now,
   });
@@ -105,6 +106,8 @@ export async function doCallMeeting(ctx, s, me, reason, reportedId = null) {
     reportedId,
     discussionEndsAt: now + RULES.discussionMs,
     votingEndsAt: now + RULES.discussionMs + RULES.votingMs,
+    // A quien le secuestraron la sesión y sigue congelado no vota ni escribe en esta reunión.
+    mutedIds: players.filter((p) => p.alive && isFrozen(p, now)).map((p) => p.id),
   };
 
   // Todos vuelven a la mesa y se descongelan; un sabotaje activo se cancela.
@@ -139,10 +142,12 @@ export async function doCallMeeting(ctx, s, me, reason, reportedId = null) {
 // Qué dirá y votará cada bot, y cuándo (se ejecuta en el tick).
 function scheduleBots(players, logs, meeting, now) {
   const queue = [];
-  const bots = players.filter((p) => p.isBot && p.alive);
+  const muted = new Set(meeting.mutedIds ?? []);
+  const bots = players.filter((p) => p.isBot && p.alive && !muted.has(p.id));
   const discussion = meeting.discussionEndsAt - now;
   const voting = meeting.votingEndsAt - meeting.discussionEndsAt;
   bots.forEach((bot, i) => {
+    // Lo que dice y lo que vota salen de la misma decisión: el chat no puede contradecir el voto.
     const line = heuristicMeetingLine({ bot, players, logs });
     const chatAt = now + Math.min(discussion * 0.8, 2500 + i * 3000 + Math.random() * 2000);
     const voteAt = meeting.discussionEndsAt + Math.min(voting * 0.6, 1000 + Math.random() * 4000);
@@ -152,14 +157,21 @@ function scheduleBots(players, logs, meeting, now) {
   return queue.sort((a, b) => a.t - b.t);
 }
 
+// Quiénes votan en esta reunión: los activos menos los que tenían la sesión secuestrada.
+export function votingIds(players, meeting) {
+  const muted = new Set(meeting?.mutedIds ?? []);
+  return new Set(players.filter((p) => p.alive && !muted.has(p.id)).map((p) => p.id));
+}
+export const isMuted = (meeting, id) => (meeting?.mutedIds ?? []).includes(id);
+
 export async function castVote(ctx, s, voter, targetId) {
   const m = s.meta.meeting;
   const accepted = await ctx.db.putVote(s.code, m.round, voter.id, targetId);
   if (!accepted) return;
   await sendToRoom(ctx, s.players, { type: 'voteCast', voterId: voter.id });
   const votes = await ctx.db.listVotes(s.code, m.round);
-  const alive = s.players.filter((p) => p.alive).length;
-  if (votes.length >= alive) await resolveMeeting(ctx, s.code, m.round);
+  const voters = votingIds(s.players, m);
+  if (votes.filter((v) => voters.has(v.voterId)).length >= voters.size) await resolveMeeting(ctx, s.code, m.round);
 }
 
 // `me` es el hacker, o en Defensa un atacante externo { external: true, ip }.
@@ -260,6 +272,24 @@ export async function doWipeLogs(ctx, s, me) {
   return true;
 }
 
+// Coartada del hacker: deja en el log una línea «task … done» a su nombre, igual a la de una
+// tarea real, pero no cuenta para la barra de progreso (el hacker no tiene tareas reales).
+// Máximo RULES.fakeTaskMax por partida. Prefiere la tarea del cuarto donde está.
+export async function doFakeTask(ctx, s, me, taskId = null) {
+  const used = me.fakeTaskLogs ?? [];
+  if (used.length >= RULES.fakeTaskMax) return { error: `Ya usaste tus ${RULES.fakeTaskMax} tareas falsas` };
+  const pending = (me.tasks ?? []).filter((t) => !t.done && TASKS[t.id]);
+  const task = pending.find((t) => t.id === taskId) ?? pending.find((t) => TASKS[t.id].room === me.room) ?? pending[0];
+  if (!task) return { error: 'Ya no te quedan tareas que fingir' };
+  const def = TASKS[task.id];
+  task.done = true;
+  me.fakeTaskLogs = [...used, task.id];
+  await ctx.db.updatePlayer(s.code, me.id, { tasks: me.tasks, fakeTaskLogs: me.fakeTaskLogs });
+  await addLog(ctx, s.code, logEntry({ actor: me.label, ip: me.ip, target: def.target, action: `task ${task.id} done`, room: def.room, kind: 'task' }, s.now));
+  await sendHackerState(ctx, me, s.meta, s.now);
+  return { task };
+}
+
 // ---------- Acciones de los clientes ----------
 
 export const GAME_ACTIONS = {
@@ -294,6 +324,7 @@ export const GAME_ACTIONS = {
         sabotageReadyAt: now + RULES.introMs + RULES.firstHijackMs,
         wipeReadyAt: now + RULES.introMs + RULES.firstHijackMs,
         hijacksSinceWipe: 0,
+        fakeTaskLogs: [],
         label: botLabel(p.color),
         ip: botIp(p.seat),
         room: 'oficina',
@@ -312,7 +343,9 @@ export const GAME_ACTIONS = {
       compromised: [],
       phishLessons: [],
       pausedUntil: now + RULES.introMs, // llegada en camión (animación del cliente)
-      round: 0,
+      // Las rondas no se reinician entre partidas: los votos se guardan por ronda y, si se
+      // repitiera el número, la reunión 1 de la siguiente partida leería los votos viejos.
+      round: meta.round ?? 0,
       meeting: null,
       sabotage: null,
       buttonReadyAt: now + RULES.introMs + RULES.buttonCooldownMs,
@@ -396,8 +429,9 @@ export const GAME_ACTIONS = {
       reportedId = target.id;
     } else {
       if (me.room !== 'oficina') return;
-      if (meta.sabotage?.critical) {
-        return ctx.send(connectionId, { type: 'error', message: 'Primero arreglen el sabotaje crítico' });
+      // Con un ataque en curso el botón no sirve: primero hay que arreglar el sabotaje.
+      if (meta.sabotage) {
+        return ctx.send(connectionId, { type: 'error', message: 'Hay un ataque en curso: primero arreglen el sabotaje' });
       }
       if (now < (meta.buttonReadyAt ?? 0)) {
         return ctx.send(connectionId, { type: 'error', message: 'El botón todavía se está recargando' });
@@ -411,6 +445,7 @@ export const GAME_ACTIONS = {
     if (!s) return;
     const { code, meta, players, me, now } = s;
     if (meta.status !== 'meeting' || !me.alive) return;
+    if (isMuted(meta.meeting, me.id)) return ctx.send(connectionId, { type: 'error', message: 'Tu sesión fue secuestrada: no puedes escribir en esta reunión' });
     if (now - (me.lastChatAt ?? 0) < 700) return;
     const text = String(msg.text ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, RULES.chatMax);
     if (!text) return;
@@ -424,6 +459,7 @@ export const GAME_ACTIONS = {
     const { meta, players, me, now } = s;
     const m = meta.meeting;
     if (meta.status !== 'meeting' || !m || !me.alive) return;
+    if (isMuted(m, me.id)) return ctx.send(connectionId, { type: 'error', message: 'Tu sesión fue secuestrada: no puedes votar en esta reunión' });
     if (now < m.discussionEndsAt) return;
     const targetId = msg.targetId === 'skip' ? 'skip' : String(msg.targetId ?? '');
     if (targetId !== 'skip' && !players.some((p) => p.id === targetId && p.alive)) return;
@@ -493,6 +529,17 @@ export const GAME_ACTIONS = {
     await ctx.send(connectionId, { type: 'notice', message: 'Borraste tus últimas entradas del log: quedó un [LOG PURGED]' });
   },
 
+  async fakeTask(msg, connectionId, ctx) {
+    const s = await load(ctx, connectionId);
+    if (!s) return;
+    const { me } = s;
+    if (!canAct(s, me) || me.role !== 'hacker') return;
+    const result = await doFakeTask(ctx, s, me, typeof msg.taskId === 'string' ? msg.taskId : null);
+    if (result.error) return ctx.send(connectionId, { type: 'error', message: result.error });
+    const left = RULES.fakeTaskMax - me.fakeTaskLogs.length;
+    await ctx.send(connectionId, { type: 'fakeTaskDone', taskId: result.task.id, left });
+  },
+
   async returnToLobby(_msg, connectionId, ctx) {
     const s = await load(ctx, connectionId);
     if (!s) return;
@@ -501,10 +548,10 @@ export const GAME_ACTIONS = {
     for (const p of players) {
       const seat = lobbyPosition(p.seat);
       await ctx.db.updatePlayer(code, p.id, {
-        role: null, tasks: [], alive: true, frozenUntil: 0, room: 'oficina', brain: null, x: seat.x, z: seat.z, rot: seat.rot,
+        role: null, tasks: [], fakeTaskLogs: [], alive: true, frozenUntil: 0, room: 'oficina', brain: null, x: seat.x, z: seat.z, rot: seat.rot,
       });
     }
-    await ctx.db.updateRoom(code, { status: 'lobby', meeting: null, sabotage: null, compromised: [], hackerId: null, round: 0, wave: 0, endsAt: null, nextAttackAt: null, phishLessons: [] });
+    await ctx.db.updateRoom(code, { status: 'lobby', meeting: null, sabotage: null, compromised: [], hackerId: null, wave: 0, endsAt: null, nextAttackAt: null, phishLessons: [] });
     await ctx.db.clearLogs(code);
     await broadcastRoomState(ctx, code);
   },
@@ -527,15 +574,15 @@ export async function resolveMeeting(ctx, code, round) {
 
   const players = await db.listPlayers(code);
   const votes = await db.listVotes(code, round);
-  const { counts, expelledId } = tallyVotes(votes, players);
+  const { counts, expelledId } = tallyVotes(votes, players, meta.meeting.mutedIds);
   const now = Date.now();
   const expelled = players.find((p) => p.id === expelledId);
   if (expelled) {
     expelled.alive = false;
     await db.updatePlayer(code, expelled.id, { alive: false });
-    await addLog(ctx, code, logEntry({ actor: 'SYSTEM', ip: '10.0.0.1', target: expelled.label, action: 'sesión revocada (expulsado)', kind: 'system' }, now));
+    await addLog(ctx, code, logEntry({ actor: 'SYSTEM', ip: '10.0.0.1', target: expelled.label, action: 'sesión revocada (despedido)', kind: 'system' }, now));
   }
-  // Si alguien sale, todos ven el tornado: la partida se pausa mientras dura
+  // Si despiden a alguien, todos ven la misma animación (tornado, caja o papelera): la partida se pausa
   const pause = expelled ? RULES.ejectMs : 0;
   if (pause) await db.updateRoom(code, { pausedUntil: now + pause });
   const hacker = players.find((p) => p.role === 'hacker');
@@ -554,6 +601,7 @@ export async function resolveMeeting(ctx, code, round) {
     type: 'voteResult',
     expelledId: expelled?.id ?? null,
     wasHacker: expelled ? expelled.role === 'hacker' : false,
+    ejectStyle: expelled ? Math.floor(Math.random() * 3) : null,
     counts,
     now,
   });

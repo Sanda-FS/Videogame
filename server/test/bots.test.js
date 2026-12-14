@@ -75,3 +75,51 @@ test('una persona + 3 bots: rutas, logs de movimiento, chat y votos de los bots'
     await server.close();
   }
 });
+
+test('un bot con la sesión secuestrada no opina ni vota; los demás votan lo que dijeron', async () => {
+  const server = startDevServer(PORT + 10);
+  const { db } = server.ctx;
+  const ticker = { on: true };
+  try {
+    const a = await client(PORT + 10);
+    a.send('createRoom', { nickname: 'Ana' });
+    const { code, you } = await a.next('roomState');
+    a.send('startGame');
+    await a.next('roomState', (m) => m.status === 'playing');
+    const bots = (await db.listPlayers(code)).filter((p) => p.isBot);
+    const frozen = bots.find((b) => b.role !== 'hacker');
+    await db.updatePlayer(code, frozen.id, { frozenUntil: Date.now() + 60_000 });
+    await db.updateRoom(code, { buttonReadyAt: 0, sabotage: null });
+    await db.updatePlayer(code, you, { room: 'oficina', frozenUntil: 0 });
+    a.send('callMeeting', { reason: 'button' });
+    const m = await a.next('meetingStarted');
+    assert.deepEqual(m.mutedIds, [frozen.id]);
+    (async () => {
+      while (ticker.on) {
+        a.send('tick');
+        await wait(250);
+      }
+    })();
+    await wait(3100 - (Date.now() - m.now));
+    a.send('vote', { targetId: 'skip' });
+    const vr = await a.next('voteResult', () => true, 8000);
+    const chats = a.all('chatMessage');
+    const casts = a.all('voteCast').map((v) => v.voterId);
+    assert.equal(chats.some((c) => c.id === frozen.id), false, 'el congelado no escribe');
+    assert.equal(casts.includes(frozen.id), false, 'el congelado no vota');
+    const others = bots.filter((b) => b.id !== frozen.id).map((b) => b.id);
+    for (const id of others) assert.ok(casts.includes(id), `el bot ${id} votó y quedó marcado`);
+    const total = Object.values(vr.counts).reduce((n, k) => n + k, 0);
+    assert.equal(total, 3, 'votan el humano y los 2 bots que no estaban congelados');
+    // Lo que dice cada bot coincide con su voto: si dice que salta, su voto es «saltar»
+    const votes = await db.listVotes(code, m.round);
+    for (const c of chats) {
+      const v = votes.find((x) => x.voterId === c.id);
+      if (/salt|no voto a nadie|nada raro|mis tareas|nada que decir/i.test(c.text)) assert.equal(v.targetId, 'skip', c.text);
+      else assert.notEqual(v.targetId, 'skip', c.text);
+    }
+  } finally {
+    ticker.on = false;
+    await server.close();
+  }
+});

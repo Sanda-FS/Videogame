@@ -22,6 +22,7 @@ export const RULES = {
   wipeCount: 3,
   firstHijackMs: 15_000,
   freezeMs: 20_000,
+  fakeTaskMax: 2, // líneas falsas de «task … done» que el hacker puede dejar por partida (coartada)
   serversToWin: 3,
   discussionMs: envSeconds('DISCUSSION_S', 60) * 1000,
   votingMs: envSeconds('VOTING_S', 30) * 1000,
@@ -33,7 +34,7 @@ export const RULES = {
   attackGapMs: [18_000, 30_000], // pausa entre ataques (se acorta con cada oleada)
   // Animaciones que ven todos: la partida se pausa mientras duran (el cliente las puede saltar)
   introMs: envNumber('INTRO_S', 6) * 1000, // el camión llega al centro de datos
-  ejectMs: envNumber('EJECT_S', 4.5) * 1000, // el tornado se lleva al expulsado
+  ejectMs: envNumber('EJECT_S', 4.5) * 1000, // animación del despido (tornado, caja o papelera)
 };
 
 export const MODES = ['intruso', 'defensa'];
@@ -60,7 +61,7 @@ export function assignRoles(players, rand = Math.random, mode = 'intruso') {
   });
 }
 
-// Las tareas de un admin expulsado que no terminó dejan de contar.
+// Las tareas de un admin despedido que no terminó dejan de contar.
 export function taskProgress(players) {
   let done = 0;
   let total = 0;
@@ -76,21 +77,25 @@ export function taskProgress(players) {
 export function checkWin(meta, players, now = Date.now()) {
   if (meta.mode === 'defensa') return checkWinDefense(meta, players, now);
   const hacker = players.find((p) => p.id === meta.hackerId);
-  if (!hacker) return { winner: 'admins', reason: 'El hacker se desconectó.' };
-  if (!hacker.alive) return { winner: 'admins', reason: 'Expulsaron al hacker.' };
+  // Los motivos son neutrales: la pantalla final agrega si ganaste o perdiste según tu rol.
+  if (!hacker) return { winner: 'admins', reason: 'El hacker se desconectó de la partida.' };
+  if (!hacker.alive) return { winner: 'admins', reason: `En la votación despidieron a ${hacker.label}, que era el hacker.` };
   if ((meta.compromised ?? []).length >= RULES.serversToWin) {
-    return { winner: 'hacker', reason: `El hacker comprometió ${RULES.serversToWin} servidores.` };
+    return { winner: 'hacker', reason: `El hacker comprometió ${RULES.serversToWin} servidores antes de que lo descubrieran.` };
   }
   const sab = meta.sabotage;
   if (sab?.critical && now >= sab.deadline) {
     return { winner: 'hacker', reason: 'Nadie arregló el sabotaje crítico a tiempo.' };
   }
   const { done, total } = taskProgress(players);
-  if (total > 0 && done >= total) return { winner: 'admins', reason: 'Los admins terminaron todas las tareas.' };
+  if (total > 0 && done >= total) return { winner: 'admins', reason: 'Los admins terminaron todas sus tareas antes de que el hacker ganara.' };
 
   const aliveAdmins = players.filter((p) => p.role === 'admin' && p.alive).length;
   const limit = Math.min(2, (meta.initialAdmins ?? 3) - 1);
-  if (aliveAdmins <= limit) return { winner: 'hacker', reason: 'Quedan muy pocos admins activos.' };
+  if (aliveAdmins <= limit) {
+    const left = aliveAdmins === 1 ? 'Solo queda 1 admin activo' : `Solo quedan ${aliveAdmins} admins activos`;
+    return { winner: 'hacker', reason: `Despidieron a demasiados admins inocentes. ${left}: son muy pocos para cuidar el centro de datos y el hacker se queda con él.` };
+  }
   return null;
 }
 
@@ -109,11 +114,13 @@ function checkWinDefense(meta, players, now) {
 }
 
 // votes: [{ voterId, targetId }] (targetId = 'skip' para saltar)
-export function tallyVotes(votes, players) {
+// mutedIds: robots con la sesión secuestrada al empezar la reunión: no votan.
+export function tallyVotes(votes, players, mutedIds = []) {
   const alive = new Set(players.filter((p) => p.alive).map((p) => p.id));
+  const muted = new Set(mutedIds);
   const counts = {};
   for (const v of votes) {
-    if (!alive.has(v.voterId)) continue;
+    if (!alive.has(v.voterId) || muted.has(v.voterId)) continue;
     if (v.targetId !== 'skip' && !alive.has(v.targetId)) continue;
     counts[v.targetId] = (counts[v.targetId] ?? 0) + 1;
   }
@@ -157,7 +164,13 @@ export function buildClues(logs, hacker) {
   if (purges) {
     clues.push(`Hubo ${purges === 1 ? 'un borrado' : `${purges} borrados`} de log ([LOG PURGED]): solo el hacker puede borrar logs, y el hueco en la línea de tiempo coincide con lo que quiso ocultar.`);
   }
+  // El hacker no tiene tareas reales: cualquier «task … done» a su nombre es una coartada falsa.
   const doneTasks = sorted.filter((l) => l.kind === 'task' && l.actor === hacker.label).length;
-  if (doneTasks === 0) clues.push(`${hacker.label} no tiene ninguna tarea registrada en el log: solo fingía.`);
+  if (doneTasks === 0) {
+    clues.push(`${hacker.label} no tiene ninguna tarea registrada en el log: solo fingía.`);
+  } else {
+    const lines = doneTasks === 1 ? 'La línea «task … done»' : `Las ${doneTasks} líneas «task … done»`;
+    clues.push(`${lines} de ${hacker.label} ${doneTasks === 1 ? 'era falsa' : 'eran falsas'}: el hacker no tiene tareas asignadas de verdad y la barra de progreso no avanzó con ${doneTasks === 1 ? 'ella' : 'ellas'}.`);
+  }
   return [...new Set(clues)];
 }

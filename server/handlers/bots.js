@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { MAX_PLAYERS, pickColor, spawnPoint } from '../game/rooms.js';
 import { botLabel, botIp } from '../game/logs.js';
 import { TASKS } from '../game/tasks.js';
+import { RULES } from '../game/match.js';
 import { SABOTAGES, randomExternalIp } from '../game/sabotage.js';
 import { planPath, sampleAt, randomSpot, navRoomAt, STANDS, NAV_ROOMS } from '../game/botNav.js';
 import { sendToRoom, broadcastRoomState } from './broadcast.js';
@@ -18,6 +19,8 @@ import {
   doCallMeeting,
   doSabotage,
   doWipeLogs,
+  doFakeTask,
+  isMuted,
   endSabotage,
   holdConsole,
   castVote,
@@ -131,7 +134,8 @@ async function runMeetingBots(ctx, s) {
   await ctx.db.updateRoom(s.code, { meeting: m });
   for (const q of due) {
     const bot = s.players.find((p) => p.id === q.botId);
-    if (!bot?.alive) continue;
+    // Un bot con la sesión secuestrada al empezar la reunión no opina ni vota.
+    if (!bot?.alive || isMuted(m, bot.id)) continue;
     if (q.kind === 'chat') {
       await sendToRoom(ctx, s.players, { type: 'chatMessage', id: bot.id, text: q.text, now: s.now });
     } else if (s.now >= m.discussionEndsAt) {
@@ -218,6 +222,11 @@ async function stepBot(ctx, s, bot) {
       if (bot.role === 'admin' && task && bot.room === TASKS[task.id].room) {
         await save(ctx, s, bot, pos);
         if (await doCompleteTask(ctx, s, bot, task)) return;
+      }
+      // El hacker a veces deja una tarea falsa en el log como coartada (máximo 2).
+      if (bot.role === 'hacker' && task && bot.room === TASKS[task.id].room && (bot.fakeTaskLogs?.length ?? 0) < RULES.fakeTaskMax && Math.random() < 0.5) {
+        await save(ctx, s, bot, pos);
+        await doFakeTask(ctx, s, bot, task.id);
       }
       break;
     }

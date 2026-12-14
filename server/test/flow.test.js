@@ -134,6 +134,13 @@ test('partida completa: tareas, secuestro, reporte, chat, voto y victoria', asyn
     await wait(100);
     assert.equal((await db.listVotes(code, meeting.round)).length, 0, 'voto antes de tiempo ignorado');
     await wait(600);
+    // admin2 seguía congelado al empezar la reunión: no puede votar (ver rules.test.js).
+    assert.deepEqual(meeting.mutedIds, [admin2]);
+    clients[admin2].send('vote', { targetId: hackerId });
+    assert.match((await clients[admin2].next('error')).message, /secuestrada/);
+    // Para seguir probando el despido del hacker, se le devuelve el voto en la prueba.
+    const live = await db.getRoom(code);
+    await db.updateRoom(code, { meeting: { ...live.meeting, mutedIds: [] } });
     for (const id of [admin1, admin2]) clients[id].send('vote', { targetId: hackerId });
     clients[hackerId].send('vote', { targetId: 'skip' });
 
