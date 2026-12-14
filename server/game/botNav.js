@@ -90,6 +90,11 @@ const OBSTACLES = [
   { x1: 5, x2: 5.9, z1: -14.15, z2: -12.65 }, // trituradora y caja de destrucción segura
   { x1: 13.2, x2: 14.0, z1: -11.3, z2: -10.3 }, // bitácora de acceso
   { x1: 10.0, x2: 10.6, z1: -10.75, z2: -10 }, // extintor de CO2
+  { x1: 2.9, x2: 4.8, z1: -16, z2: -15.15 }, // banco de baterías norte (energía)
+  { x1: 4.15, x2: 5, z1: -14.35, z2: -12.45 }, // banco de baterías este
+  { x1: -1.35, x2: 0.05, z1: -16, z2: -15.4 }, // tablero PDU
+  { x1: 4.2, x2: 5, z1: -11.9, z2: -10.9 }, // lavaojos
+  { x1: -4.15, x2: -3.05, z1: -11.25, z2: -10.25 }, // carrito con cámara térmica
   { x1: 0.9, x2: 3.1, z1: -16, z2: -14.8 }, // UPS (cuarto de energía)
   { x1: -3.4, x2: -1.6, z1: -16, z2: -15.2 }, // tablero ATS (la planta de emergencia está afuera)
   { x1: 6.9, x2: 9.9, z1: -16, z2: -14.9 }, // pared de cajas fuertes (bóveda)

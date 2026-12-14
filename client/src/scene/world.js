@@ -3,7 +3,7 @@ import {
   ROOMS, PROPS, WALL_H, WALL_T, BOUNDS, BUILDING, insideBuilding, MEETING_TABLE, DOOR_OPENING,
   wallBoxes, wallTiles, wallJoints, footprint,
   EQUIPMENT, RACKS, COLD_AISLE, NOC_SCREEN, ENTRANCE, ENTRANCE_BLOCK, TURNSTILE_BLOCK, LOBBY, OFFICE,
-  COLD_DOORS, COLD_ROOF, SALA_FRIA, SOC, RED, BOVEDA,
+  COLD_DOORS, COLD_ROOF, SALA_FRIA, SOC, RED, BOVEDA, ENERGIA,
 } from './mapData.js';
 import { cloneWithOwnMaterials, findMaterial, instanceModel } from './assets.js';
 import { buildExterior } from './exterior.js';
@@ -250,6 +250,7 @@ export function buildWorld(scene, assets) {
     ...SOC.map((f) => ({ ...f, room: 'soc' })),
     ...RED.map((f) => ({ ...f, room: 'red' })),
     ...BOVEDA.map((f) => ({ room: 'boveda', ...f })),
+    ...ENERGIA.map((f) => ({ ...f, room: 'energia' })),
   ];
   for (const f of decor) {
     if (!assets[f.model]) continue; // decoración opcional
@@ -483,6 +484,9 @@ const INFO_LABEL = {
   detector_movimiento: 'Detector de movimiento', extintor_co2: 'Extintor de CO2', bitacora: 'Bitácora de acceso',
   regla_dos_personas: 'Regla de dos personas', caja_llaves: 'Caja de llaves con PIN', destruccion_datos: 'Destrucción segura',
   ceremonia_llaves: 'Mesa de ceremonia de llaves',
+  baterias: 'Banco de baterías', pdu: 'Tablero PDU', seguridad_electrica: 'Seguridad eléctrica (LOTO)',
+  pruebas_generador: 'Pruebas del generador', diagrama_electrico: 'Diagrama eléctrico', medidores: 'Medidores de energía',
+  hidrogeno: 'Detector de hidrógeno', lavaojos: 'Lavaojos de emergencia', camara_termica: 'Cámara térmica',
 };
 
 // Caja provisional para un equipo cuyo modelo todavía no existe.

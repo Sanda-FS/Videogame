@@ -228,6 +228,27 @@ export const BOVEDA = [
   { model: 'silla_oficina',  x: 7.95, z: -11.65, rotY: Math.PI, w: 0.5, d: 0.5, collide: true },
 ];
 
+// Energía (build_energia.py): bancos de baterías, tablero PDU con charola, diagrama eléctrico y medidores, estación de
+// seguridad eléctrica con tapete aislante, detector de hidrógeno y extractor, lavaojos, carrito con cámara térmica
+// y pizarrón de pruebas del generador. La UPS y el tablero ATS ya estaban (EQUIPMENT).
+const W_ENE_OESTE = -4.895;  // cara interior de la pared x = -5
+const W_ENE_NORTE = -15.895; // cara interior de la pared z = -16
+const W_ENE_ESTE = 4.895;    // cara interior de la pared x = 5
+export const ENERGIA = [
+  { model: 'banco_baterias', x: 3.85, z: -15.645, rotY: 0, w: 1.4, d: 0.5, collide: true, info: 'baterias' },
+  { model: 'banco_baterias', x: 4.645, z: -13.4, rotY: -Math.PI / 2, w: 1.4, d: 0.5, collide: true },
+  { model: 'tablero_pdu',    x: -0.65, z: W_ENE_NORTE, y: 0.6, rotY: 0, w: 0.9, d: 0.3, boxes: [{ x: -0.65, z: -15.77, w: 0.9, d: 0.25 }], info: 'pdu', infoAt: { x: -0.65, z: -15.2 } },
+  { model: 'tapete_aislante', x: -1.55, z: -15.05, y: 0.001, rotY: 0, w: 2.6, d: 0.9 },
+  { model: 'estacion_seguridad', x: -4.2, z: W_ENE_NORTE, y: 0.6, rotY: 0, w: 0.9, d: 0.3, info: 'seguridad_electrica', infoAt: { x: -4.2, z: -15.3 } },
+  { model: 'pizarron_generador', x: 0.5, z: W_ENE_NORTE, y: 0.9, rotY: 0, w: 1.2, d: 0.3, info: 'pruebas_generador', infoAt: { x: 0.5, z: -15.3 } },
+  { model: 'diagrama_electrico', x: W_ENE_OESTE, z: -13.3, y: 0.9, rotY: Math.PI / 2, w: 2.4, d: 0.3, info: 'diagrama_electrico' },
+  { model: 'medidores', x: W_ENE_OESTE, z: -11.3, y: 1.25, rotY: Math.PI / 2, w: 0.8, d: 0.3, info: 'medidores', infoAt: { x: -4.3, z: -11.3 } },
+  { model: 'extractor',   x: 4.3, z: W_ENE_NORTE, y: 1.85, rotY: 0, w: 0.5, d: 0.3 },
+  { model: 'detector_h2', x: 3.6, z: -14.6, y: 2.5, rotY: 0, w: 0.2, d: 0.2, info: 'hidrogeno', infoAt: { x: 3.6, z: -14.6 } },
+  { model: 'lavaojos', x: W_ENE_ESTE, z: -11.4, rotY: -Math.PI / 2, w: 0.4, d: 0.4, boxes: [{ x: 4.7, z: -11.4, w: 0.4, d: 0.45 }], info: 'lavaojos', infoAt: { x: 4.2, z: -11.4 } },
+  { model: 'carrito_termico', x: -3.6, z: -10.75, rotY: Math.PI, w: 0.6, d: 0.45, collide: true, info: 'camara_termica' },
+];
+
 // Pantalla del NOC (en la pared norte del NOC).
 export const NOC_SCREEN = { x: 2.6, z: 0.12, y: 1.55, w: 2.6, h: 1.3 };
 // Puerta principal (fachada de la recepción): cerrada en las partidas (ENTRANCE_BLOCK tapa el

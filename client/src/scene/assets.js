@@ -27,6 +27,9 @@ const OPTIONAL = [
   // Bóveda (build_boveda.py)
   'cinta_marco', 'cinta_entrada', 'puerta_boveda', 'camara_seg', 'detector_mov', 'extintor_co2', 'bitacora',
   'letrero_dos_personas', 'caja_llaves', 'destruccion_segura', 'mesa_ceremonia',
+  // Energía (build_energia.py)
+  'banco_baterias', 'tablero_pdu', 'tapete_aislante', 'estacion_seguridad', 'pizarron_generador', 'diagrama_electrico',
+  'medidores', 'extractor', 'detector_h2', 'lavaojos', 'carrito_termico',
 ];
 
 export async function loadAssets(base = '/models/') {

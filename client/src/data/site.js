@@ -339,6 +339,60 @@ export const INFO = {
     detail:
       'Las llaves más importantes (por ejemplo la que firma los certificados de la empresa) se generan en una «ceremonia»: varias personas presentes, todo grabado y siguiendo un guion. La laptop nunca se ha conectado a internet (air gap), así nadie puede robar la llave por la red. Las copias se reparten en tarjetas inteligentes y sobres sellados que se guardan en la bóveda.',
   },
+  baterias: {
+    title: 'Banco de baterías',
+    short: 'Las baterías de la UPS: dan energía mientras arranca el generador.',
+    detail:
+      'Muchas baterías conectadas en serie suman un voltaje alto (aquí 480 V de corriente directa). Aguantan pocos minutos a plena carga: lo justo para que el generador arranque y tome la carga. Se revisan seguido (voltaje, temperatura, resistencia interna) porque una batería débil puede tumbar todo el banco justo cuando más se necesita.',
+  },
+  pdu: {
+    title: 'Tablero PDU',
+    short: 'Reparte la energía de la UPS a cada rack, con un breaker por circuito.',
+    detail:
+      'La PDU (Power Distribution Unit) divide la energía en circuitos. Cada breaker protege un circuito: si hay un corto, se dispara solo ese y no todo el cuarto. Los cables gruesos suben a la charola del techo y viajan hasta la sala fría. Cada rack recibe dos alimentaciones distintas (A y B), por si una falla.',
+  },
+  seguridad_electrica: {
+    title: 'Seguridad eléctrica (LOTO)',
+    short: 'Antes de trabajar en un tablero: cortar, poner candado y etiqueta.',
+    detail:
+      'LOTO (Lock Out, Tag Out) significa que, antes de tocar un circuito, se apaga, se le pone un candado personal y una etiqueta con tu nombre. Nadie puede volver a encenderlo mientras trabajas, porque solo tú tienes la llave. Se usan guantes dieléctricos y se pisa un tapete aislante: el alto voltaje no da segundas oportunidades.',
+  },
+  pruebas_generador: {
+    title: 'Pruebas del generador',
+    short: 'El generador se enciende cada mes, aunque no se haya ido la luz.',
+    detail:
+      'Un generador que nunca se prueba puede no arrancar el día del apagón. Por eso cada mes se enciende y se deja trabajar un rato, y de vez en cuando se le pone carga real. Cada prueba se anota: fecha, minutos y resultado. Es como probar que un respaldo sí se puede restaurar.',
+  },
+  diagrama_electrico: {
+    title: 'Diagrama eléctrico',
+    short: 'El camino de la luz: CFE → transformador → ATS → UPS → PDU → racks.',
+    detail:
+      'La energía de la calle (CFE) llega en alto voltaje y el transformador la baja. El ATS elige la fuente: la red normal o el generador. La UPS limpia la energía y, si se va la luz, sigue dando energía con sus baterías mientras el generador arranca. Al final, la PDU la reparte a cada rack.',
+  },
+  medidores: {
+    title: 'Medidores de energía',
+    short: 'Voltaje, carga de la UPS y minutos de batería, en tiempo real.',
+    detail:
+      'Estos mismos datos llegan al NOC. Si la carga de la UPS sube demasiado, no aguantaría tanto tiempo con baterías; si el voltaje baja, hay un problema en la red eléctrica. Igual que con los servidores, lo que no se mide no se puede vigilar.',
+  },
+  hidrogeno: {
+    title: 'Detector de hidrógeno y extractor',
+    short: 'Las baterías sueltan un poco de hidrógeno al cargarse; el extractor lo saca.',
+    detail:
+      'El hidrógeno no se ve ni huele y, si se junta, puede explotar. Por eso el cuarto de baterías tiene ventilación constante y un detector en el techo (el hidrógeno es más ligero que el aire y sube). Si el detector ve demasiado, enciende la alarma y el extractor a toda velocidad.',
+  },
+  lavaojos: {
+    title: 'Lavaojos de emergencia',
+    short: 'Si te salpica ácido de una batería: 15 minutos de agua en los ojos.',
+    detail:
+      'Algunas baterías tienen ácido que quema la piel y los ojos. El lavaojos está cerca para usarlo en segundos: se empuja la palanca y salen dos chorritos suaves de agua. Se revisa cada semana que funcione, igual que los extintores.',
+  },
+  camara_termica: {
+    title: 'Cámara térmica',
+    short: 'Muestra el calor en colores: encuentra conexiones calientes antes de que fallen.',
+    detail:
+      'Una conexión floja o un breaker dañado se calientan mucho antes de fallar o de provocar un incendio. Con la cámara térmica se revisan los tableros y las baterías sin tocarlos: lo amarillo y blanco es lo más caliente. Es mantenimiento preventivo: arreglar antes de que se rompa.',
+  },
   terminal: {
     title: 'Consola de administración',
     short: 'Desde aquí los administradores entran a los servidores Linux por SSH.',
