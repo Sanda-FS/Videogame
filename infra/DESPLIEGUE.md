@@ -23,6 +23,9 @@ solo comando (`sam deploy`) y la página se sube aparte a Amplify.
 | Lambda | `intruso-game-prod` |
 | DynamoDB | `IntrusoGame-prod` |
 | CloudWatch Logs | `/aws/lambda/intruso-game-prod` (7 días) |
+| Panel de CloudWatch | `intruso-prod` (mensajes, tiempos de respuesta, errores, DynamoDB y últimos errores) |
+| Alarma de CloudWatch | `intruso-prod-errores` (la Lambda tuvo errores en 5 min; sin correo) |
+| Presupuesto (Budgets) | `intruso-prod-mensual`: 1 USD al mes, solo aviso en la consola |
 
 En la consola: elegir la región **Ohio (us-east-2)** arriba a la derecha; CloudFormation →
 `intruso-sanda` → *Resources* lista todo lo del backend.
@@ -49,8 +52,8 @@ sam build -t infra/template.yaml
 sam deploy --stack-name intruso-sanda --region us-east-2 --profile sanda --capabilities CAPABILITY_IAM --resolve-s3
 ```
 
-Parámetros opcionales: `--parameter-overrides StageName=prod AlertEmail=<correo>` (alerta al pasar
-el 80 % de 5 USD). La URL del WebSocket sale en **Outputs** → `WebSocketUrl`; si el stack ya
+Parámetros opcionales: `--parameter-overrides StageName=prod BudgetUsd=1 AlertEmail=<correo>` (con
+correo, avisa al pasar el 80 % del presupuesto o si se pronostica que lo pasará). La URL del WebSocket sale en **Outputs** → `WebSocketUrl`; si el stack ya
 existía, no cambia.
 
 Prueba rápida del backend desplegado (debe imprimir cuatro ✔: conexión, sala, segundo jugador y un bot que agrega el anfitrión):
@@ -59,7 +62,22 @@ Prueba rápida del backend desplegado (debe imprimir cuatro ✔: conexión, sala
 node server/local/smoke.js wss://wm0t8k8quc.execute-api.us-east-2.amazonaws.com/prod
 ```
 
-## 2. Página (Amplify Hosting, sin Git)
+## 2. Página
+
+### Automático desde GitHub (recomendado)
+
+`amplify.yml` (en la raíz del repo) compila `client/` con la URL del WebSocket. Una sola vez, en la
+consola de **Amplify** (región Ohio):
+
+1. *Create new app* → **GitHub** → autorizar a AWS Amplify en GitHub (organización `Sanda-FS`,
+   repositorio `Videogame`) → rama `main`.
+2. Marcar **My app is a monorepo** y escribir `client` como carpeta.
+3. Revisar que detecte `amplify.yml` y crear la app. Desde ahí cada push a `main` compila y publica
+   solo; el link nuevo sale en la app (`https://main.<id>.amplifyapp.com`).
+
+El backend no se publica con esto: un cambio en `server/` o `infra/` sigue siendo el paso 1.
+
+### A mano (app `sanda`, sin Git)
 
 1. Compilar con la URL del WebSocket y empaquetar (el zip lleva `index.html` en la raíz). No usar `Compress-Archive` de Windows PowerShell 5.1: guarda las rutas con `\` y Amplify responde 404 a `assets/`, así que la página sale sin estilos:
    ```powershell
@@ -86,17 +104,21 @@ Para crear la app desde cero (otra cuenta): consola → **Amplify** → *Create 
   sam logs -n GameFunction --stack-name intruso-sanda --region us-east-2 --profile sanda --tail
   ```
 - Datos: consola → DynamoDB → `IntrusoGame-prod` → *Explore table items* (las salas se borran solas con el TTL).
+- Panel: consola → **CloudWatch** → *Dashboards* → `intruso-prod` (o el link `DashboardUrl` de los
+  Outputs del stack). Alarma: CloudWatch → *Alarms* → `intruso-prod-errores`.
+- Gasto: consola → **Billing and Cost Management** → *Budgets* → `intruso-prod-mensual`.
 
 ## Costos (estimado, plan gratuito con créditos)
 
 | Servicio | Por partida de 15 min con 4 personas |
 |---|---|
-| API Gateway WebSocket (~45 000 mensajes a 1 USD/millón) | ~0.045 USD |
-| Lambda (~12 000 invocaciones; 1 millón gratis al mes) | 0 |
+| API Gateway WebSocket (~90 000 mensajes a 1 USD/millón; la posición va cada 100 ms) | ~0.09 USD |
+| Lambda (~24 000 invocaciones de 512 MB; 1 millón gratis al mes) | 0 |
 | DynamoDB bajo demanda | ~0.01 USD |
 | Amplify (7.5 MB por visita a 0.15 USD/GB) | ~0.001 USD por visita |
+| Panel, alarma y presupuesto (3 paneles, 10 alarmas y 2 presupuestos gratis) | 0 |
 
-Unos **6 centavos por partida**. El API tiene un tope de 100 mensajes por segundo para que nadie
+Unos **10 centavos por partida**. El API tiene un tope de 200 mensajes por segundo (ráfagas de 400) para que nadie
 se coma los créditos, y los logs se guardan 7 días.
 
 ## Notas técnicas

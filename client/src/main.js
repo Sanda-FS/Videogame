@@ -27,7 +27,7 @@ import { createVisitorBadge, robotPhoto } from './ui/visitorBadge.js';
 const SPEED = 4; // m/s
 const INTERACT_RANGE = 1.6;
 const REPORT_RANGE = 2.4;
-const MOVE_SEND_MS = 200; // PROYECTO.md: posición cada 200 ms, solo si se movió
+const MOVE_SEND_MS = 100; // posición cada 100 ms, solo si se movió (los demás la interpolan)
 const MIN_PLAYERS = 1; // humanos mínimos (el servidor decide; esto solo es para el botón)
 const FILL_TO = 4; // al empezar, el servidor completa la sala con bots hasta 4
 const TICK_MS = 1000; // el host avisa al servidor cada segundo (bots, sabotajes, reuniones)
@@ -254,6 +254,7 @@ const controls = createControls({
   },
   onMap() {
     if (!state.player || taskModal.isOpen || meeting.isOpen || cinematics.active) return;
+    if (state.status !== 'playing' && state.status !== 'visit') return;
     areaMap.toggle();
   },
   onHotkey(n) {
@@ -714,7 +715,8 @@ function sendMoveIfNeeded(now) {
     Math.abs(p.x - s.x) > 0.01 || Math.abs(p.z - s.z) > 0.01 || rot !== s.rot || room !== s.room;
   if (!changed && !state.forceSend) return;
   const msg = { x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100, rot, room };
-  net.send('move', msg);
+  // t: mi hora al mandarla; los demás la usan para dibujarme a velocidad pareja
+  net.send('move', { ...msg, t: Math.round(performance.now()) });
   state.lastSent = msg;
   state.lastSentAt = now;
   state.forceSend = false;
@@ -780,7 +782,10 @@ function tick(now) {
   updateSoc(world.socFx, dt, state.status === 'playing' && !!state.sabotage);
   updateTurnstile(world.turnstile, robotPositions, dt);
   // Mapa de áreas: botón visible con robot en pantalla; se cierra si empieza una reunión o animación
-  mapButton.classList.toggle('hidden', !player || cinematics.active || meeting.isOpen);
+  // En la sala de espera no hay mapa (nadie camina) y el botón tapaba los de agregar bots
+  const mapUsable = state.status === 'playing' || state.status === 'visit';
+  mapButton.classList.toggle('hidden', !player || !mapUsable || cinematics.active || meeting.isOpen);
+  if (!mapUsable && areaMap.isOpen) areaMap.hide();
   if (areaMap.isOpen) {
     if (!player || meeting.isOpen || cinematics.active) areaMap.hide();
     else areaMap.update(player.root.position, player.root.rotation.y, roomAt(player.root.position.x, player.root.position.z)?.id ?? null);

@@ -13,7 +13,11 @@ Parameters:
   AlertEmail:
     Type: String
     Default: ''
-    Description: Correo para la alerta de presupuesto de 5 USD (vacío = sin alerta).
+    Description: Correo para los avisos del presupuesto (vacío = el presupuesto solo se ve en la consola).
+  BudgetUsd:
+    Type: Number
+    Default: 1
+    Description: Tope mensual del presupuesto en USD (es un aviso, no corta el servicio).
 
 Conditions:
   HasAlertEmail: !Not [!Equals [!Ref AlertEmail, '']]
@@ -22,7 +26,7 @@ Globals:
   Function:
     Runtime: nodejs22.x
     Architectures: [arm64] # Graviton: más barato por milisegundo
-    MemorySize: 256
+    MemorySize: 512 # más CPU: los movimientos se reenvían más rápido
     Timeout: 10
 
 Resources:
@@ -122,8 +126,8 @@ Resources:
       DeploymentId: !Ref Deployment
       DefaultRouteSettings:
         # Tope de mensajes por segundo para todo el API: protege los créditos si alguien abusa
-        ThrottlingRateLimit: 100
-        ThrottlingBurstLimit: 200
+        ThrottlingRateLimit: 200
+        ThrottlingBurstLimit: 400
 
   ApiInvokePermission:
     Type: AWS::Lambda::Permission
@@ -133,27 +137,109 @@ Resources:
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/*
 
-  # ---------- Alerta de presupuesto (opcional) ----------
+  # ---------- Presupuesto: se ve en Billing and Cost Management -> Budgets ----------
+  # Es solo un aviso (no apaga nada). Con AlertEmail también manda correo al 80 % real y al 100 %
+  # pronosticado.
   CostBudget:
     Type: AWS::Budgets::Budget
-    Condition: HasAlertEmail
     Properties:
       Budget:
-        BudgetName: !Sub intruso-${StageName}-5usd
+        BudgetName: !Sub intruso-${StageName}-mensual
         BudgetType: COST
         TimeUnit: MONTHLY
         BudgetLimit:
-          Amount: 5
+          Amount: !Ref BudgetUsd
           Unit: USD
-      NotificationsWithSubscribers:
-        - Notification:
-            NotificationType: ACTUAL
-            ComparisonOperator: GREATER_THAN
-            Threshold: 80
-            ThresholdType: PERCENTAGE
-          Subscribers:
-            - SubscriptionType: EMAIL
-              Address: !Ref AlertEmail
+      NotificationsWithSubscribers: !If
+        - HasAlertEmail
+        - - Notification:
+              NotificationType: ACTUAL
+              ComparisonOperator: GREATER_THAN
+              Threshold: 80
+              ThresholdType: PERCENTAGE
+            Subscribers:
+              - SubscriptionType: EMAIL
+                Address: !Ref AlertEmail
+          - Notification:
+              NotificationType: FORECASTED
+              ComparisonOperator: GREATER_THAN
+              Threshold: 100
+              ThresholdType: PERCENTAGE
+            Subscribers:
+              - SubscriptionType: EMAIL
+                Address: !Ref AlertEmail
+        - !Ref AWS::NoValue
+
+  # ---------- Observabilidad: alarma de errores y panel de CloudWatch ----------
+  # Sin acciones: el estado (OK / En alarma) se ve en CloudWatch -> Alarmas y en el panel.
+  GameErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub intruso-${StageName}-errores
+      AlarmDescription: La Lambda del juego tuvo errores en los últimos 5 minutos.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref GameFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
+  GameDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub intruso-${StageName}
+      DashboardBody: !Sub
+        - |
+          {
+            "start": "-PT3H",
+            "widgets": [
+              { "type": "text", "x": 0, "y": 0, "width": 24, "height": 2, "properties": {
+                  "markdown": "# Intruso en la Red\nNavegador -> API Gateway WebSocket (${Api}) -> Lambda ${Fn} -> DynamoDB ${Table}. Región ${AWS::Region}." } },
+              { "type": "metric", "x": 0, "y": 2, "width": 8, "height": 6, "properties": {
+                  "title": "Mensajes del juego por minuto", "region": "${AWS::Region}", "stat": "Sum", "period": 60, "view": "timeSeries",
+                  "metrics": [
+                    [ "AWS/ApiGateway", "MessageCount", "ApiId", "${Api}", "Stage", "${StageName}", { "label": "Mensajes" } ],
+                    [ ".", "ConnectCount", ".", ".", ".", ".", { "label": "Conexiones nuevas" } ] ] } },
+              { "type": "metric", "x": 8, "y": 2, "width": 8, "height": 6, "properties": {
+                  "title": "Tiempo de respuesta de la Lambda (ms)", "region": "${AWS::Region}", "period": 60, "view": "timeSeries",
+                  "metrics": [
+                    [ "AWS/Lambda", "Duration", "FunctionName", "${Fn}", { "stat": "Average", "label": "Promedio" } ],
+                    [ "...", { "stat": "p90", "label": "p90" } ],
+                    [ "AWS/ApiGateway", "IntegrationLatency", "ApiId", "${Api}", "Stage", "${StageName}", { "stat": "Average", "label": "API -> Lambda (promedio)" } ] ] } },
+              { "type": "metric", "x": 16, "y": 2, "width": 8, "height": 6, "properties": {
+                  "title": "Errores", "region": "${AWS::Region}", "stat": "Sum", "period": 60, "view": "timeSeries",
+                  "metrics": [
+                    [ "AWS/Lambda", "Errors", "FunctionName", "${Fn}", { "label": "Errores de la Lambda", "color": "#d62728" } ],
+                    [ ".", "Throttles", ".", ".", { "label": "Lambda limitada" } ],
+                    [ "AWS/ApiGateway", "ClientError", "ApiId", "${Api}", "Stage", "${StageName}", { "label": "Errores del cliente (4xx)" } ],
+                    [ ".", "ExecutionError", ".", ".", ".", ".", { "label": "Errores del API" } ] ] } },
+              { "type": "metric", "x": 0, "y": 8, "width": 8, "height": 6, "properties": {
+                  "title": "Invocaciones y concurrencia de la Lambda", "region": "${AWS::Region}", "period": 60, "view": "timeSeries",
+                  "metrics": [
+                    [ "AWS/Lambda", "Invocations", "FunctionName", "${Fn}", { "stat": "Sum", "label": "Invocaciones" } ],
+                    [ ".", "ConcurrentExecutions", ".", ".", { "stat": "Maximum", "label": "A la vez (máx.)", "yAxis": "right" } ] ] } },
+              { "type": "metric", "x": 8, "y": 8, "width": 8, "height": 6, "properties": {
+                  "title": "DynamoDB: lecturas y escrituras", "region": "${AWS::Region}", "stat": "Sum", "period": 60, "view": "timeSeries",
+                  "metrics": [
+                    [ "AWS/DynamoDB", "ConsumedReadCapacityUnits", "TableName", "${Table}", { "label": "Lecturas" } ],
+                    [ ".", "ConsumedWriteCapacityUnits", ".", ".", { "label": "Escrituras" } ] ] } },
+              { "type": "alarm", "x": 16, "y": 8, "width": 8, "height": 3, "properties": {
+                  "title": "Alarma", "alarms": [ "${AlarmArn}" ] } },
+              { "type": "log", "x": 0, "y": 14, "width": 24, "height": 6, "properties": {
+                  "title": "Últimos errores y avisos de la Lambda", "region": "${AWS::Region}", "view": "table",
+                  "query": "SOURCE '${LogGroup}' | fields @timestamp, @message | filter @message like /ERROR|WARN|\\[lock\\]/ | sort @timestamp desc | limit 20" } }
+            ]
+          }
+        - Api: !Ref WebSocketApi
+          Fn: !Ref GameFunction
+          Table: !Ref GameTable
+          AlarmArn: !GetAtt GameErrorsAlarm.Arn
+          LogGroup: !Ref GameFunctionLogs
 
 Outputs:
   WebSocketUrl:
@@ -163,3 +249,6 @@ Outputs:
     Value: !Ref GameTable
   FunctionName:
     Value: !Ref GameFunction
+  DashboardUrl:
+    Description: Panel de CloudWatch del juego
+    Value: !Sub https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards/dashboard/intruso-${StageName}

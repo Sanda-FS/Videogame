@@ -284,17 +284,8 @@ kbd {
 }
 .bot-btn:disabled { opacity: 0.45; cursor: default; }
 #bot-controls {
-  position: fixed;
-  right: 18px;
-  bottom: 18px;
-  z-index: 5;
   display: flex;
   gap: 6px;
-  padding: 6px;
-  border: 1px solid rgba(26, 36, 51, 0.08);
-  border-radius: 10px;
-  background: rgba(238, 243, 247, 0.92);
-  box-shadow: 0 3px 14px rgba(31, 42, 55, 0.15);
 }
 #log-table tr.purge td { color: #ffd38a; font-weight: 700; letter-spacing: 0.04em; }
 #log-table tr.purge td:first-child::before { content: '⚑ '; }
@@ -928,7 +919,6 @@ body.tablet-open #toast { left: calc((100% - 396px) / 2); }
 @media (max-width: 640px) {
   #room-mode button { padding: 7px 8px; font-size: 14px; }
   #start-button { padding: 7px 10px; font-size: 14px; }
-  #bot-controls { right: 10px; bottom: 10px; }
   .bot-btn { min-height: 36px; padding: 6px 9px; font-size: 14px; }
 }
 

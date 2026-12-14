@@ -96,6 +96,8 @@ const ACTIONS = {
     }
 
     const payload = { type: 'playerMoved', id: me.id, x, z, rot };
+    // Hora del que lo mandó (su reloj): el otro lado la usa para interpolar sin tirones
+    if (Number.isFinite(msg.t) && msg.t >= 0 && msg.t < 1e13) payload.t = Math.round(msg.t);
     await Promise.all(
       players
         .filter((p) => p.id !== me.id && p.connectionId)

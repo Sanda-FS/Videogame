@@ -203,7 +203,7 @@ Todos los assets de terceros se acreditan en el README.
 ### 4.1 Decisiones técnicas (argumento de innovación)
 
 - **Servidor autoritativo serverless:** las acciones críticas (tareas, sabotajes, votos, hijack) se validan en Lambda, así que el cliente no puede hacer trampa.
-- **Movimiento ligero:** el cliente manda su posición cada 200 ms, solo si se movió. Los demás clientes interpolan. Lambda reenvía las posiciones y solo escribe en DynamoDB cuando cambia el cuarto (para generar el log `enter`) y, como mucho, una vez por segundo una posición aproximada para que los bots sepan dónde está cada quien.
+- **Movimiento ligero:** el cliente manda su posición cada 100 ms, solo si se movió, con su hora. Los demás clientes lo dibujan ~140 ms en el pasado, deslizándolo entre dos posiciones recibidas, así se ve fluido aunque los mensajes lleguen irregulares. Lambda reenvía las posiciones y solo escribe en DynamoDB cuando cambia el cuarto (para generar el log `enter`) y, como mucho, una vez por segundo una posición aproximada para que los bots sepan dónde está cada quien.
 - **Bots sin servidor encendido:** el host manda `tick` cada segundo y en cada tick Lambda avanza a los bots, vence sabotajes y cierra reuniones. La ruta de cada bot viaja una sola vez como `botPlan` (puntos con hora de llegada) y cada navegador la anima solo; los `enter` de los bots se registran con la hora real en que cruzan la puerta.
 - **Sin servidores encendidos:** el costo es cero cuando nadie juega y escala por sala.
 - **IA con caché y fallback:** el phishing se pre-genera, y los bots tienen timeout y heurística de respaldo. Una partida completa se puede jugar aunque Bedrock no responda.
@@ -369,7 +369,7 @@ Actualizar este apartado.
 | Enfriamiento de borrar logs | 60 s (el primero, 15 s después de empezar) |
 | Servidores para que gane el hacker | 3 |
 | Discusión / votación | 60 s / 30 s |
-| Frecuencia de envío de movimiento | 200 ms |
+| Frecuencia de envío de movimiento | 100 ms |
 | Timeout de Bedrock | 4 s |
 
 ---

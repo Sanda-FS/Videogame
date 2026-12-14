@@ -1,0 +1,23 @@
+# Compilación de la página en Amplify Hosting conectado a GitHub: cada push a main la publica.
+# Solo la página (client/). El backend (API WebSocket, Lambda y DynamoDB) se despliega con SAM
+# (infra/DESPLIEGUE.md), porque Amplify no lo maneja.
+version: 1
+applications:
+  - appRoot: client
+    frontend:
+      phases:
+        preBuild:
+          commands:
+            - npm ci
+        build:
+          commands:
+            # Dirección pública del WebSocket del backend (no es secreta: la ve cualquier navegador)
+            - export VITE_WS_URL="${VITE_WS_URL:-wss://wm0t8k8quc.execute-api.us-east-2.amazonaws.com/prod}"
+            - npm run build
+      artifacts:
+        baseDirectory: dist
+        files:
+          - '**/*'
+      cache:
+        paths:
+          - node_modules/**/*
