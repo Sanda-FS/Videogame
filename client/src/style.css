@@ -780,6 +780,27 @@ kbd {
   cursor: pointer;
 }
 #tablet-hide kbd { background: #1d2733; color: #e6eef5; border-color: #475a6e; }
+/* Día, tarde o noche (solo en tu pantalla): siempre visible, en cualquier pestaña */
+.tablet-sky { display: flex; align-items: center; gap: 4px; margin: 0 2px 8px; padding: 4px; border-radius: 12px; background: #243140; }
+.tablet-sky-label { display: flex; flex-direction: column; padding: 0 6px 0 4px; color: #c9d6e2; font-size: 11px; font-weight: 800; line-height: 1.15; }
+.tablet-sky-label small { color: #8ea0b2; font-size: 9.5px; font-weight: 600; white-space: nowrap; }
+.tablet-sky button {
+  flex: 1;
+  padding: 5px 2px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #b9c7d4;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tablet-sky button:hover { background: #2f3f51; }
+.tablet-sky button.active { background: #ffd27a; color: #4a3305; }
+.tablet-sky button[data-sky="afternoon"].active { background: #ff9f6b; color: #4a1d05; }
+.tablet-sky button[data-sky="night"].active { background: #6f7ff0; color: #fff; }
 .tablet-tabs { display: flex; gap: 4px; padding: 0 2px 8px; }
 .tablet-tabs button {
   position: relative;

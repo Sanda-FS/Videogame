@@ -129,8 +129,22 @@ export function buildExterior(scene) {
   };
   for (let x = 2.8; x <= 12.5; x += 2.4) paint(x, 15.25, 0.1, 4.5, C.line); // cajones, fila de atrás
   for (let x = 7.6; x <= 12.5; x += 2.4) paint(x, 22.75, 0.1, 4.5, C.line); // fila de enfrente (libre la entrada)
-  for (let x = -78; x < 78; x += 4) paint(x + 1, (SITE.streetZ1 + SITE.streetZ2) / 2, 2, 0.14, C.yellow); // línea central
-  for (let x = -11.25; x <= -8.7; x += 0.85) paint(x, (SITE.streetZ1 + SITE.streetZ2) / 2, 0.45, SITE.streetZ2 - SITE.streetZ1 - 0.4, C.line); // cebra
+  // Paso de cebra frente al torniquete: franjas cortas a lo largo de la calle (paralelas a la
+  // línea central), repetidas de banqueta a banqueta. La línea amarilla se corta antes y después.
+  const ZEBRA = { x: -10, w: 3, stripe: 0.5, gap: 0.5 };
+  const midZ = (SITE.streetZ1 + SITE.streetZ2) / 2;
+  const zebraX1 = ZEBRA.x - ZEBRA.w / 2 - 0.6;
+  const zebraX2 = ZEBRA.x + ZEBRA.w / 2 + 0.6;
+  for (let x = -78; x < 78; x += 4) {
+    // tramos de 2 m de la línea central, recortados donde cae el paso peatonal
+    for (const [s, e] of [[x, Math.min(x + 2, zebraX1)], [Math.max(x, zebraX2), x + 2]]) {
+      if (e - s > 0.05) paint((s + e) / 2, midZ, e - s, 0.14, C.yellow);
+    }
+  }
+  const usable = SITE.streetZ2 - SITE.streetZ1 - 0.5;
+  const n = Math.floor((usable + ZEBRA.gap) / (ZEBRA.stripe + ZEBRA.gap));
+  const z0 = midZ - ((n - 1) * (ZEBRA.stripe + ZEBRA.gap)) / 2;
+  for (let i = 0; i < n; i++) paint(ZEBRA.x, z0 + i * (ZEBRA.stripe + ZEBRA.gap), ZEBRA.w, ZEBRA.stripe, C.line);
 
   // ---------- Barda perimetral ----------
   const bars = [];

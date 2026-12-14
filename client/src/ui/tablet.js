@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const PEEK_MS = 4500;
 const SEEN_KEY = 'intruso.tabletSeen'; // la primera vez se abre sola en Controles
 
-export function createTablet() {
+export function createTablet({ sky } = {}) {
   const root = $('tablet');
   const toggleBtn = $('tablet-toggle');
   const dot = $('tablet-dot');
@@ -14,6 +14,7 @@ export function createTablet() {
   const clock = $('tablet-clock');
   const tabs = [...root.querySelectorAll('[data-app]')];
   const pages = [...root.querySelectorAll('[data-page]')];
+  const skyBtns = [...root.querySelectorAll('[data-sky]')];
   let open = false;
   let enabled = false; // sin robot (menú principal) no hay tablet
   let app = 'info';
@@ -43,6 +44,7 @@ export function createTablet() {
       unread.delete(app);
       drawBadges();
       tick();
+      drawSky();
     }
   }
 
@@ -62,6 +64,26 @@ export function createTablet() {
   };
   tick();
   setInterval(tick, 20000);
+
+  // Día, tarde o noche: salta el cielo a esa hora (solo en esta pantalla; el cielo no se
+  // sincroniza entre jugadores) y el ciclo sigue normal desde ahí. Se marca la hora actual.
+  const drawSky = () => {
+    const now = sky?.period;
+    for (const b of skyBtns) {
+      const on = b.dataset.sky === now;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on);
+    }
+  };
+  skyBtns.forEach((b) =>
+    b.addEventListener('click', () => {
+      sky?.phase(b.dataset.sky);
+      drawSky();
+      b.blur(); // que la barra espaciadora o las teclas del juego no lo vuelvan a apretar
+    }),
+  );
+  drawSky();
+  setInterval(() => open && drawSky(), 2000);
 
   tabs.forEach((t) => t.addEventListener('click', () => setApp(t.dataset.app)));
   $('tablet-hide').addEventListener('click', () => setOpen(false));

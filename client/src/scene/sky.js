@@ -343,7 +343,8 @@ export function createSky(scene, { lights, night, pixelRatio = 1 }) {
   }
 
   // Fases para probar: 0 amanecer, ~0.31 mediodía, 0.62 atardecer, ~0.81 medianoche
-  const PHASES = { dawn: 0.005, day: DAY_FRACTION / 2, dusk: DAY_FRACTION - 0.005, night: (1 + DAY_FRACTION) / 2 };
+  // `afternoon` es la tarde con luz dorada, un rato antes de que se meta el sol.
+  const PHASES = { dawn: 0.005, day: DAY_FRACTION / 2, afternoon: DAY_FRACTION * 0.93, dusk: DAY_FRACTION - 0.005, night: (1 + DAY_FRACTION) / 2 };
   return {
     update,
     state,
@@ -366,6 +367,11 @@ export function createSky(scene, { lights, night, pixelRatio = 1 }) {
     },
     phase(name) {
       time = PHASES[name] ?? time;
+    },
+    // Hora gruesa para la tablet: 'day' (amanecer a media tarde), 'afternoon' o 'night'
+    get period() {
+      if (time >= DAY_FRACTION) return 'night';
+      return time >= DAY_FRACTION * 0.82 ? 'afternoon' : 'day';
     },
   };
 }
