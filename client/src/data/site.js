@@ -393,6 +393,66 @@ export const INFO = {
     detail:
       'Una conexión floja o un breaker dañado se calientan mucho antes de fallar o de provocar un incendio. Con la cámara térmica se revisan los tableros y las baterías sin tocarlos: lo amarillo y blanco es lo más caliente. Es mantenimiento preventivo: arreglar antes de que se rompa.',
   },
+  libreria_cintas: {
+    title: 'Librería de cintas',
+    short: 'Un robot adentro mueve las cintas: guarda años de respaldos sin intervención humana.',
+    detail:
+      'Las cintas magnéticas (LTO) guardan muchísimos datos por muy poco dinero y duran décadas. Lo mejor: una cinta que no está dentro de la librería está físicamente desconectada, así que ningún hacker ni ransomware puede borrarla por la red. Por eso, aunque parezcan tecnología vieja, se siguen usando.',
+  },
+  nas: {
+    title: 'Arreglo de discos (NAS)',
+    short: 'Muchos discos que trabajan juntos: si uno falla, los datos siguen ahí (RAID).',
+    detail:
+      'RAID reparte los datos entre varios discos para que uno pueda fallar sin perder nada; aquí hay uno en ámbar que hay que cambiar pronto. Pero ojo: RAID no es un respaldo. Si alguien borra un archivo o un ransomware lo cifra, el RAID copia ese daño en todos los discos al instante.',
+  },
+  rpo_rto: {
+    title: 'RPO y RTO',
+    short: 'Cuántos datos puedes perder y cuánto tiempo puedes tardar en volver.',
+    detail:
+      'RPO (Recovery Point Objective): si el último respaldo fue hace 24 horas, puedes perder hasta un día de trabajo. RTO (Recovery Time Objective): cuánto se tarda en tener el servicio funcionando otra vez. La empresa decide estos números y con ellos se planea cada cuánto respaldar y cómo restaurar.',
+  },
+  estante_cintas: {
+    title: 'Estante de cintas',
+    short: 'Cintas por día y por semana, con etiqueta; las viejas van a destrucción.',
+    detail:
+      'Las cintas se rotan: las diarias se reusan cada semana, las semanales cada mes y las mensuales se guardan más tiempo. Cada una lleva etiqueta con fecha y contenido. Cuando una cinta ya no se necesita no se tira a la basura: se destruye, porque tiene datos de la empresa.',
+  },
+  regla_321: {
+    title: 'Regla 3-2-1',
+    short: '3 copias de los datos, en 2 tipos de medio, y 1 fuera del edificio.',
+    detail:
+      'Si solo tienes una copia, cualquier falla te la quita. Con 3 copias en 2 medios distintos (por ejemplo disco y cinta) una falla del mismo tipo no se lleva todo, y la copia fuera del edificio sobrevive a un incendio o una inundación. Hoy se le suma una copia inmutable o desconectada contra el ransomware.',
+  },
+  prueba_restauracion: {
+    title: 'Prueba de restauración',
+    short: 'Un respaldo que nunca se ha restaurado no es un respaldo.',
+    detail:
+      'Cada cierto tiempo se toma un respaldo y se restaura de verdad en otro equipo, para comprobar que los archivos están completos y saber cuánto tarda (eso confirma el RTO). Muchas empresas descubren que sus respaldos no servían justo el día que los necesitaban.',
+  },
+  calendario_respaldos: {
+    title: 'Calendario de respaldos',
+    short: 'Completo cada domingo, incremental el resto de la semana.',
+    detail:
+      'Un respaldo completo copia todo y tarda; el incremental solo copia lo que cambió desde el anterior y es rápido. Así se combinan: completo el domingo e incrementales de lunes a sábado. La X roja es un respaldo que falló: se investiga y se repite ese mismo día, no se deja para después.',
+  },
+  caja_ignifuga: {
+    title: 'Caja ignífuga y maletines',
+    short: 'Protege las cintas del fuego; los maletines las llevan a la custodia externa.',
+    detail:
+      'Una caja ignífuga aguanta horas de fuego sin que el interior se caliente tanto como para dañar las cintas. Aun así, una copia sale del edificio: una empresa de custodia la recoge en maletines cerrados y la guarda en otro lugar. Cada entrega y recolección queda firmada.',
+  },
+  copia_inmutable: {
+    title: 'Copia inmutable',
+    short: 'Una copia que nadie puede borrar ni cambiar, ni siquiera un administrador.',
+    detail:
+      'El ransomware primero busca y borra los respaldos, y luego cifra los datos para pedir rescate. Una copia inmutable (que no se puede modificar durante cierto tiempo) o desconectada de la red (air gap) sobrevive al ataque, y con ella la empresa se recupera sin pagar.',
+  },
+  transporte_cintas: {
+    title: 'Transporte de cintas',
+    short: 'Las cintas viajan en un contenedor cerrado con candado.',
+    detail:
+      'Una cinta perdida en el camino es una fuga de datos. Por eso viajan en contenedores con candado, con una lista de qué cintas van, y quien las recibe firma. Además, las cintas van cifradas: si alguien se roba una, no puede leerla sin la llave.',
+  },
   terminal: {
     title: 'Consola de administración',
     short: 'Desde aquí los administradores entran a los servidores Linux por SSH.',

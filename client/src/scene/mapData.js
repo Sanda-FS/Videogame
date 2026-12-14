@@ -249,6 +249,26 @@ export const ENERGIA = [
   { model: 'carrito_termico', x: -3.6, z: -10.75, rotY: Math.PI, w: 0.6, d: 0.45, collide: true, info: 'camara_termica' },
 ];
 
+// Respaldos (build_respaldos.py): librería de cintas, NAS, estante de cintas, letrero RPO / RTO, cartel 3-2-1,
+// pantalla de prueba de restauración, calendario, caja ignífuga con maletines, copia inmutable, carrito de cintas y
+// escritorio del operador. La terminal T_BACKUP y el rack SRV-BACKUP ya estaban.
+const W_RES_OESTE = -14.895; // cara interior de la pared x = -15
+const W_RES_NORTE = -9.895;  // cara interior de la pared z = -10
+export const RESPALDOS = [
+  { model: 'libreria_cintas', x: -12.6, z: -9.445, rotY: 0, w: 1.2, d: 0.9, collide: true, info: 'libreria_cintas' },
+  { model: 'nas_discos',      x: -8.6, z: -9.495, rotY: 0, w: 0.7, d: 0.8, collide: true, info: 'nas' },
+  { model: 'letrero_rpo_rto', x: -8.6, z: W_RES_NORTE, y: 1.6, rotY: 0, w: 0.9, d: 0.3, info: 'rpo_rto', infoAt: { x: -8.6, z: -8.7 } },
+  { model: 'estante_cintas',  x: -7.0, z: -9.695, rotY: 0, w: 1.0, d: 0.4, collide: true, info: 'estante_cintas' },
+  { model: 'cartel_321',      x: W_RES_OESTE, z: -7.7, y: 1.0, rotY: Math.PI / 2, w: 1.4, d: 0.3, info: 'regla_321' },
+  { model: 'pantalla_restauracion', x: W_RES_OESTE, z: -5.0, y: 1.45, rotY: Math.PI / 2, w: 0.9, d: 0.3, info: 'prueba_restauracion', infoAt: { x: -13.6, z: -6.0 } },
+  { model: 'calendario_respaldos', x: W_RES_OESTE, z: -2.9, y: 1.35, rotY: Math.PI / 2, w: 0.9, d: 0.3, info: 'calendario_respaldos', infoAt: { x: -13.3, z: -2.9 } },
+  { model: 'caja_ignifuga',   x: -14.595, z: -1.2, rotY: Math.PI / 2, w: 1.3, d: 0.6, collide: true, info: 'caja_ignifuga' },
+  { model: 'copia_inmutable', x: -11.15, z: -9.595, rotY: 0, w: 0.8, d: 0.6, collide: true, info: 'copia_inmutable' },
+  { model: 'carrito_cintas',  x: -14.35, z: -9.3, rotY: Math.PI / 2, w: 0.7, d: 0.45, collide: true, info: 'transporte_cintas' },
+  { model: 'escritorio',      x: -14.545, z: -2.9, rotY: Math.PI / 2, w: 1.4, d: 0.7, collide: true },
+  { model: 'silla_oficina',   x: -13.9, z: -2.9, rotY: -Math.PI / 2, w: 0.5, d: 0.5, collide: true },
+];
+
 // Pantalla del NOC (en la pared norte del NOC).
 export const NOC_SCREEN = { x: 2.6, z: 0.12, y: 1.55, w: 2.6, h: 1.3 };
 // Puerta principal (fachada de la recepción): cerrada en las partidas (ENTRANCE_BLOCK tapa el

@@ -30,6 +30,9 @@ const OPTIONAL = [
   // Energía (build_energia.py)
   'banco_baterias', 'tablero_pdu', 'tapete_aislante', 'estacion_seguridad', 'pizarron_generador', 'diagrama_electrico',
   'medidores', 'extractor', 'detector_h2', 'lavaojos', 'carrito_termico',
+  // Respaldos (build_respaldos.py)
+  'libreria_cintas', 'nas_discos', 'letrero_rpo_rto', 'estante_cintas', 'cartel_321', 'pantalla_restauracion',
+  'calendario_respaldos', 'caja_ignifuga', 'copia_inmutable', 'carrito_cintas',
 ];
 
 export async function loadAssets(base = '/models/') {

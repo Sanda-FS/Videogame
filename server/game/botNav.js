@@ -95,6 +95,13 @@ const OBSTACLES = [
   { x1: -1.35, x2: 0.05, z1: -16, z2: -15.4 }, // tablero PDU
   { x1: 4.2, x2: 5, z1: -11.9, z2: -10.9 }, // lavaojos
   { x1: -4.15, x2: -3.05, z1: -11.25, z2: -10.25 }, // carrito con cámara térmica
+  { x1: -13.45, x2: -11.75, z1: -10, z2: -8.75 }, // librería de cintas (respaldos)
+  { x1: -9.2, x2: -8.0, z1: -10, z2: -8.85 }, // NAS
+  { x1: -7.75, x2: -6.25, z1: -10, z2: -9.25 }, // estante de cintas
+  { x1: -15, x2: -14.05, z1: -2.1, z2: -0.3 }, // caja ignífuga y maletines
+  { x1: -11.8, x2: -10.5, z1: -10, z2: -9.05 }, // copia inmutable
+  { x1: -15, x2: -13.85, z1: -10, z2: -8.7 }, // carrito de transporte de cintas
+  { x1: -15, x2: -13.4, z1: -3.85, z2: -1.95 }, // escritorio del operador de respaldos (pared oeste)
   { x1: 0.9, x2: 3.1, z1: -16, z2: -14.8 }, // UPS (cuarto de energía)
   { x1: -3.4, x2: -1.6, z1: -16, z2: -15.2 }, // tablero ATS (la planta de emergencia está afuera)
   { x1: 6.9, x2: 9.9, z1: -16, z2: -14.9 }, // pared de cajas fuertes (bóveda)
