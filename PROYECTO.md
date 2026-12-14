@@ -5,6 +5,7 @@
 **Hackathon:** AWS desde Cero (Código Facilito), Reto 4: Videojuegos
 **Periodo:** 11 dic 2026, 17:00 → 14 dic 2026, 23:59 (UTC-6)
 **Editor:** VS Code
+**Demo en línea:** https://main.d2fmunpaysxlhp.amplifyapp.com
 
 ---
 
@@ -18,9 +19,9 @@ Hacer una experiencia multijugador en el navegador que sea divertida y que adem�
 
 | Criterio | Peso | Cómo lo cubrimos |
 |---|---|---|
-| Uso de AWS | 35% | Amplify, API Gateway WebSocket, Lambda, DynamoDB, Bedrock, CloudWatch, SAM (IaC) |
+| Uso de AWS | 35% | Amplify Hosting conectado a GitHub, API Gateway WebSocket, Lambda, DynamoDB, CloudWatch (logs, panel y alarma), Budgets, SAM / CloudFormation (IaC) |
 | Impacto | 25% | Entrenamiento de ciberseguridad jugado en equipo, en español |
-| Innovación | 25% | Deducción basada en logs reales; servidor autoritativo serverless; bots con IA que razonan sobre la evidencia |
+| Innovación | 25% | Deducción basada en logs reales con IP parcial; servidor autoritativo serverless; bots que razonan sobre la evidencia del log |
 | Funcional / entregables | 15% | Demo en línea, repo público, README, diagrama, video < 5 min |
 
 ---
@@ -75,7 +76,7 @@ Hacer una experiencia multijugador en el navegador que sea divertida y que adem�
 | ID | Efecto | Cómo se arregla | Tiempo límite |
 |---|---|---|---|
 | `S_WEB_DOWN` | Cae el servidor web; luces rojas en todo el mapa | 2 admins en consolas distintas a la vez | 45 s (crítico) |
-| `S_PHISHING` | Llega un correo falso a todos, generado por Bedrock | Cualquier admin lo reporta en la terminal de la oficina | 60 s |
+| `S_PHISHING` | Llega un correo falso a todos, elegido de un banco de correos variados (`server/game/phishing.js`) | Cualquier admin lo reporta en la terminal de la oficina | 60 s |
 | `S_PORT_OPEN` | Se abre el puerto 23 (telnet) en el firewall | Cerrar la regla en el SOC | 50 s (crítico) |
 
 - **Dónde se arreglan:** `S_WEB_DOWN` en las dos consolas de la sala de servidores (rack `SRV-WEB` y terminal de `T_RESTART`), sostenidas por **dos robots distintos** a la vez (cada uno solo puede sostener una); `S_PORT_OPEN` en la terminal del firewall o en `FW-01`, bloqueando la regla de telnet; `S_PHISHING` en la terminal de correo de la oficina o en `SRV-MAIL`, marcándolo como phishing.
@@ -104,18 +105,18 @@ Cada acción relevante genera una línea:
 - Borrar logs nunca elimina toda la evidencia: la línea `[LOG PURGED]` funciona como **alerta de auditoría** y deja un hueco en la línea de tiempo que también se puede investigar.
 - "Sus últimas 3 entradas" son las 3 líneas más recientes del hacker (movimientos, secuestros o sabotajes; el servidor sabe cuáles son suyas aunque la IP salga parcial).
 
-### 2.7 Bots con IA (Amazon Bedrock)
+### 2.7 Bots
 
 - Los bots se mueven entre cuartos con reglas simples (waypoints): pasan por las puertas y rodean la mesa de juntas.
 - **Bot admin:** va a sus consolas y tarda 10–16 s en cada tarea; entre tarea y tarea a veces da una vuelta. Si hay un sabotaje deja todo y va a arreglarlo (en `S_WEB_DOWN` cada bot elige la consola libre). Si ve a un robot desconectado en el piso de su cuarto, lo reporta.
-- **Bot hacker:** persigue a una víctima para secuestrarla, sabotea al azar, borra sus huellas después de un secuestro y finge tareas.
+- **Bot hacker:** secuestra a distancia cuando se le recarga (prefiere víctimas de otro cuarto), sabotea al azar, borra sus huellas y finge tareas.
 - Un **bot admin** completa sus tareas de verdad (tarda un tiempo en cada una y genera su log). Un **bot hacker** solo finge, igual que un hacker humano.
-- **En la reunión**, una Lambda envía a Bedrock el log reciente y el rol del bot. Bedrock responde en JSON y el mensaje se publica en el chat:
+- **En la reunión** cada bot decide qué decir y por quién votar con una heurística (`server/ai/heuristic.js`) que corre dentro de la misma Lambda, sin llamadas externas: un admin busca qué robots tienen una IP que empieza como la del incidente y, entre ellos, vota al que tenga menos tareas registradas (si está muy parejo, a veces salta). El bot hacker culpa al otro robot con su misma decena de IP, o a quien entró al cuarto del incidente.
+- **Mejora pendiente: Amazon Bedrock.** El plan era que una Lambda mandara a Bedrock el log reciente y el rol del bot, y que respondiera en JSON (con la heurística como respaldo si fallaba o tardaba más de 4 s):
   ```json
   { "message": "BOT-VERDE entró al cuarto de red justo antes del hijack a SW-CORE.", "vote": "BOT-VERDE" }
   ```
-- Si Bedrock falla o tarda más de 4 s, el bot usa una heurística simple (`server/ai/heuristic.js`, la que se usa hoy): un admin busca qué robots tienen una IP que empieza como la del incidente y, entre ellos, vota al que tenga menos tareas registradas (si está muy parejo, a veces salta). El bot hacker culpa al otro robot con su misma decena de IP, o a quien entró al cuarto del incidente.
-- Bedrock también **pre-genera** un pool de correos de phishing que se guarda en DynamoDB para reutilizarlo, lo que reduce costo y latencia.
+  No entró en la entrega: el acceso a Bedrock en la cuenta de plan gratuito quedó en duda y se recortó como estaba previsto (sección 6). El banco de phishing también quedó escrito a mano en vez de pre-generado.
 
 ---
 
@@ -174,30 +175,31 @@ Los otros seis cuartos tienen un servidor que el hacker puede comprometer (neces
 - `mesa_juntas.glb`, `boton_emergencia.glb`.
 - Piezas modulares: `piso.glb`, `pared.glb`, `puerta.glb`.
 
-**Kenney.nl (CC0):** sillas, plantas, escritorios extra y otros detalles de oficina.
-
-Todos los assets de terceros se acreditan en el README.
+Al final todo el mundo 3D (edificio, exterior, muebles, equipos y robot) se genera con scripts de Blender (`assets/blender/build_*.py`); no se usaron modelos de terceros. El único recurso externo es un sonido de cámara, acreditado en el README.
 
 ---
 
 ## 4. Arquitectura AWS
 
-```
- Navegador (Three.js + Vite)
-        │  HTTPS                    │  WSS
-        ▼                           ▼
- AWS Amplify Hosting        API Gateway (WebSocket)
- (frontend estático)        $connect · $disconnect · $default
-                                     │
-                                     ▼
-                              AWS Lambda (Node.js 22)
-                              ├── lógica de partida (servidor autoritativo)
-                              ├── DynamoDB  (salas, jugadores, conexiones, logs)
-                              └── Amazon Bedrock (bots + phishing)
-                                     │
-                              Amazon CloudWatch (logs y métricas)
+Diagrama: [`docs/arquitectura.svg`](docs/arquitectura.svg). Todo vive en **us-east-2 (Ohio)**; los pasos y nombres exactos están en [`infra/DESPLIEGUE.md`](infra/DESPLIEGUE.md).
 
- Infraestructura como código: AWS SAM (template.yaml)
+```
+ GitHub (push a main) ──▶ AWS Amplify Hosting ── compila client/ con amplify.yml y lo publica
+                                 │ HTTPS
+ Navegador (Three.js + Vite) ◀───┘
+        │ WSS
+        ▼
+ API Gateway (WebSocket)  $connect · $disconnect · $default  (tope 200 mensajes/s)
+        │ invoca                       ▲ postToConnection (respuestas y avisos)
+        ▼                              │
+ AWS Lambda (Node.js 22, arm64, 512 MB) ── servidor autoritativo + bots (heurística)
+        │ lee / escribe
+        ▼
+ Amazon DynamoDB  IntrusoGame-prod (bajo demanda, candado por sala, TTL)
+
+ Amazon CloudWatch: logs de la Lambda (7 días), panel intruso-prod y alarma de errores
+ AWS Budgets: aviso al pasar 1 USD al mes
+ Infraestructura como código: AWS SAM → CloudFormation (stack intruso-sanda, infra/template.yaml)
 ```
 
 ### 4.1 Decisiones técnicas (argumento de innovación)
@@ -206,7 +208,10 @@ Todos los assets de terceros se acreditan en el README.
 - **Movimiento ligero:** el cliente manda su posición cada 100 ms, solo si se movió, con su hora. Los demás clientes lo dibujan ~140 ms en el pasado, deslizándolo entre dos posiciones recibidas, así se ve fluido aunque los mensajes lleguen irregulares. Lambda reenvía las posiciones y solo escribe en DynamoDB cuando cambia el cuarto (para generar el log `enter`) y, como mucho, una vez por segundo una posición aproximada para que los bots sepan dónde está cada quien.
 - **Bots sin servidor encendido:** el host manda `tick` cada segundo y en cada tick Lambda avanza a los bots, vence sabotajes y cierra reuniones. La ruta de cada bot viaja una sola vez como `botPlan` (puntos con hora de llegada) y cada navegador la anima solo; los `enter` de los bots se registran con la hora real en que cruzan la puerta.
 - **Sin servidores encendidos:** el costo es cero cuando nadie juega y escala por sala.
-- **IA con caché y fallback:** el phishing se pre-genera, y los bots tienen timeout y heurística de respaldo. Una partida completa se puede jugar aunque Bedrock no responda.
+- **Bots sin servicios extra:** la heurística de los bots corre en la misma Lambda, así que no agrega latencia ni costo. Bedrock queda como mejora, con esta heurística de respaldo.
+- **Candado por sala:** en Lambda llegan varios mensajes de la misma sala a la vez; cada uno toma un candado en DynamoDB (se vence solo a los 3 s). El movimiento no lo toma porque solo reenvía posiciones.
+- **Despliegue continuo:** cada push a `main` publica la página (Amplify conectado a GitHub); el backend se publica con `sam deploy`.
+- **Observabilidad:** panel de CloudWatch con mensajes por minuto, tiempos de respuesta, errores y uso de DynamoDB, más una alarma de errores y un presupuesto mensual.
 - **Desarrollo local sin Docker:** `sam local` no soporta WebSocket, así que `server/local/devServer.js` imita a API Gateway: llama a los mismos handlers que irán a Lambda, con una base de datos en memoria (`server/db/memory.js`) que tiene la misma interfaz que tendrá la de DynamoDB. `npm --prefix server run dev` levanta el servidor y `npm --prefix server test` juega una partida completa automática.
 - **Costo bajo:** antes de desplegar, revisar en la consola los servicios disponibles, el uso del Free Tier y el saldo de créditos. Para reducir consumo: partidas cortas, mensajes pequeños, límite de 8 jugadores por sala y borrado automático de salas terminadas (`ttl`). Los jugadores solo necesitan un navegador.
 
@@ -215,7 +220,7 @@ Todos los assets de terceros se acreditan en el README.
 | PK | SK | Atributos |
 |---|---|---|
 | `ROOM#ABCD` | `META` | `status` (lobby/playing/meeting/ended), `hostId`, `hackerId`, `compromised[]`, `round`, `meeting` (`discussionEndsAt`, `votingEndsAt`, `botQueue[]` con lo que dirán y votarán los bots), `sabotage` (`type`, `deadline`, `data`, `answer`, `holds` de `S_WEB_DOWN`), `buttonReadyAt`, `initialAdmins`, `createdAt`, `ttl` |
-| `ROOM#ABCD` | `PLAYER#<id>` | `nickname`, `color`, `label` (BOT-ROJO…), `ip`, `seat`, `isBot`, `role`, `tasks[]` (con la respuesta, que nunca sale del servidor), `frozenUntil`, `down` (desconectado en el piso hasta la siguiente reunión), `hijackedAt`, `hijackReadyAt`, `sabotageReadyAt`, `wipeReadyAt`, `alive`, `room` (último cuarto, para los logs de movimiento), `x`/`z`/`posAt` (posición aproximada), `brain` (solo bots: modo, ruta y entradas pendientes), `connectionId` (vacío en los bots) |
+| `ROOM#ABCD` | `PLAYER#<id>` | `nickname`, `color`, `label` (BOT-ROJO…), `ip`, `seat`, `isBot`, `role`, `tasks[]` (con la respuesta, que nunca sale del servidor), `frozenUntil` (quedó del congelamiento; ya siempre es 0), `down` (desconectado en el piso hasta la siguiente reunión), `hijackedAt`, `hijackReadyAt`, `sabotageReadyAt`, `wipeReadyAt`, `alive`, `room` (último cuarto, para los logs de movimiento), `x`/`z`/`posAt` (posición aproximada), `brain` (solo bots: modo, ruta y entradas pendientes), `connectionId` (vacío en los bots) |
 | `ROOM#ABCD` | `LOG#<timestamp>#<id>` | `id`, `actor`, `ip`, `target`, `action`, `room`, `kind` (enter/task/hijack/sabotage/fix/purge/meeting/system) |
 | `ROOM#ABCD` | `VOTE#<round>#<voterId>` | `targetId` |
 | `CONN#<connectionId>` | `META` | `roomCode`, `playerId` |
@@ -257,7 +262,6 @@ Todos los assets de terceros se acreditan en el README.
 | `taskProgress` | `done`, `total` (barra de progreso global de tareas) |
 | `hackerState` | `hijackReadyAt`, `sabotageReadyAt`, `wipeReadyAt`, `compromised` (solo al hacker, cada vez que cambian) |
 | `botPlan` | `id`, `points[]` (`x`, `z`, `t`: ruta del bot con hora de llegada a cada punto) |
-| `playerFrozen` | `id`, `until` |
 | `playerHijacked` | `id`, `x`, `z` (la víctima cae al piso y pasa a espectador) |
 | `chatMessage` | `id`, `text` (humanos y bots) |
 | `voteCast` | `voterId` (quién ya votó, no por quién) |
@@ -270,33 +274,39 @@ Todos los assets de terceros se acreditan en el README.
 
 - Todos los mensajes con tiempos llevan `now` (hora del servidor) para que el cliente calcule la diferencia de reloj.
 - El log **solo se ve en las reuniones** (en `meetingStarted`) y en las pistas finales, así que no se usa `logEntry` en vivo: investigar obliga a convocar una reunión.
-- **Sin temporizadores en el servidor:** Lambda no puede esperar 60 s. Las fechas límite se guardan en DynamoDB y se comprueban cuando llega un mensaje. El congelamiento termina solo (`frozenUntil`), la votación empieza al pasar `discussionEndsAt`, y la reunión se cierra con `meetingTimeout`, con el `tick` del host o cuando ya votaron todos. Cerrarla no hace nada si ya estaba cerrada, así que no importa que dos clientes avisen a la vez.
+- **Sin temporizadores en el servidor:** Lambda no puede esperar 60 s. Las fechas límite se guardan en DynamoDB y se comprueban cuando llega un mensaje. Los enfriamientos (`hijackReadyAt`, `sabotageReadyAt`…) se comparan con la hora, la votación empieza al pasar `discussionEndsAt`, y la reunión se cierra con `meetingTimeout`, con el `tick` del host o cuando ya votaron todos. Cerrarla no hace nada si ya estaba cerrada, así que no importa que dos clientes avisen a la vez.
 
 ---
 
 ## 5. Estructura del repositorio
 
 ```
-intruso-en-la-red/
+Videogame/
+├── amplify.yml              # compilación de la página en Amplify (cada push a main)
 ├── client/                  # Frontend (Vite + Three.js)
 │   ├── index.html
 │   ├── src/
-│   │   ├── main.js
-│   │   ├── scene/           # mapa, cámara, luces, carga de .glb
-│   │   ├── player/          # controles, interpolación de otros jugadores
+│   │   ├── main.js          # juego, red y bucle principal
+│   │   ├── scene/           # mapa, edificio, exterior, cielo, cámaras y carga de .glb
+│   │   ├── player/          # controles, robot y jugadores remotos (interpolación)
 │   │   ├── net/             # cliente WebSocket
-│   │   ├── ui/              # lobby, HUD, reunión, votación
-│   │   └── tasks/           # minijuegos 2D
-│   └── public/models/       # .glb (Blender + Kenney)
-├── server/                  # Lambdas (Node.js 22)
-│   ├── handlers/            # connect.js, disconnect.js, router.js
-│   ├── game/                # lógica pura (roles, tareas, votos, victoria), testeable
-│   ├── ai/                  # bedrock.js (bots, phishing) + fallback
-│   └── db/                  # acceso a DynamoDB
+│   │   ├── ui/              # lobby, HUD, tareas, reunión, mapa, cinemáticas, visita guiada
+│   │   └── data/            # fichas «¿Sabías que?» y paradas de la visita
+│   └── public/              # modelos .glb, sonidos y logo
+├── server/                  # backend (Node.js 22): los mismos handlers en local y en Lambda
+│   ├── lambda.js            # entrada de Lambda (API Gateway + DynamoDB + candado por sala)
+│   ├── handlers/            # connect, disconnect, router, partida, bots, envíos
+│   ├── game/                # reglas puras: tareas, sabotajes, logs, votos, bóveda, phishing, rutas
+│   ├── ai/                  # heuristic.js: lo que dicen y votan los bots
+│   ├── db/                  # memory.js (local) y dynamo.js (AWS), misma interfaz
+│   ├── local/               # servidor local que imita a API Gateway, DynamoDB falso, prueba rápida
+│   └── test/                # partidas completas automáticas
 ├── infra/
-│   └── template.yaml        # AWS SAM
+│   ├── template.yaml        # AWS SAM: API, Lambda, DynamoDB, CloudWatch y presupuesto
+│   └── DESPLIEGUE.md        # cómo desplegar y qué hay en AWS
+├── assets/blender/          # .blend y scripts que generan los modelos
 ├── docs/
-│   └── arquitectura.png
+│   └── arquitectura.svg
 ├── PROYECTO.md
 └── README.md
 ```
@@ -305,48 +315,57 @@ intruso-en-la-red/
 
 ## 6. Plan de trabajo
 
-Actualizar este apartado.
+Estado al 14 dic 2026.
 
 ### Viernes 11 (noche)
-- [ ] Cuenta de AWS lista: alerta de presupuesto de $5, Free Tier y créditos revisados, acceso a Bedrock probado en us-east-1.
-- [ ] Repo en GitHub creado (público) con primer commit de este documento.
-- [ ] Modelos 3D en Blender exportados a `client/public/models/`.
-- [ ] Escena base con Vite + Three.js: mapa cargado, cámara isométrica y robot caminando con WASD.
+- [x] Cuenta de AWS lista (plan gratuito, región us-east-2) con presupuesto mensual. *Bedrock no se probó: quedó fuera.*
+- [ ] Repo en GitHub **público** (hoy es privado: hay que cambiarlo antes de entregar).
+- [x] Modelos 3D en Blender exportados a `client/public/models/`.
+- [x] Escena base con Vite + Three.js: mapa cargado, cámara isométrica y robot caminando con WASD.
 
 ### Sábado 12
-- [ ] `infra/template.yaml` con API Gateway WebSocket, Lambdas y DynamoDB; `sam deploy`.
-- [ ] Lobby: crear y unirse a sala.
-- [ ] Movimiento sincronizado entre 2 pestañas.
-- [ ] Asignación de roles.
-- [ ] 3 tareas funcionando (`T_RESTART`, `T_FIREWALL`, `T_CABLES`).
-- [ ] Registro de logs.
+- [x] `infra/template.yaml` con API Gateway WebSocket, Lambda y DynamoDB; `sam deploy`.
+- [x] Lobby: crear y unirse a sala.
+- [x] Movimiento sincronizado entre 2 pestañas (y fluido entre dispositivos).
+- [x] Asignación de roles.
+- [x] Tareas funcionando (10, más de las 3 planeadas).
+- [x] Registro de logs.
 
 ### Domingo 13
-- [ ] Sabotajes (`S_WEB_DOWN`, `S_PORT_OPEN`, `S_PHISHING`).
-- [ ] Hijack y congelamiento.
-- [ ] Reunión, panel de logs y votación.
-- [ ] Condiciones de victoria.
-- [ ] Bots: movimiento por waypoints, Bedrock en la reunión y fallback.
-- [ ] Pool de phishing pre-generado.
+- [x] Sabotajes (6, incluidos `S_WEB_DOWN`, `S_PORT_OPEN` y `S_PHISHING`).
+- [x] Secuestro remoto con espectadores (reemplazó al congelamiento).
+- [x] Reunión, panel de logs, votación y empate.
+- [x] Condiciones de victoria.
+- [x] Bots: movimiento por waypoints y heurística en la reunión.
+- [ ] Bots con Bedrock (recortado, ver 2.7).
+- [x] Banco de phishing variado (escrito a mano en vez de generado con Bedrock).
 
 ### Lunes 14 (entrega antes de 23:59)
-- [ ] Frontend desplegado en Amplify y probado con 3 o más personas reales.
-- [ ] Pulido: sonidos, pantalla final educativa (rol revelado + pistas) y tutorial corto.
-- [ ] README: descripción, cómo jugar, arquitectura, servicios AWS usados y créditos.
-- [ ] Diagrama de arquitectura en `docs/`.
+- [x] Frontend desplegado en Amplify (conectado a GitHub) y backend en AWS.
+- [ ] Probado con 3 o más personas reales en dispositivos distintos.
+- [x] Pantalla final educativa (rol revelado + pistas) y tutorial (visita guiada).
+- [ ] Sonidos de juego (solo hay el de la cámara del gafete).
+- [x] README: descripción, cómo jugar, arquitectura, servicios AWS usados y créditos.
+- [x] Diagrama de arquitectura en `docs/`.
+- [x] Panel de CloudWatch, alarma de errores y presupuesto.
 - [ ] Video de 3:30–4:00 (nunca más de 5:00): objetivo → demo → arquitectura AWS → fragmentos de código.
 - [ ] Entrega por el canal oficial.
+
+### Extras que entraron
+- Modos **Visita guiada** (tutorial de un jugador) y **Defensa** (cooperativo contra ataques de internet).
+- Bóveda de credenciales, terminal Linux, ciclo de día y noche, cinemáticas, mapa de áreas.
 
 ### Si falta tiempo, recortar en este orden
 1. `T_BACKUP`, `T_PING`, `T_PHISH_CHECK`
 2. Borrar logs
-3. Bots con Bedrock (se quedan con la heurística)
+3. Bots con Bedrock (se quedan con la heurística) ← **recortado**
 4. Partidas de 8 jugadores (bajar a 4–5)
 
 ### Si sobra tiempo
+- Bots con Amazon Bedrock.
 - Tabla de puntuaciones o historial de partidas (guardado en DynamoDB).
 - Más mapas, tareas, sabotajes y aspectos cosméticos para los robots.
-- Animaciones y efectos visuales adicionales.
+- Sonidos y efectos visuales adicionales.
 
 ---
 
@@ -362,7 +381,6 @@ Actualizar este apartado.
 | Hackers | 1 |
 | Tareas por admin | 3 |
 | Enfriamiento de hijack | 45 s |
-| Duración del congelamiento | 20 s |
 | Enfriamiento de sabotaje | 40 s (desde que termina; el primero, 15 s después de empezar) |
 | Duración de los sabotajes | `S_WEB_DOWN` 45 s · `S_PHISHING` 60 s · `S_PORT_OPEN` 50 s |
 | Ventana para sostener las consolas de `S_WEB_DOWN` | 2.5 s |
@@ -370,14 +388,14 @@ Actualizar este apartado.
 | Servidores para que gane el hacker | 3 |
 | Discusión / votación | 60 s / 30 s |
 | Frecuencia de envío de movimiento | 100 ms |
-| Timeout de Bedrock | 4 s |
+| Pausa por empate en la votación | 4 s |
 
 ---
 
 ## 8. Guion del video (máx. 5 min, objetivo 4)
 
 1. **0:00–0:30:** problema (la ciberseguridad se aprende leyendo teoría aburrida) y la idea.
-2. **0:30–2:00:** demo de una partida con tareas, sabotaje, reunión con logs, votación y bots con IA.
-3. **2:00–3:15:** arquitectura AWS con el diagrama, explicando para qué sirve cada servicio.
-4. **3:15–3:45:** fragmentos de código (router de Lambda, llamada a Bedrock), sin credenciales.
+2. **0:30–2:00:** demo de una partida con tareas, sabotaje, secuestro remoto, reunión con logs (IP parcial), votación y bots.
+3. **2:00–3:15:** arquitectura AWS con el diagrama (`docs/arquitectura.svg`), explicando para qué sirve cada servicio; mostrar el panel de CloudWatch con la partida en vivo y un push que publica solo.
+4. **3:15–3:45:** fragmentos de código (router de Lambda, candado por sala en DynamoDB, interpolación del movimiento), sin credenciales.
 5. **3:45–4:00:** impacto y cierre.
