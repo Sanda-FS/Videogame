@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id);
 const REACH = 1.1; // qué tan cerca del marcador hay que llegar
 const GUIDE_GAP = 1.6; // distancia a la que te sigue el guía
 
-export function createTour({ scene, world, guide, staff, badge, toast, onPlay, onExit }) {
+export function createTour({ scene, world, guide, staff, badge, toast, onPlay, onExit, onStep }) {
   const dock = $('tour-dock');
   const controls = $('tour-controls');
   const panel = $('tour-panel');
@@ -88,6 +88,7 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
       world.unlockBadgeDoors();
       badge.flash('Recorrido completo');
     }
+    onStep?.(i, step); // la tablet avisa de la parada nueva
     if (step.goal) marker.position.set(step.goal.x, 0.03, step.goal.z);
     waiting = false;
     // Pasos que esperan al jugador: en caseta/recepción cede el cuadro del guía
@@ -104,6 +105,7 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
         pulse(panel);
         more.classList.toggle('hidden', !detail.textContent);
         marker.visible = !!step.goal;
+        onStep?.(i, step, true); // nueva instrucción en la misma parada
       });
     };
     if (step.action === 'register') {
@@ -137,6 +139,7 @@ export function createTour({ scene, world, guide, staff, badge, toast, onPlay, o
             short.textContent =
               '¡Alto ahí! A la Bóveda de credenciales solo entra personal autorizado con gafete especial y PIN. Ni a mí me pasan la clave… y eso que doy los tours.';
             pulse(panel);
+            onStep?.(index, TOUR[index], true); // con la tablet guardada, avisa
           }
           continue;
         }

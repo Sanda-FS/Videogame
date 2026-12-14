@@ -80,38 +80,9 @@
       </div>
 
 
-      <div id="tour-controls" class="hud-chip hidden">
-        <button type="button" id="tour-more">Ver más</button>
-        <button type="button" id="tour-exit">Salir</button>
-      </div>
-
+      <!-- La recepcionista habla en pantalla (hay que contestarle); la guía vive en la tablet -->
       <div id="side-right">
         <div id="tour-dock" class="hidden">
-          <section id="tour-panel" class="dialogue-card guide-box hidden" aria-live="polite">
-            <div class="dialogue-bar">
-              <span class="dialogue-avatar guide" aria-hidden="true">
-                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="3"/><path d="M12 2v4M9 11h.01M15 11h.01M9 15h6"/></svg>
-              </span>
-              <span class="dialogue-who">Guía del recorrido</span>
-              <span class="dialogue-step" id="tour-step">1 / 14</span>
-            </div>
-            <div class="dialogue-body">
-              <h3 id="tour-title"></h3>
-              <p id="tour-short" class="dialogue-text"></p>
-              <p id="tour-detail" class="dialogue-detail hidden"></p>
-              <div id="tour-end" class="info-actions hidden">
-                <button type="button" class="primary with-ico" data-play="intruso">
-                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7a5 5 0 1 0 5 5"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><path d="M12 12 19 5"/></svg>
-                  Jugar Intruso
-                </button>
-                <button type="button" class="primary with-ico" data-play="defensa">
-                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6.2v5.3c0 4.8 3.2 8.9 7.5 10.3 4.3-1.4 7.5-5.5 7.5-10.3V6.2L12 3Z"/><path d="m9 12.2 2 2 4-4"/></svg>
-                  Jugar Defensa
-                </button>
-              </div>
-            </div>
-          </section>
-
           <div id="checkin" class="hidden">
             <div class="dialogue-card reception-box checkin-card" role="region" aria-labelledby="checkin-line">
               <div class="dialogue-bar">
@@ -128,18 +99,91 @@
             </div>
           </div>
         </div>
-
-        <section id="info-card" class="side-card hidden" aria-live="polite">
-          <div class="info-kicker">¿Sabías que?</div>
-          <h3 id="info-title"></h3>
-          <p id="info-short"></p>
-          <p id="info-detail" class="hidden"></p>
-          <div class="info-actions">
-            <button type="button" id="info-more">Ver más</button>
-            <button type="button" id="info-close">Cerrar</button>
-          </div>
-        </section>
       </div>
+
+      <!-- Tablet del jugador (como el celular de GTA): guía de la visita, «¿Sabías que?» y
+           controles. Se saca y se guarda con T o con su botón, para no tapar la vista. -->
+      <div id="tablet" class="closed" aria-label="Tablet">
+        <div class="tablet-frame">
+          <div class="tablet-status">
+            <span id="tablet-clock">--:--</span>
+            <span class="tablet-brand">DataCenter OS</span>
+            <button type="button" id="tablet-hide" title="Guardar la tablet (T)">Guardar <kbd>T</kbd></button>
+          </div>
+          <nav class="tablet-tabs" role="tablist">
+            <button type="button" data-app="guia" class="hidden" role="tab">🧭 Guía</button>
+            <button type="button" data-app="info" role="tab">💡 ¿Sabías que?</button>
+            <button type="button" data-app="ayuda" role="tab">🎮 Controles</button>
+          </nav>
+          <div class="tablet-screen">
+            <section class="tablet-page" data-page="guia">
+                <section id="tour-panel" class="dialogue-card guide-box hidden" aria-live="polite">
+                  <div class="dialogue-bar">
+                    <span class="dialogue-avatar guide" aria-hidden="true">
+                      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="3"/><path d="M12 2v4M9 11h.01M15 11h.01M9 15h6"/></svg>
+                    </span>
+                    <span class="dialogue-who">Guía del recorrido</span>
+                    <span class="dialogue-step" id="tour-step">1 / 14</span>
+                  </div>
+                  <div class="dialogue-body">
+                    <h3 id="tour-title"></h3>
+                    <p id="tour-short" class="dialogue-text"></p>
+                    <p id="tour-detail" class="dialogue-detail hidden"></p>
+                    <div id="tour-end" class="info-actions hidden">
+                      <button type="button" class="primary with-ico" data-play="intruso">
+                        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7a5 5 0 1 0 5 5"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><path d="M12 12 19 5"/></svg>
+                        Jugar Intruso
+                      </button>
+                      <button type="button" class="primary with-ico" data-play="defensa">
+                        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6.2v5.3c0 4.8 3.2 8.9 7.5 10.3 4.3-1.4 7.5-5.5 7.5-10.3V6.2L12 3Z"/><path d="m9 12.2 2 2 4-4"/></svg>
+                        Jugar Defensa
+                      </button>
+                    </div>
+                  </div>
+                </section>
+                <div id="tour-controls" class="info-actions hidden">
+                  <button type="button" id="tour-more">Ver más</button>
+                  <button type="button" id="tour-exit">Salir de la visita</button>
+                </div>
+            </section>
+            <section class="tablet-page" data-page="info">
+              <div id="info-card" aria-live="polite">
+                <p id="info-empty" class="tablet-hint">Acércate a cualquier equipo (rack, aire de precisión, UPS, torniquete…) y presiona <kbd>E</kbd>: aquí aparece qué es.</p>
+                <div id="info-body" class="hidden">
+                  <div class="info-kicker">¿Sabías que?</div>
+                  <h3 id="info-title"></h3>
+                  <p id="info-short"></p>
+                  <p id="info-detail" class="hidden"></p>
+                  <div class="info-actions">
+                    <button type="button" id="info-more">Ver más</button>
+                  </div>
+                </div>
+                <div class="info-seen">
+                  <div class="info-kicker">Descubiertos <span id="info-count">0/0</span></div>
+                  <div id="info-list"></div>
+                </div>
+              </div>
+            </section>
+            <section class="tablet-page" data-page="ayuda">
+              <ul class="tablet-keys">
+                <li><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> Moverse</li>
+                <li><span><kbd>E</kbd></span> Interactuar: tareas, equipos y «¿Sabías que?»</li>
+                <li><span><kbd>R</kbd></span> Reportar a un robot congelado</li>
+                <li><span><kbd>V</kbd></span> Cambiar vista (arriba / primera persona)</li>
+                <li><span><kbd>T</kbd></span> Sacar o guardar la tablet</li>
+                <li><span><kbd>Esc</kbd></span> Soltar el ratón · cerrar ventanas</li>
+                <li class="tablet-keys-title">Si eres el hacker</li>
+                <li><span><kbd>Q</kbd></span> Secuestrar la sesión de un robot</li>
+                <li><span><kbd>1</kbd>–<kbd>7</kbd></span> Sabotajes y borrar logs</li>
+              </ul>
+            </section>
+          </div>
+        </div>
+      </div>
+      <button type="button" id="tablet-toggle" class="hud-chip hidden" title="Sacar la tablet (T)">
+        📱 Tablet <kbd>T</kbd><span id="tablet-dot" class="hidden" aria-label="Novedades"></span>
+      </button>
+      <div id="tablet-peek" class="hud-chip hidden" role="status"></div>
     </div>
 
     <div id="start-bar" class="hidden">

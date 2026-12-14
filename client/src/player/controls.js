@@ -1,4 +1,4 @@
-// Teclado: WASD / flechas moverse, E interactuar, Q secuestrar, R reportar, 1–4 sabotajes y borrar logs, V cambia la vista.
+// Teclado: WASD / flechas moverse, E interactuar, Q secuestrar, R reportar, 1–7 sabotajes y borrar logs, V cambia la vista, T saca o guarda la tablet.
 const MOVE_KEYS = {
   KeyW: 'up', ArrowUp: 'up',
   KeyS: 'down', ArrowDown: 'down',
@@ -6,7 +6,7 @@ const MOVE_KEYS = {
   KeyD: 'right', ArrowRight: 'right',
 };
 
-export function createControls({ onInteract, onHijack, onReport, onHotkey, onToggleView, onSpectate } = {}) {
+export function createControls({ onInteract, onHijack, onReport, onHotkey, onToggleView, onSpectate, onTablet } = {}) {
   const held = new Set();
   const typing = (e) =>
     e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
@@ -24,6 +24,7 @@ export function createControls({ onInteract, onHijack, onReport, onHotkey, onTog
     if (e.code === 'KeyQ') onHijack?.();
     if (e.code === 'KeyR') onReport?.();
     if (e.code === 'KeyV') onToggleView?.();
+    if (e.code === 'KeyT') onTablet?.();
     if (/^Digit[1-7]$/.test(e.code)) onHotkey?.(Number(e.code.slice(5)));
   });
   window.addEventListener('keyup', (e) => {

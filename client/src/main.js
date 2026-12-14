@@ -15,6 +15,7 @@ import { createGameUi } from './ui/gameUi.js';
 import { createTaskModal } from './ui/taskModal.js';
 import { createMeeting } from './ui/meeting.js';
 import { createInfoCard } from './ui/infoCard.js';
+import { createTablet } from './ui/tablet.js';
 import { createTour } from './ui/tour.js';
 import { createVisitorBadge, robotPhoto } from './ui/visitorBadge.js';
 
@@ -124,10 +125,16 @@ const meeting = createMeeting({
   onTimeout: () => net.send('meetingTimeout'),
 });
 const infoCard = createInfoCard();
-let infoAt = null; // dónde se abrió la ficha (se cierra al alejarse)
+// Tablet del jugador: guía de la visita, «¿Sabías que?» y controles (T la saca o la guarda)
+const tablet = createTablet();
 function showInfo(key) {
+  // E otra vez sobre el mismo equipo guarda la tablet
+  if (tablet.isOpen && infoCard.current === key) {
+    tablet.hide();
+    return true;
+  }
   if (!infoCard.show(key)) return false;
-  infoAt = state.player?.root.position.clone() ?? null;
+  tablet.show('info');
   return true;
 }
 
@@ -201,6 +208,10 @@ const controls = createControls({
   },
   onSpectate(direction) {
     if (!state.alive) cycleSpectator(direction);
+  },
+  onTablet() {
+    if (!state.player || taskModal.isOpen || meeting.isOpen || cinematics.active) return;
+    tablet.toggle();
   },
   onHotkey(n) {
     if (n === 4) tryWipe();
@@ -374,6 +385,7 @@ net.on('roleAssigned', (msg) => {
 
 // Llegada en camión: los robots esperan en la parada (lobby), suben y bajan en la entrada.
 function playIntro(players) {
+  tablet.hide(); // empieza la partida: la tablet se guarda (con T se vuelve a sacar)
   const robots = players.map((p, i) => ({
     color: p.color,
     x: 23.3 - 1.8 + (i % 4) * 1.2, // igual que lobbyPosition en server/game/rooms.js
@@ -665,7 +677,6 @@ function tick(now) {
     }
     if (isFp) fp.follow(player.root.position);
     if (canMove && state.status !== 'visit') sendMoveIfNeeded(now);
-    if (infoAt && infoCard.isOpen && player.root.position.distanceTo(infoAt) > 3.5) infoCard.hide();
     // Con una ventana abierta se suelta el ratón
     const modalOpen = taskModal.isOpen || meeting.isOpen || !!visitorBadge?.isOpen || cinematics.active;
     if (isFp && modalOpen) fp.unlock();
@@ -690,6 +701,7 @@ function tick(now) {
   drawNoc(sNow);
   updateWallFade(dt);
   updateRoomFog(dt);
+  tablet.setEnabled(!!player);
   layoutNameTags(dt);
   updateHud(sNow);
 
@@ -1083,6 +1095,14 @@ function startVisit(nickname) {
     toast: (text) => gameUi.toast(text),
     onPlay: (mode) => (location.href = `${location.pathname}?modo=${mode}`),
     onExit: () => (location.href = `${location.pathname}?salida=visita`),
+    // Cada parada llega a la tablet: la primera la abre; las demás avisan si está guardada
+    onStep(i, step, updated) {
+      tablet.setAvailable('guia', true);
+      if (step.info) infoCard.learn(step.info);
+      if (updated) tablet.notify('guia', 'La guía tiene una nueva instrucción');
+      else if (i === 0) tablet.show('guia');
+      else tablet.notify('guia', `Parada ${i + 1}: ${step.title}`);
+    },
   });
   tour.start(state.player.root.position);
   applySpriteDepth();

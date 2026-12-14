@@ -703,7 +703,7 @@ kbd {
 #defense-hud { margin: -2px 0 8px; padding: 6px 10px; border-radius: 10px; background: #e9fbf8; font-weight: 700; line-height: 1.4; }
 #defense-hud.warn { background: #fff3df; }
 
-/* ---------- Fichas laterales: visita guiada y «¿Sabías que?» ---------- */
+/* ---------- Diálogo de la recepcionista (la guía vive en la tablet) ---------- */
 #side-right {
   position: absolute;
   top: 64px;
@@ -722,8 +722,95 @@ kbd {
   font-size: 13.5px;
   line-height: 1.45;
 }
+
+/* ---------- Tablet del jugador: guía, «¿Sabías que?» y controles ---------- */
+/* Como el celular de GTA: vive abajo a la derecha y sube o baja con T. */
+#tablet {
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  width: 360px;
+  height: min(500px, calc(100vh - 110px));
+  pointer-events: auto;
+  transform-origin: bottom right;
+  transition: transform 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15), opacity 0.2s;
+}
+#tablet.closed { transform: translateY(calc(100% + 40px)) rotate(4deg); opacity: 0; pointer-events: none; }
+.tablet-frame {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  border-radius: 26px;
+  background: #1d2733;
+  box-shadow: 0 14px 40px rgba(15, 23, 32, 0.45), inset 0 0 0 2px #334355;
+}
+.tablet-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px 8px;
+  color: #c9d6e2;
+  font-size: 12px;
+  font-weight: 700;
+}
+.tablet-brand { flex: 1; text-align: center; color: #39d6c3; letter-spacing: 1px; font-size: 11px; text-transform: uppercase; }
+#tablet-hide {
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: #334355;
+  color: #e6eef5;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+#tablet-hide kbd { background: #1d2733; color: #e6eef5; border-color: #475a6e; }
+.tablet-tabs { display: flex; gap: 4px; padding: 0 2px 8px; }
+.tablet-tabs button {
+  position: relative;
+  flex: 1;
+  padding: 7px 4px;
+  border: 0;
+  border-radius: 10px;
+  background: #2a3746;
+  color: #b9c7d4;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tablet-tabs button.active { background: #39d6c3; color: #0b3b36; }
+.tablet-tabs button.unread::after,
+#tablet-dot {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff5d5d;
+  box-shadow: 0 0 0 2px #1d2733;
+}
+.tablet-screen {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #f7fafc;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
 .side-card h3 { margin: 2px 0 6px; font-family: var(--font-display); font-size: 16px; }
 .side-card p { margin: 0 0 8px; }
+.tablet-page { display: none; }
+.tablet-page.active { display: block; }
+.tablet-screen h3 { margin: 2px 0 6px; font-size: 16px; }
+.tablet-screen p { margin: 0 0 8px; }
+.tablet-hint { color: #5b6b7b; }
 .info-kicker { font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #1f9e8f; }
 #info-detail, #tour-detail { color: #3d4b5a; }
 .info-actions { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -739,8 +826,60 @@ kbd {
 }
 .info-actions button.primary { background: var(--ok); color: #0b3b36; }
 #tour-end { margin-top: 6px; }
+.info-seen { margin-top: 14px; padding-top: 10px; border-top: 1px solid #e1e8ef; }
+#info-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+#info-list button {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: #e3f7f4;
+  color: #12645b;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#info-list button.active { background: #39d6c3; color: #0b3b36; }
+#info-list button:disabled { background: #eef1f4; color: #a3afbb; cursor: default; }
+.tablet-keys { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tablet-keys li { display: flex; align-items: center; gap: 10px; }
+.tablet-keys li > span { min-width: 92px; display: flex; gap: 2px; }
+.tablet-keys-title { margin-top: 6px; font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #c0392b; }
+#tablet-toggle {
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  pointer-events: auto;
+  border: 0;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+#tablet-toggle:hover { transform: translateY(-2px); }
+#tablet-dot { top: -2px; right: -2px; }
+#tablet-peek {
+  position: absolute;
+  right: 18px;
+  bottom: 64px;
+  max-width: 320px;
+  pointer-events: auto;
+  cursor: pointer;
+  font-weight: 600;
+  animation: peek-in 0.3s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+@keyframes peek-in { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* Con la tablet abierta, lo que va centrado abajo se centra en el espacio que queda */
+body.tablet-open #start-bar,
+body.tablet-open #hud-interact,
+body.tablet-open #hud-action,
+body.tablet-open #toast { left: calc((100% - 396px) / 2); }
 @media (max-width: 900px) {
-  #side-right { width: auto; left: 16px; top: auto; bottom: 64px; }
+  #tablet { width: auto; left: 16px; height: min(440px, calc(100vh - 130px)); }
+  #side-right { width: auto; left: 16px; }
+  body.tablet-open #start-bar,
+  body.tablet-open #hud-interact,
+  body.tablet-open #hud-action,
+  body.tablet-open #toast { left: 50%; }
 }
 
 /* ---------- Notas y sala de espera ---------- */
@@ -1240,4 +1379,17 @@ body.cine-on #role-reveal {
   #hud-left #badge-name { margin-top: 4px; font-size: 10px; }
   #hud-left #badge-reason { font-size: 8px; }
   #toast { bottom: 56px; }
+}
+
+/* La guía de la visita dentro de la tablet: sin pico de globo ni barra flotante */
+#tablet .dialogue-card { box-shadow: none; }
+#tablet .dialogue-card::before,
+#tablet .dialogue-card::after { display: none; }
+#tablet #tour-controls { position: static; padding: 0; margin-top: 10px; }
+/* Mientras el guardia o la recepcionista te atienden, el guía cede la palabra */
+#tablet [data-page="guia"]:has(#tour-panel.hidden)::before {
+  content: 'Atiende el trámite en pantalla; el guía te espera.';
+  display: block;
+  margin-bottom: 10px;
+  color: #5b6b7b;
 }
