@@ -34,7 +34,7 @@ export const STANDS = {
   T_CABLES: { x: 7.5, z: -8.6 },
   T_PING: { x: 6.3, z: -8.8 },
   T_VAULT: { x: 8.4, z: -14.5 },
-  T_FIREWALL: { x: 5.5, z: 1.5 },
+  T_FIREWALL: { x: 8.35, z: 1.5 },
   T_BACKUP: { x: -13.5, z: -5 },
   T_PHISH_CHECK: { x: -6, z: 1.5 },
   'SRV-WEB': { x: 1.6, z: -8.3 },
@@ -75,6 +75,13 @@ const OBSTACLES = [
   { x1: 1.9, x2: 4.7, z1: -10, z2: -8.5 }, // CRAC-2
   { x1: -5, x2: -4.1, z1: -9.3, z2: -7.5 }, // tanques contra incendios (SALA_FRIA)
   { x1: 4.0, x2: 5, z1: -3.0, z2: -1.6 }, // carrito de emergencia (SALA_FRIA)
+  { x1: 1.3, x2: 7.9, z1: 3.3, z2: 5.9 }, // consola en media luna y sus sillas (NOC / SOC)
+  { x1: 3.35, x2: 5.85, z1: 6.45, z2: 8.4 }, // puesto del jefe de turno (tarima)
+  { x1: 0, x2: 0.75, z1: 8.7, z2: 10 }, // estante de manuales
+  { x1: 0, x2: 1.05, z1: 0, z2: 1.05 }, // planta noroeste del SOC
+  { x1: 13.95, x2: 15, z1: 0, z2: 1.1 }, // planta noreste del SOC
+  { x1: 13.95, x2: 15, z1: 8.9, z2: 10 }, // planta sureste del SOC
+  { x1: 14.3, x2: 15, z1: 4.6, z2: 5.4 }, // garrafón del SOC
   { x1: 0.9, x2: 3.1, z1: -16, z2: -14.8 }, // UPS (cuarto de energía)
   { x1: -3.4, x2: -1.6, z1: -16, z2: -15.2 }, // tablero ATS (la planta de emergencia está afuera)
   { x1: 6.9, x2: 9.9, z1: -16, z2: -14.9 }, // pared de cajas fuertes (bóveda)

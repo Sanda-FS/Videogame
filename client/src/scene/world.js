@@ -3,7 +3,7 @@ import {
   ROOMS, PROPS, WALL_H, WALL_T, BOUNDS, BUILDING, insideBuilding, MEETING_TABLE, DOOR_OPENING,
   wallBoxes, wallTiles, wallJoints, footprint,
   EQUIPMENT, RACKS, COLD_AISLE, NOC_SCREEN, ENTRANCE, ENTRANCE_BLOCK, TURNSTILE_BLOCK, LOBBY, OFFICE,
-  COLD_DOORS, COLD_ROOF, SALA_FRIA,
+  COLD_DOORS, COLD_ROOF, SALA_FRIA, SOC,
 } from './mapData.js';
 import { cloneWithOwnMaterials, findMaterial, instanceModel } from './assets.js';
 import { buildExterior } from './exterior.js';
@@ -240,15 +240,37 @@ export function buildWorld(scene, assets) {
   }
 
   // ---------- Decoración: sala de espera del lobby y Oficina (café, escritorios, cuadros, plantas) ----------
-  for (const f of [...LOBBY.map((f) => ({ ...f, room: 'recepcion' })), ...OFFICE.map((f) => ({ ...f, room: 'oficina' })), ...SALA_FRIA.map((f) => ({ room: 'servidores', ...f }))]) {
+  // boxes = colisión a mano (la consola curva); infoAt = punto de la ficha si el origen del modelo
+  // no está donde uno se para (la consola tiene el origen en el centro del arco, en la pared).
+  const socFx = { clocks: [], beacon: null, nextClock: 0 };
+  const decor = [
+    ...LOBBY.map((f) => ({ ...f, room: 'recepcion' })),
+    ...OFFICE.map((f) => ({ ...f, room: 'oficina' })),
+    ...SALA_FRIA.map((f) => ({ room: 'servidores', ...f })),
+    ...SOC.map((f) => ({ ...f, room: 'soc' })),
+  ];
+  for (const f of decor) {
     if (!assets[f.model]) continue; // decoración opcional
-    const obj = assets[f.model].clone(true);
+    const obj = f.ownMaterials ? cloneWithOwnMaterials(assets[f.model]) : assets[f.model].clone(true);
     obj.position.set(f.x, f.y ?? 0, f.z);
     obj.rotation.y = f.rotY;
     if (f.model === 'tapete') obj.traverse((o) => { o.castShadow = false; });
     scene.add(obj);
     if (f.collide) colliders.push(footprint(f.x, f.z, f.w, f.d, f.rotY));
-    if (f.info) interactables.push({ kind: 'equipment', id: f.info, roomId: f.room, object: obj, label: INFO_LABEL[f.info] ?? f.info, reach: Math.max(f.w, f.d) / 2, info: f.info });
+    if (f.boxes) colliders.push(...f.boxes);
+    if (f.info) {
+      const target = f.infoAt ? new THREE.Object3D() : obj;
+      if (f.infoAt) target.position.set(f.infoAt.x, 0, f.infoAt.z);
+      interactables.push({ kind: 'equipment', id: f.info, roomId: f.room, object: target, label: INFO_LABEL[f.info] ?? f.info, reach: f.infoAt ? 0.9 : Math.max(f.w, f.d) / 2, info: f.info });
+    }
+    if (f.model === 'relojes') {
+      socFx.clocks = CLOCK_ZONES.map((tz, i) => ({ tz, h: obj.getObjectByName(`Reloj_${i}_H`), m: obj.getObjectByName(`Reloj_${i}_M`) }));
+    }
+    if (f.model === 'torreta') {
+      const lamp = findMaterial(obj, 'AlertLamp');
+      if (lamp) lamp.emissive.set('#ff3b30');
+      socFx.beacon = { spin: obj.getObjectByName('Torreta_Spin'), lamp, t: 0 };
+    }
   }
 
   // ---------- Pantalla del NOC: se redibuja desde main.js con datos en vivo ----------
@@ -328,7 +350,7 @@ export function buildWorld(scene, assets) {
   });
 
   return {
-    walls, doors, interactables, colliders, racks, turnstile, openEntrance, openTurnstile, lockInteriorDoors, unlockDoorAt, unlockBadgeDoors, roomCovers,
+    walls, doors, interactables, colliders, racks, turnstile, socFx, openEntrance, openTurnstile, lockInteriorDoors, unlockDoorAt, unlockBadgeDoors, roomCovers,
     fpOnly: [...exterior.fpOnly, buildOverhead(scene)],
     night: exterior.night, // lo que se prende de noche (sky.js)
     noc: { canvas: nocCanvas, ctx: nocCanvas.getContext('2d'), texture: nocTexture },
@@ -449,6 +471,9 @@ const INFO_LABEL = {
   cafeteria: 'Rincón del café', tablero_phishing: 'Tablero anti-phishing',
   contencion: 'Contención del pasillo frío', supresion: 'Sistema contra incendios',
   crash_cart: 'Carrito de emergencia', sensor_ambiental: 'Sensor de temperatura y humedad',
+  consola_noc: 'Consola del NOC', telefono_rojo: 'Teléfono rojo', mapa_ataques: 'Mapa de ataques',
+  torreta: 'Torreta de alerta', dias_sin_incidentes: 'Días sin incidentes', relojes: 'Relojes de zonas horarias',
+  pizarron_incidentes: 'Pizarrón de incidentes', runbooks: 'Estante de manuales (runbooks)', jefe_turno: 'Puesto del jefe de turno',
 };
 
 // Caja provisional para un equipo cuyo modelo todavía no existe.
@@ -547,6 +572,43 @@ export function updateDoors(doors, positions, dt) {
     }
     if (door.left) door.left.position.x = door.baseL - door.slide * e;
     if (door.right) door.right.position.x = door.baseR + door.slide * e;
+  }
+}
+
+// Relojes del NOC (relojes.glb, de izquierda a derecha) y su zona horaria.
+const CLOCK_ZONES = ['America/Mexico_City', 'America/New_York', 'Europe/London', 'Asia/Tokyo'];
+const clockFormats = new Map();
+function minutesIn(tz, date) {
+  if (!clockFormats.has(tz)) {
+    clockFormats.set(tz, new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' }));
+  }
+  const parts = clockFormats.get(tz).formatToParts(date);
+  const get = (type) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  return get('hour') * 60 + get('minute') + get('second') / 60;
+}
+
+// NOC: mueve las manecillas (una vez por segundo) y gira la torreta mientras hay una alerta.
+export function updateSoc(fx, dt, alert) {
+  if (!fx) return;
+  const now = Date.now();
+  if (fx.clocks.length && now >= fx.nextClock) {
+    fx.nextClock = now + 1000;
+    const date = new Date(now);
+    for (const c of fx.clocks) {
+      const min = minutesIn(c.tz, date);
+      // las manecillas apuntan a las 12 con rotación 0; vistas de frente giran a favor del reloj (-Z)
+      if (c.h) c.h.rotation.z = -((min / 60) % 12) / 12 * Math.PI * 2;
+      if (c.m) c.m.rotation.z = -(min % 60) / 60 * Math.PI * 2;
+    }
+  }
+  const b = fx.beacon;
+  if (!b) return;
+  if (alert) {
+    b.t += dt;
+    if (b.spin) b.spin.rotation.y += dt * 7;
+    if (b.lamp) b.lamp.emissiveIntensity = 2.5 + 1.5 * Math.sin(b.t * 14);
+  } else if (b.lamp && b.lamp.emissiveIntensity !== 0.25) {
+    b.lamp.emissiveIntensity = 0.25;
   }
 }
 

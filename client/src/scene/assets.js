@@ -18,6 +18,9 @@ const OPTIONAL = [
   // sala fría (build_salafria.py)
   'contencion_puerta', 'contencion_techo', 'supresion_incendio', 'carrito_emergencia', 'sensor_ambiental',
   'aviso_comer', 'aviso_personal',
+  // NOC / SOC (build_soc.py)
+  'consola_noc', 'relojes', 'pantalla_mapa', 'pantalla_graficas', 'dias_sin_incidentes', 'torreta',
+  'pizarron_incidentes', 'telefono_rojo', 'estante_manuales', 'jefe_turno',
 ];
 
 export async function loadAssets(base = '/models/') {

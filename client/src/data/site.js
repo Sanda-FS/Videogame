@@ -171,6 +171,60 @@ export const INFO = {
     detail:
       'El NOC (Network Operations Center) vigila que todo funcione; el SOC (Security Operations Center) busca ataques en los logs. Trabajan 24/7 con turnos, y cada alerta sigue un procedimiento: detectar, contener, erradicar, recuperar y documentar lo aprendido.',
   },
+  consola_noc: {
+    title: 'Consola del NOC',
+    short: 'Cada operador vigila sus pantallas y todos ven el videowall: la media luna es para que nadie le dé la espalda.',
+    detail:
+      'Un NOC (centro de operaciones de red) o SOC (de seguridad) trabaja 24 horas, en turnos. Cada puesto tiene varios monitores: uno con alertas, otro con gráficas y otro con la herramienta del día. La mesa curva hace que todos miren el videowall y se puedan hablar sin levantarse. Si algo falla, el operador abre un ticket, avisa y sigue el procedimiento.',
+  },
+  telefono_rojo: {
+    title: 'Teléfono rojo',
+    short: 'La línea directa de emergencias: con él se escala un incidente grave a quien debe decidir.',
+    detail:
+      'Cuando un problema es más grande de lo que el turno puede resolver, se «escala»: primero al especialista de guardia, luego al jefe de turno y, si afecta a clientes o a la seguridad, a la dirección. Esa lista de quién llamar y en qué orden está escrita de antemano. Se usa un teléfono aparte porque, si la red se cae, el correo y el chat también.',
+  },
+  mapa_ataques: {
+    title: 'Mapa de ataques',
+    short: 'Cada línea es un intento de entrar desde algún lugar del mundo; el punto turquesa es donde el firewall lo bloqueó.',
+    detail:
+      'Un servidor conectado a internet recibe intentos de acceso a todas horas: robots que prueban contraseñas, buscan puertos abiertos o versiones viejas de programas. Casi todos son automáticos y el firewall los frena. El mapa no sirve para atrapar a nadie, pero ayuda a ver de un vistazo si de pronto llegan muchos más de lo normal.',
+  },
+  torreta: {
+    title: 'Torreta de alerta',
+    short: 'Se enciende y gira cuando hay un incidente activo: así se entera todo el cuarto aunque esté mirando otra cosa.',
+    detail:
+      'En un NOC hay alertas que no pueden esperar: una caída de servicio, un sobrecalentamiento o un ataque en curso. Además del aviso en pantalla, una luz o un sonido llama la atención de todos. Mientras la torreta gire, alguien debe estar atendiendo el problema.',
+  },
+  dias_sin_incidentes: {
+    title: 'Días sin incidentes',
+    short: 'Cuenta los días desde el último incidente grave. Cuando algo pasa, vuelve a cero.',
+    detail:
+      'Es una costumbre que viene de las fábricas. Además del orgullo del equipo, recuerda que la meta es prevenir. Después de cada incidente se hace un «post mortem»: qué pasó, por qué y qué se cambia para que no se repita, sin buscar culpables.',
+  },
+  relojes: {
+    title: 'Relojes de zonas horarias',
+    short: 'Muestran la hora real de Ciudad de México, Nueva York, Londres y Tokio.',
+    detail:
+      'Los centros de datos atienden clientes de todo el mundo, así que importa qué hora es en cada lugar: el mantenimiento se programa cuando allá es de madrugada y hay menos usuarios. Los registros (logs) suelen guardarse en hora UTC, una hora universal, para poder comparar eventos de servidores que están en países distintos.',
+  },
+  pizarron_incidentes: {
+    title: 'Pizarrón de incidentes',
+    short: 'Abierto, en curso, cerrado: cada notita es un problema y nadie la olvida hasta que pasa a la última columna.',
+    detail:
+      'Atender un incidente sigue pasos: detectarlo, registrarlo, contener el daño, encontrar la causa, resolver y documentar. El tablero deja ver quién atiende qué y qué está esperando. En el día a día esto vive en un sistema de tickets, pero un pizarrón a la vista ayuda en los momentos de crisis.',
+  },
+  runbooks: {
+    title: 'Estante de manuales (runbooks)',
+    short: 'Un runbook es la receta paso a paso para un problema conocido: así cualquiera del turno lo resuelve igual.',
+    detail:
+      'A las 3 de la mañana nadie quiere improvisar. Para cada falla común hay un procedimiento escrito: qué revisar, qué comando correr, a quién avisar. El DRP (plan de recuperación ante desastres) dice qué hacer si se pierde el sitio completo: dónde están los respaldos y cuánto tiempo hay para volver a funcionar. Se guarda una copia en papel por si no hay sistemas.',
+  },
+  jefe_turno: {
+    title: 'Puesto del jefe de turno',
+    short: 'Desde la tarima se ve todo el cuarto: aquí se coordina el turno y se toman las decisiones en un incidente.',
+    detail:
+      'En un NOC 24/7 hay tres o cuatro turnos al día. El jefe de turno reparte el trabajo, vigila que ninguna alerta quede sin dueño y decide cuándo escalar. Al cambiar de turno hay una entrega: qué pasó, qué sigue abierto y qué hay que vigilar. Sin esa entrega, los problemas se pierden entre un equipo y otro.',
+  },
   terminal: {
     title: 'Consola de administración',
     short: 'Desde aquí los administradores entran a los servidores Linux por SSH.',
@@ -229,7 +283,7 @@ export const TOUR = [
   },
   {
     info: 'noc',
-    goal: { x: 5.5, z: 1.6 },
+    goal: { x: 8.35, z: 1.6 },
     title: 'NOC / SOC',
     say: 'Bienvenido al cuarto de monitoreo, donde el café nunca se acaba. Esas pantallas vigilan temperatura, energía y alertas 24/7. Acércate a la consola del Firewall.',
   },

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildWorld, buildLights, updateDoors, updateTurnstile, wallFade } from './scene/world.js';
+import { buildWorld, buildLights, updateDoors, updateTurnstile, updateSoc, wallFade } from './scene/world.js';
 import { loadAssets } from './scene/assets.js';
 import { createIsoCamera } from './scene/camera.js';
 import { createFirstPerson, buildCeiling } from './scene/firstPerson.js';
@@ -716,6 +716,7 @@ function tick(now) {
   const robotPositions = [...remotes.positions()];
   if (player && state.alive) robotPositions.push(player.root.position);
   updateDoors(world.doors, robotPositions, dt);
+  updateSoc(world.socFx, dt, state.status === 'playing' && !!state.sabotage);
   updateTurnstile(world.turnstile, robotPositions, dt);
   if (tour?.active && player) {
     tour.update(dt, now / 1000, player.root.position);

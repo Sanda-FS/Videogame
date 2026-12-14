@@ -57,7 +57,7 @@ export const PROPS = [
   { model: 'terminal', task: 'T_RESTART',     label: 'Reiniciar servicio',  x: -4.5,  z: -2,    rotY: Math.PI / 2, w: 1.4, d: 0.7 },
   { model: 'switch',   task: 'T_CABLES',      label: 'Conectar cables',     x: 7.5,   z: -9.55, rotY: 0,           w: 0.9, d: 0.55 },
   { model: 'router',   task: 'T_PING',        label: 'Diagnosticar la red', x: 6.3,   z: -9.7,  rotY: 0,           w: 0.5, d: 0.4 },
-  { model: 'terminal', task: 'T_FIREWALL',    label: 'Configurar firewall', x: 5.5,   z: 0.5,   rotY: 0,           w: 1.4, d: 0.7 },
+  { model: 'terminal', task: 'T_FIREWALL',    label: 'Configurar firewall', x: 8.35,  z: 0.5,   rotY: 0,           w: 1.4, d: 0.7 },
   { model: 'terminal', task: 'T_BACKUP',      label: 'Hacer respaldo',      x: -14.5, z: -5,    rotY: Math.PI / 2, w: 1.4, d: 0.7 },
   { model: 'terminal', task: 'T_PHISH_CHECK', label: 'Revisar correo',      x: -6,    z: 0.5,   rotY: 0,           w: 1.4, d: 0.7 },
   // Pared de cajas fuertes digitales: su consola es la tarea de la bóveda (rotar llaves, permisos)
@@ -150,6 +150,42 @@ export const SALA_FRIA = [
   { model: 'sensor_ambiental',   x: -1.7,   z: -9.895, y: 1.45, rotY: 0, w: 0.8, d: 0.3, info: 'sensor_ambiental' },
   { model: 'aviso_comer',        x: -4.895, z: -3.3,   y: 1.15, rotY: Math.PI / 2, w: 0.4, d: 0.05 },
   { model: 'aviso_personal',     x: -0.45,  z: 0.105,  y: 1.4,  rotY: 0, w: 0.5, d: 0.05, room: 'oficina' },
+];
+
+// NOC / SOC: consola en media luna frente al videowall (pantalla del NOC + mapa de ataques + gráficas).
+// consola_noc.glb tiene el origen en el centro del arco, pegado a la pared norte; los puestos están a
+// `stations` (radianes desde +Z) y los operadores miran hacia la pared. Los relojes van en la pared oeste.
+export const NOC_CONSOLE = { x: 4.6, z: 0.2, rIn: 4.0, rOut: 4.75, stations: [-24.75, -8.25, 8.25, 24.75].map((d) => (d * Math.PI) / 180) };
+const nocAt = (r, a) => ({ x: NOC_CONSOLE.x + r * Math.sin(a), z: NOC_CONSOLE.z + r * Math.cos(a) });
+// Colisión de la mesa: una caja por puesto (la caja que envuelve cada tramo de 1.25 × 0.75 girado).
+const nocBoxes = NOC_CONSOLE.stations.map((a) => {
+  const c = nocAt((NOC_CONSOLE.rIn + NOC_CONSOLE.rOut) / 2, a);
+  const [cs, sn] = [Math.abs(Math.cos(a)), Math.abs(Math.sin(a))];
+  return { x: c.x, z: c.z, w: 2 * (cs * 0.625 + sn * 0.375), d: 2 * (sn * 0.625 + cs * 0.375) };
+});
+const W_SOC_OESTE = 0.105; // cara interior de la pared x = 0
+const W_SOC_NORTE = 0.105; // cara interior de la pared z = 0
+const PHONE_ANGLE = (31 * Math.PI) / 180;
+export const SOC = [
+  { model: 'consola_noc', x: NOC_CONSOLE.x, z: NOC_CONSOLE.z, rotY: 0, w: 1.8, d: 1.8, boxes: nocBoxes, info: 'consola_noc', infoAt: nocAt(4.4, 0) },
+  ...NOC_CONSOLE.stations.map((a) => ({ model: 'silla_oficina', ...nocAt(5.15, a), rotY: a + Math.PI, w: 0.5, d: 0.5, collide: true })),
+  { model: 'telefono_rojo', ...nocAt(4.45, PHONE_ANGLE), y: 0.72, rotY: PHONE_ANGLE, w: 0.6, d: 0.6, info: 'telefono_rojo' },
+  // videowall (a la derecha de la pantalla del NOC) y la torreta de alerta encima
+  { model: 'pantalla_mapa',     x: 5.25,  z: W_SOC_NORTE, y: 0.9,  rotY: 0, w: 2.4, d: 0.3, info: 'mapa_ataques' },
+  { model: 'pantalla_graficas', x: 7.1,   z: W_SOC_NORTE, y: 0.9,  rotY: 0, w: 1.2, d: 0.3 },
+  { model: 'torreta',           x: 3.975, z: W_SOC_NORTE, y: 2.22, rotY: 0, w: 0.6, d: 0.3, info: 'torreta', ownMaterials: true },
+  { model: 'dias_sin_incidentes', x: 11.95, z: W_SOC_NORTE, y: 1.35, rotY: 0, w: 0.8, d: 0.3, info: 'dias_sin_incidentes' },
+  // pared oeste: relojes, pizarrón y estante de manuales
+  { model: 'relojes',             x: W_SOC_OESTE, z: 2.15, y: 1.13, rotY: Math.PI / 2, w: 3.4, d: 0.3, info: 'relojes' },
+  { model: 'pizarron_incidentes', x: W_SOC_OESTE, z: 7.4,  y: 0.9,  rotY: Math.PI / 2, w: 1.8, d: 0.3, info: 'pizarron_incidentes' },
+  { model: 'estante_manuales',    x: 0.28,        z: 9.35,          rotY: Math.PI / 2, w: 0.9, d: 0.35, collide: true, info: 'runbooks' },
+  // puesto del jefe de turno (en su tarima, detrás de la consola) y su silla
+  { model: 'jefe_turno',    x: 4.6, z: 7.45, rotY: 0, w: 1.8, d: 1.3, collide: true, info: 'jefe_turno' },
+  { model: 'silla_oficina', x: 4.6, z: 7.75, y: 0.1, rotY: Math.PI, w: 0.5, d: 0.5 },
+  { model: 'planta',   x: 0.55,  z: 0.55, rotY: 1.2, w: 0.42, d: 0.42, collide: true },
+  { model: 'planta',   x: 14.5,  z: 0.6,  rotY: 0.3, w: 0.42, d: 0.42, collide: true },
+  { model: 'planta',   x: 14.5,  z: 9.45, rotY: 2.4, w: 0.42, d: 0.42, collide: true },
+  { model: 'garrafon', x: 14.7,  z: 5.0,  rotY: -Math.PI / 2, w: 0.34, d: 0.34, collide: true },
 ];
 
 // Pantalla del NOC (en la pared norte del NOC).
