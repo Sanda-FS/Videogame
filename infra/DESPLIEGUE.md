@@ -10,71 +10,82 @@ Navegador ──https──▶ AWS Amplify Hosting        página (client/dist, 
                       CloudWatch Logs (7 días) · AWS SAM (infra/template.yaml)
 ```
 
-Todo se crea en **us-east-1** con un solo comando (`sam deploy`). La página se sube aparte a Amplify.
+Todo vive en **us-east-2 (Ohio)** con el perfil de AWS CLI `sanda`. El backend se crea con un
+solo comando (`sam deploy`) y la página se sube aparte a Amplify.
+
+## Lo que hay desplegado
+
+| Pieza | Nombre en AWS |
+|---|---|
+| Página (Amplify, rama `main`) | app `sanda` (`d2j2sllw7nv1b0`) → https://main.d2j2sllw7nv1b0.amplifyapp.com |
+| Stack de CloudFormation (SAM) | `intruso-sanda` |
+| API Gateway WebSocket, etapa `prod` | `intruso-ws-prod` → `wss://wm0t8k8quc.execute-api.us-east-2.amazonaws.com/prod` |
+| Lambda | `intruso-game-prod` |
+| DynamoDB | `IntrusoGame-prod` |
+| CloudWatch Logs | `/aws/lambda/intruso-game-prod` (7 días) |
+
+En la consola: elegir la región **Ohio (us-east-2)** arriba a la derecha; CloudFormation →
+`intruso-sanda` → *Resources* lista todo lo del backend.
 
 ## 0. Una sola vez: herramientas y sesión
 
-1. **AWS CLI**: ya está instalado (`aws --version`).
-2. **SAM CLI**: instalar con `winget install Amazon.SAM-CLI` (o el MSI de la documentación de AWS) y abrir una terminal nueva. Comprobar con `sam --version`.
+1. **AWS CLI** v2 (`aws --version`).
+2. **SAM CLI**: `winget install Amazon.SAM-CLI` y abrir una terminal nueva. Comprobar con `sam --version`.
 3. **Iniciar sesión** (lo hace el dueño de la cuenta; nunca se pegan llaves en el chat ni en el repo):
    ```powershell
-   aws login --region us-east-1
+   aws login --profile sanda --region us-east-2
    ```
-   Abre el navegador para entrar con la cuenta de la consola. Si tu versión no tiene `aws login`, crea un usuario de IAM con llaves de acceso y usa `aws configure`.
-   Comprobar: `aws sts get-caller-identity`.
+   Abre el navegador para entrar. La sesión dura 12 h y se renueva sola. Si sale un error de
+   credenciales vencidas, repetir el comando. Comprobar: `aws sts get-caller-identity --profile sanda`.
 
 ## 1. Backend (WebSocket + Lambda + DynamoDB)
 
-Desde la carpeta del proyecto:
+Desde la carpeta del proyecto (primera vez y cada cambio en `server/` o `infra/`):
 
 ```powershell
 sam build -t infra/template.yaml
-sam deploy --guided
+```
+```powershell
+sam deploy --stack-name intruso-sanda --region us-east-2 --profile sanda --capabilities CAPABILITY_IAM --resolve-s3
 ```
 
-Respuestas para la primera vez (`--guided`):
+Parámetros opcionales: `--parameter-overrides StageName=prod AlertEmail=<correo>` (alerta al pasar
+el 80 % de 5 USD). La URL del WebSocket sale en **Outputs** → `WebSocketUrl`; si el stack ya
+existía, no cambia.
 
-| Pregunta | Respuesta |
-|---|---|
-| Stack Name | `intruso-sanda` |
-| AWS Region | `us-east-1` |
-| Parameter StageName | `prod` |
-| Parameter AlertEmail | tu correo (alerta al pasar el 80 % de 5 USD) o vacío |
-| Confirm changes before deploy | `y` |
-| Allow SAM CLI IAM role creation | `y` |
-| Disable rollback | `n` |
-| Save arguments to configuration file | `y` (las siguientes veces basta `sam build -t infra/template.yaml; sam deploy`) |
-
-Al terminar, en **Outputs** sale `WebSocketUrl`, algo como
-`wss://abc123.execute-api.us-east-1.amazonaws.com/prod`.
-
-Prueba rápida del backend ya desplegado:
+Prueba rápida del backend desplegado (debe imprimir cuatro ✔: conexión, sala, segundo jugador y movimiento):
 
 ```powershell
-node server/local/smoke.js wss://abc123.execute-api.us-east-1.amazonaws.com/prod
+node server/local/smoke.js wss://wm0t8k8quc.execute-api.us-east-2.amazonaws.com/prod
 ```
 
-Debe imprimir cuatro ✔ (conexión, sala, segundo jugador y movimiento).
+## 2. Página (Amplify Hosting, sin Git)
 
-## 2. Página (Amplify Hosting)
-
-1. Compilar con la URL del WebSocket (PowerShell):
+1. Compilar con la URL del WebSocket y empaquetar (el zip lleva `index.html` en la raíz, por eso `client/dist/*`):
    ```powershell
-   $env:VITE_WS_URL = "wss://abc123.execute-api.us-east-1.amazonaws.com/prod"
-   npm --prefix client run build
-   Compress-Archive -Path client/dist/* -DestinationPath sanda-web.zip -Force
+   $env:VITE_WS_URL = "wss://wm0t8k8quc.execute-api.us-east-2.amazonaws.com/prod"; npm --prefix client run build; Compress-Archive -Path client/dist/* -DestinationPath sanda-web.zip -Force
    ```
-   El zip debe tener `index.html` en la raíz (por eso `client/dist/*` y no la carpeta).
-2. Consola de AWS → **Amplify** → *Create new app* → **Deploy without Git** → nombre `sanda` → arrastrar `sanda-web.zip` → *Save and deploy*.
-3. Amplify da una URL `https://main.xxxx.amplifyapp.com`. Esa es la liga del juego.
+2. Subir el zip a la app `sanda`, rama `main`:
+   ```powershell
+   $d = aws amplify create-deployment --app-id d2j2sllw7nv1b0 --branch-name main --region us-east-2 --profile sanda | ConvertFrom-Json
+   Invoke-WebRequest -Uri $d.zipUploadUrl -Method Put -InFile sanda-web.zip -ContentType application/zip
+   aws amplify start-deployment --app-id d2j2sllw7nv1b0 --branch-name main --job-id $d.jobId --region us-east-2 --profile sanda
+   ```
+   O en la consola: **Amplify** → `sanda` → `main` → *Deploy updates* → arrastrar `sanda-web.zip`.
+3. En uno o dos minutos https://main.d2j2sllw7nv1b0.amplifyapp.com muestra la versión nueva.
 
-Para publicar cambios de la página: repetir el paso 1 y en Amplify subir el zip nuevo (*Deploy updates*).
+Para crear la app desde cero (otra cuenta): consola → **Amplify** → *Create new app* →
+**Deploy without Git** → nombre `sanda` → arrastrar el zip, o
+`aws amplify create-app --name sanda` + `aws amplify create-branch --branch-name main` y luego el paso 2.
 
 ## 3. Revisar que todo funciona
 
 - Abrir la liga de Amplify, crear una sala de Intruso y entrar desde otro dispositivo con el código.
-- Logs de Lambda: `sam logs -n GameFunction --stack-name intruso-sanda --tail`.
-- Datos: consola → DynamoDB → `IntrusoGame-prod` → *Explore items* (las salas se borran solas con el TTL).
+- Logs de Lambda:
+  ```powershell
+  sam logs -n GameFunction --stack-name intruso-sanda --region us-east-2 --profile sanda --tail
+  ```
+- Datos: consola → DynamoDB → `IntrusoGame-prod` → *Explore table items* (las salas se borran solas con el TTL).
 
 ## Costos (estimado, plan gratuito con créditos)
 
@@ -105,7 +116,11 @@ se coma los créditos, y los logs se guardan 7 días.
 ## Borrar todo (al terminar el concurso)
 
 ```powershell
-sam delete --stack-name intruso-sanda
+sam delete --stack-name intruso-sanda --region us-east-2 --profile sanda
 ```
 
-Y en Amplify: la app → *App settings* → *General* → *Delete app*.
+Y la página:
+
+```powershell
+aws amplify delete-app --app-id d2j2sllw7nv1b0 --region us-east-2 --profile sanda
+```
