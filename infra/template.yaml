@@ -1,0 +1,165 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Intruso en la Red (SANDA): backend serverless del juego multijugador.
+  API Gateway WebSocket -> Lambda (Node.js 22) -> DynamoDB (tabla única).
+  La página (client/dist) se publica aparte en AWS Amplify Hosting.
+
+Parameters:
+  StageName:
+    Type: String
+    Default: prod
+    Description: Etapa del API (forma parte de la URL wss://).
+  AlertEmail:
+    Type: String
+    Default: ''
+    Description: Correo para la alerta de presupuesto de 5 USD (vacío = sin alerta).
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, '']]
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures: [arm64] # Graviton: más barato por milisegundo
+    MemorySize: 256
+    Timeout: 10
+
+Resources:
+  # ---------- Datos: salas, jugadores, conexiones, logs y votos ----------
+  GameTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub IntrusoGame-${StageName}
+      BillingMode: PAY_PER_REQUEST # se paga solo lo que se usa
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      TimeToLiveSpecification: # DynamoDB borra solas las salas viejas
+        AttributeName: ttl
+        Enabled: true
+
+  # ---------- Lógica del juego: los mismos handlers que corren en local ----------
+  GameFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub intruso-game-${StageName}
+      CodeUri: ../server/
+      Handler: lambda.handler
+      Description: Rutas $connect, $disconnect y $default del WebSocket del juego
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref GameTable
+          NODE_OPTIONS: --enable-source-maps
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref GameTable
+        - Statement:
+            - Effect: Allow
+              Action: execute-api:ManageConnections # postToConnection: contestarle a los navegadores
+              Resource: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/${StageName}/POST/@connections/*
+
+  GameFunctionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${GameFunction}
+      RetentionInDays: 7 # los logs viejos no se acumulan (ni se cobran)
+
+  # ---------- WebSocket ----------
+  WebSocketApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub intruso-ws-${StageName}
+      ProtocolType: WEBSOCKET
+      RouteSelectionExpression: $request.body.action # todas las acciones caen en $default
+
+  GameIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref WebSocketApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${GameFunction.Arn}/invocations
+
+  ConnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: $connect
+      Target: !Sub integrations/${GameIntegration}
+
+  DisconnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: $disconnect
+      Target: !Sub integrations/${GameIntegration}
+
+  DefaultRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: $default
+      Target: !Sub integrations/${GameIntegration}
+
+  Deployment:
+    Type: AWS::ApiGatewayV2::Deployment
+    DependsOn: [ConnectRoute, DisconnectRoute, DefaultRoute]
+    Properties:
+      ApiId: !Ref WebSocketApi
+
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref WebSocketApi
+      StageName: !Ref StageName
+      DeploymentId: !Ref Deployment
+      DefaultRouteSettings:
+        # Tope de mensajes por segundo para todo el API: protege los créditos si alguien abusa
+        ThrottlingRateLimit: 100
+        ThrottlingBurstLimit: 200
+
+  ApiInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref GameFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/*
+
+  # ---------- Alerta de presupuesto (opcional) ----------
+  CostBudget:
+    Type: AWS::Budgets::Budget
+    Condition: HasAlertEmail
+    Properties:
+      Budget:
+        BudgetName: !Sub intruso-${StageName}-5usd
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: 5
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+
+Outputs:
+  WebSocketUrl:
+    Description: Ponla en VITE_WS_URL al compilar la página (client)
+    Value: !Sub wss://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}
+  TableName:
+    Value: !Ref GameTable
+  FunctionName:
+    Value: !Ref GameFunction

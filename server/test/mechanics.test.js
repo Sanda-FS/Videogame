@@ -98,7 +98,12 @@ test('borrar logs deja un [LOG PURGED] y el phishing vencido compromete SRV-MAIL
       hacker.send('move', { x, z: -5, rot: 0, room });
       await wait(30);
     }
-    const before = (await db.listLogs(code)).filter((l) => l.ip === me.ip).length;
+    // Espera a que se procesen los 4 movimientos (con DynamoDB tarda un poco más que en memoria)
+    let before = 0;
+    for (let t = 0; t < 40 && before < 4; t++) {
+      before = (await db.listLogs(code)).filter((l) => l.ip === me.ip).length;
+      if (before < 4) await wait(50);
+    }
     assert.equal(before, 4);
 
     hacker.send('wipeLogs');

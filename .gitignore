@@ -10,3 +10,7 @@ pjs/
 
 # Ajustes locales de Claude Code
 .claude/settings.local.json
+
+# Despliegue: el zip de la página y la config de SAM (puede llevar el correo de la alerta)
+sanda-web.zip
+samconfig.toml

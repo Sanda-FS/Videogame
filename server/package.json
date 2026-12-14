@@ -3,14 +3,17 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Lambdas del juego (Node.js 22). En local corren detrás de local/devServer.js.",
+  "description": "Lambdas del juego (Node.js 22). En AWS entran por lambda.js; en local corren detrás de local/devServer.js.",
   "scripts": {
     "dev": "node --watch local/devServer.js",
     "start": "node local/devServer.js",
-    "test": "node --test --test-timeout=20000 test/"
+    "test": "node --test --test-timeout=20000 test/",
+    "test:dynamo": "node --import ./local/useFakeDynamo.js --test --test-timeout=30000 test/"
   },
-  "dependencies": {},
   "devDependencies": {
+    "@aws-sdk/client-apigatewaymanagementapi": "^3.1189.0",
+    "@aws-sdk/client-dynamodb": "^3.1189.0",
+    "@aws-sdk/lib-dynamodb": "^3.1189.0",
     "ws": "^8.18.0"
   }
 }

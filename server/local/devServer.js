@@ -4,6 +4,8 @@
 import { randomUUID } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createMemoryDb } from '../db/memory.js';
+import { createDynamoDb } from '../db/dynamo.js';
+import { createFakeDynamo } from './fakeDynamo.js';
 import { handleConnect } from '../handlers/connect.js';
 import { handleDisconnect } from '../handlers/disconnect.js';
 import { handleMessage } from '../handlers/router.js';
@@ -27,7 +29,9 @@ function serial() {
 export function startDevServer(port = 8080) {
   const sockets = new Map(); // connectionId -> ws
   const ctx = {
-    db: createMemoryDb(),
+    // DEV_DB=fake-dynamo: el mismo juego pero guardando con db/dynamo.js sobre un DynamoDB falso
+    // (así las pruebas revisan también el código que irá a AWS)
+    db: process.env.DEV_DB === 'fake-dynamo' ? createDynamoDb({ client: createFakeDynamo(), table: 'IntrusoGame' }) : createMemoryDb(),
     // Equivalente local de ApiGatewayManagementApi.postToConnection
     async send(connectionId, payload) {
       const ws = sockets.get(connectionId);
