@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {
   ROOMS, PROPS, WALL_H, WALL_T, BOUNDS, BUILDING, insideBuilding, MEETING_TABLE, DOOR_OPENING,
   wallBoxes, wallTiles, wallJoints, footprint,
-  EQUIPMENT, RACKS, COLD_AISLE, NOC_SCREEN, ENTRANCE, ENTRANCE_BLOCK, TURNSTILE_BLOCK,
+  EQUIPMENT, RACKS, COLD_AISLE, NOC_SCREEN, ENTRANCE, ENTRANCE_BLOCK, TURNSTILE_BLOCK, LOBBY,
 } from './mapData.js';
 import { cloneWithOwnMaterials, findMaterial, instanceModel } from './assets.js';
 import { buildExterior } from './exterior.js';
@@ -60,7 +60,8 @@ export function buildWorld(scene, assets) {
   // Paredes y puertas (una pieza por tramo de 2 m)
   for (const t of wallTiles()) {
     const entrance = t.x === ENTRANCE.x && t.z === ENTRANCE.z;
-    const piece = cloneWithOwnMaterials(t.door ? assets.puerta : assets.pared);
+    // Fachada del lobby: tramo de cristal (pared_cristal.glb) si existe; la puerta sigue igual
+    const piece = cloneWithOwnMaterials(t.door ? assets.puerta : (t.glass && assets.pared_cristal) || assets.pared);
     piece.position.set(t.x, 0, t.z);
     piece.rotation.y = t.rotY;
     piece.scale.x = t.len / 2; // tramo corto al final de un muro que no mide múltiplo de 2
@@ -203,6 +204,18 @@ export function buildWorld(scene, assets) {
     if (!e.walkThrough) colliders.push(footprint(e.x, e.z, e.w, e.d, e.rotY));
     interactables.push({ kind: 'equipment', id: e.id, roomId: e.room, object: obj, label: INFO_LABEL[e.info] ?? e.id, reach: Math.max(e.w, e.d) / 2, info: e.info });
     if (e.model === 'torniquete') turnstile = { object: obj, left: obj.getObjectByName('Gate_L'), right: obj.getObjectByName('Gate_R'), open: 0, locked: true };
+  }
+
+  // ---------- Sala de espera del lobby (recepción): sillón, butacas, mesa, tapete, plantas ----------
+  for (const f of LOBBY) {
+    if (!assets[f.model]) continue; // decoración opcional
+    const obj = assets[f.model].clone(true);
+    obj.position.set(f.x, f.y ?? 0, f.z);
+    obj.rotation.y = f.rotY;
+    if (f.model === 'tapete') obj.traverse((o) => { o.castShadow = false; });
+    scene.add(obj);
+    if (f.collide) colliders.push(footprint(f.x, f.z, f.w, f.d, f.rotY));
+    if (f.info) interactables.push({ kind: 'equipment', id: f.info, roomId: 'recepcion', object: obj, label: INFO_LABEL[f.info] ?? f.info, reach: Math.max(f.w, f.d) / 2, info: f.info });
   }
 
   // ---------- Pantalla del NOC: se redibuja desde main.js con datos en vivo ----------
@@ -353,7 +366,18 @@ function prepareFade(piece) {
   });
   for (const o of meshes) {
     o.userData.fadeRoot = piece;
-    for (const m of Array.isArray(o.material) ? o.material : [o.material]) addFade(m);
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) addFade(m);
+    // Vidrio (pared_cristal.glb): sin gemela de profundidad y sin escribir profundidad, y se
+    // dibuja después de las paredes (renderOrder 3). Así a través de él se ven el cuarto y sus
+    // paredes; si escribiera profundidad, las paredes de atrás (transparentes, renderOrder 2)
+    // desaparecerían. Sí proyecta sombra: el sol no entra al lobby, igual que al resto del edificio.
+    if (mats.some((m) => m.name === 'WindowGlass')) {
+      for (const m of mats) m.depthWrite = false;
+      o.renderOrder = 3;
+      o.raycast = noRaycast; // el vidrio no tapa al robot: no abre el hueco en las paredes
+      continue;
+    }
     o.renderOrder = 2;
     const twin = new THREE.Mesh(o.geometry, depthOnly);
     twin.renderOrder = 1;
@@ -374,7 +398,7 @@ const LABEL_AT = {
 const INFO_LABEL = {
   crac: 'Aire de precisión (CRAC)', ups: 'UPS y baterías', generador: 'Planta de emergencia',
   recepcion: 'Recepción', torniquete: 'Torniquete de acceso', ats: 'Tablero de transferencia (ATS)',
-  lector: 'Lector de gafete de la bóveda',
+  lector: 'Lector de gafete de la bóveda', sala_espera: 'Sala de espera',
 };
 
 // Caja provisional para un equipo cuyo modelo todavía no existe.

@@ -83,6 +83,22 @@ export const EQUIPMENT = [
   { id: 'TORNIQUETE', model: 'torniquete', info: 'torniquete', room: null, x: -10, z: 28, rotY: 0, w: 1.0, d: 0.4, h: 1.0, color: '#9aa6b2', walkThrough: true, scaleY: 0.8 },
 ];
 
+// Sala de espera de la recepción (lobby), en la parte larga del cuarto, lejos del mostrador y
+// del paso entrada → mostrador → puerta de la oficina (x = -10). Solo decoración: no son
+// interactivos (salvo info). collide = la huella choca; el tapete se pisa. Los bots rodean
+// toda la sala (botNav.js, mismo bloque).
+export const LOBBY = [
+  { model: 'tapete',      x: -3.4, z: 12.85, rotY: 0, w: 3.0, d: 2.2 },
+  { model: 'sillon',      x: -3.4, z: 10.55, rotY: 0, w: 1.8, d: 0.75, collide: true, info: 'sala_espera' },
+  { model: 'mesa_centro', x: -3.4, z: 12.3,  rotY: 0, w: 1.1, d: 0.6, collide: true },
+  { model: 'butaca',      x: -5.2, z: 12.4,  rotY: Math.PI / 2, w: 0.9, d: 0.75, collide: true },
+  { model: 'butaca',      x: -1.6, z: 12.4,  rotY: -Math.PI / 2, w: 0.9, d: 0.75, collide: true },
+  { model: 'planta',      x: -0.6, z: 10.6,  rotY: 0.6, w: 0.42, d: 0.42, collide: true },
+  { model: 'planta',      x: -5.55, z: 10.55, rotY: 2.1, w: 0.42, d: 0.42, collide: true },
+  // Letrero con el logo en la pared de la oficina (cara sur, z = 10.1), sobre el sillón
+  { model: 'letrero_logo', x: -3.4, z: 10.105, y: 1.15, rotY: 0, w: 2.4, d: 0.1 },
+];
+
 // Racks de la sala fría: dos filas frente a frente con el pasillo frío en medio (z = -5).
 export const RACK_ROWS = { A: { z: -6.6, rotY: 0 }, B: { z: -3.4, rotY: Math.PI } };
 export const RACK_XS = [-1.24, -0.62, 0, 0.62, 1.24];
@@ -118,6 +134,7 @@ export function footprint(x, z, w, d, rotY = 0) {
 
 // Tramos de pared. axis 'x' = la pared corre a lo largo de X (en z = at).
 // axis 'z' = corre a lo largo de Z (en x = at). doors = huecos [desde, hasta].
+// glass = muro de cristal (pared_cristal.glb): la fachada del lobby, hacia el parque y la calle.
 export const WALLS = [
   { axis: 'x', at: -16, from: -5,  to: 5 }, // cuarto de energía (atrás de la sala fría)
   { axis: 'z', at: -5,  from: -16, to: -10 },
@@ -126,10 +143,10 @@ export const WALLS = [
   { axis: 'z', at: 15,  from: -16, to: -10 },
   { axis: 'x', at: -10, from: -15, to: 15, doors: [[-1, 1], [11, 13]] }, // sala fría → energía, red → bóveda
   { axis: 'x', at: 10,  from: -15, to: 15, doors: [[-11, -9]] }, // recepción → oficina
-  { axis: 'x', at: 16,  from: -15, to: 0,  doors: [[-11, -9]] }, // entrada principal (ENTRANCE)
+  { axis: 'x', at: 16,  from: -15, to: 0,  doors: [[-11, -9]], glass: true }, // entrada principal (ENTRANCE), fachada de cristal
   { axis: 'z', at: -15, from: -10, to: 16 },
   { axis: 'z', at: 15,  from: -10, to: 10 },
-  { axis: 'z', at: 0,   from: 10,  to: 16 }, // lado este de la recepción
+  { axis: 'z', at: 0,   from: 10,  to: 16, glass: true }, // lado este de la recepción (cristal)
   { axis: 'x', at: 0,   from: -15, to: 15, doors: [[-11, -9], [-3, -1], [9, 11]] },
   { axis: 'z', at: -5,  from: -10, to: 0,  doors: [[-6, -4]] },
   { axis: 'z', at: 5,   from: -10, to: 0,  doors: [[-6, -4]] },
@@ -167,8 +184,8 @@ export function wallTiles() {
       const door = len === 2 && doors.some(([d1, d2]) => mid > d1 && mid < d2);
       tiles.push(
         wall.axis === 'x'
-          ? { x: mid, z: wall.at, rotY: 0, door, len }
-          : { x: wall.at, z: mid, rotY: Math.PI / 2, door, len },
+          ? { x: mid, z: wall.at, rotY: 0, door, len, glass: !!wall.glass }
+          : { x: wall.at, z: mid, rotY: Math.PI / 2, door, len, glass: !!wall.glass },
       );
     }
   }

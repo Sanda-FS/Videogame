@@ -8,7 +8,11 @@ const MODELS = [
 ];
 
 // Equipos del site: si un modelo todavía no existe, se usa una caja (ver world.js).
-const OPTIONAL = ['crac', 'ups', 'generador', 'recepcion', 'torniquete', 'piso_tecnico', 'dispositivo', 'extintor', 'lector', 'hsm'];
+const OPTIONAL = [
+  'crac', 'ups', 'generador', 'recepcion', 'torniquete', 'piso_tecnico', 'dispositivo', 'extintor', 'lector', 'hsm',
+  // Lobby de la recepción (build_lobby.py): fachada de cristal y sala de espera
+  'pared_cristal', 'sillon', 'butaca', 'mesa_centro', 'tapete', 'planta', 'letrero_logo',
+];
 
 export async function loadAssets(base = '/models/') {
   const loader = new GLTFLoader();

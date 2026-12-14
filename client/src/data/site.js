@@ -14,6 +14,12 @@ export const INFO = {
     detail:
       'En un centro de datos real te piden identificación, te toman foto y te dan un gafete temporal que solo abre las puertas que necesitas, y casi siempre acompañado. En recepción vuelven a revisar el gafete y el motivo de tu visita: si algo no coincide, no pasas. Todo queda en una bitácora: si algo pasa, se sabe quién estaba dentro, dónde y a qué hora. Al salir, el gafete se devuelve, se desactiva y te regresan tu identificación.',
   },
+  sala_espera: {
+    title: 'Sala de espera del lobby',
+    short: 'El lobby es la única zona pública del edificio: aquí esperas hasta que alguien de adentro venga por ti.',
+    detail:
+      'Un lobby bonito y con mucho cristal da buena impresión, pero también es parte de la seguridad: desde recepción se ve quién llega y nadie puede esconderse. Los vidrios de fachada suelen ser laminados (si se rompen, no se caen a pedazos). Más allá de este punto ya no se camina solo: el visitante espera aquí a su anfitrión y entra acompañado, con el gafete a la vista.',
+  },
   torniquete: {
     title: 'Torniquete perimetral',
     short: 'Solo pasa una persona por vuelta: así nadie se cuela detrás de otro.',
