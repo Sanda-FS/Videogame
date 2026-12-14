@@ -221,39 +221,41 @@ export function buildExterior(scene) {
   solid(BOOTH.x, BOOTH.z, BOOTH.w, BOOTH.d);
   interactables.push({ kind: 'equipment', id: 'CASETA', roomId: null, object: booth, label: 'Caseta de vigilancia', reach: 1.3, info: 'caseta' });
 
-  // Panel «Hora del cielo» en la pared baja de la caseta que da al torniquete (lado este, entre
-  // el poste de la esquina y la reja, del lado de la banqueta). Va ahí a propósito: queda medio
-  // escondido, no se ve a simple vista. Tres botones, Día, Tarde y Noche. Con E el cielo salta a
-  // esa hora y el ciclo sigue desde ahí; la lucecita de arriba marca la hora actual. El cielo no
-  // se sincroniza entre jugadores: solo cambia tu pantalla. Los botones van directo en `group`
-  // porque main.js mide la distancia con object.position (coordenadas del mundo).
-  const PX = BOOTH.x + bw / 2; // cara de afuera de la pared este
-  const PZ = BOOTH.z + 0.465; // centro del tramo libre entre la reja (z 28.1) y el poste (z 28.85)
-  group.add(box(0.03, 0.56, 0.7, '#1f2a37', PX + 0.015, 0.42, PZ));
+  // Panel «Hora del cielo» atrás de la caseta (la pared baja que da al predio, lejos de la
+  // calle), del lado izquierdo viendo la caseta de frente (oeste; la puerta queda al otro lado).
+  // Va ahí a propósito: queda escondido, no se ve a simple vista. Tres botones, Día, Tarde y
+  // Noche. Con E el cielo salta a esa hora y el ciclo sigue desde ahí; la lucecita de arriba
+  // marca la hora actual. El cielo no se sincroniza entre jugadores: solo cambia tu pantalla.
+  // Los botones van directo en `group` porque main.js mide la distancia con object.position
+  // (coordenadas del mundo).
+  const PZ = BOOTH.z - bd / 2; // cara de afuera de la pared de atrás (mira al norte, -z)
+  const PX = BOOTH.x - 0.6; // entre el poste de la esquina (hasta x -1.05) y la puerta (desde +0.15)
+  group.add(box(0.7, 0.56, 0.03, '#1f2a37', PX, 0.42, PZ - 0.015));
   const panelTitle = labelPlane('HORA DEL CIELO', 0.6, 0.075, null, '#ffffff');
-  panelTitle.position.set(PX + 0.032, 0.64, PZ);
-  panelTitle.rotation.y = Math.PI / 2;
+  panelTitle.position.set(PX, 0.64, PZ - 0.032);
+  panelTitle.rotation.y = Math.PI;
   group.add(panelTitle);
+  // Visto desde atrás (mirando al sur) la izquierda es el este (+x): Día, Tarde, Noche
   const SKY_BUTTONS = [
-    { phase: 'day', name: 'DÍA', label: 'Hacer de día', color: '#ffc531', dz: 0.22 },
-    { phase: 'afternoon', name: 'TARDE', label: 'Hacer de tarde', color: '#ff8a4c', dz: 0 },
-    { phase: 'night', name: 'NOCHE', label: 'Hacer de noche', color: '#6f7ff0', dz: -0.22 },
+    { phase: 'day', name: 'DÍA', label: 'Hacer de día', color: '#ffc531', dx: 0.22 },
+    { phase: 'afternoon', name: 'TARDE', label: 'Hacer de tarde', color: '#ff8a4c', dx: 0 },
+    { phase: 'night', name: 'NOCHE', label: 'Hacer de noche', color: '#6f7ff0', dx: -0.22 },
   ];
   for (const b of SKY_BUTTONS) {
-    const z = PZ + b.dz; // de izquierda a derecha visto desde afuera: Día, Tarde, Noche
-    group.add(box(0.03, 0.15, 0.17, '#334355', PX + 0.045, 0.43, z, { shadow: false }));
+    const x = PX + b.dx;
+    group.add(box(0.17, 0.15, 0.03, '#334355', x, 0.43, PZ - 0.045, { shadow: false }));
     // de noche los botones brillan un poco (como los de un elevador) para que se vean
     const capMat = glow(new THREE.MeshStandardMaterial({ color: b.color, emissive: b.color, roughness: 0.6, flatShading: true }), 0.05, 0.55);
-    const cap = mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.045, 12), capMat, PX + 0.075, 0.43, z, { shadow: false });
-    cap.rotation.z = Math.PI / 2;
+    const cap = mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.045, 12), capMat, x, 0.43, PZ - 0.075, { shadow: false });
+    cap.rotation.x = Math.PI / 2;
     group.add(cap);
     const name = labelPlane(b.name, 0.19, 0.055, null, '#ffffff');
-    name.position.set(PX + 0.032, 0.295, z);
-    name.rotation.y = Math.PI / 2;
+    name.position.set(x, 0.295, PZ - 0.032);
+    name.rotation.y = Math.PI;
     group.add(name);
     const led = new THREE.MeshStandardMaterial({ color: '#3a4656', emissive: b.color, emissiveIntensity: 0, roughness: 0.4 });
-    group.add(mesh(new THREE.BoxGeometry(0.025, 0.035, 0.05), led, PX + 0.04, 0.555, z, { shadow: false }));
-    interactables.push({ kind: 'sky', id: `CIELO_${b.phase}`, roomId: null, object: cap, label: b.label, reach: 0.3, phase: b.phase, led, ledColor: b.color });
+    group.add(mesh(new THREE.BoxGeometry(0.05, 0.035, 0.025), led, x, 0.555, PZ - 0.04, { shadow: false }));
+    interactables.push({ kind: 'sky', id: `CIELO_${b.phase}`, roomId: null, object: cap, label: b.label, reach: 0.5, phase: b.phase, led, ledColor: b.color });
   }
 
   // Letrero del site, en la banqueta
