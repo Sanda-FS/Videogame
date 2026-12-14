@@ -50,6 +50,7 @@
               <button type="button" data-sab="S_BRUTE"><kbd>7</kbd> Fuerza bruta</button>
             </div>
             <button type="button" id="wipe-button"><kbd>4</kbd> Borrar logs: <strong id="wipe-cooldown">—</strong></button>
+            <button type="button" id="fake-task-button" title="Deja en el log una línea «task … done» a tu nombre, como coartada. No mueve la barra de progreso."><kbd>8</kbd> Fingir tarea en el log: <strong id="fake-task-left">2/2</strong></button>
           </div>
         </aside>
 
@@ -175,6 +176,7 @@
                 <li class="tablet-keys-title">Si eres el hacker</li>
                 <li><span><kbd>Q</kbd></span> Secuestrar la sesión de un robot</li>
                 <li><span><kbd>1</kbd>–<kbd>7</kbd></span> Sabotajes y borrar logs</li>
+                <li><span><kbd>8</kbd></span> Fingir una tarea en el log (máximo 2)</li>
               </ul>
             </section>
           </div>
@@ -242,8 +244,10 @@
         </section>
         <section class="meeting-side">
           <h3>Votación</h3>
+          <p id="vote-note" class="hidden" role="status"></p>
           <div id="vote-list"></div>
           <button id="vote-skip" type="button">Saltar voto</button>
+          <p id="vote-summary" class="hidden" aria-live="polite"></p>
           <h3>Chat</h3>
           <div id="chat-log" aria-live="polite"></div>
           <form id="chat-form" autocomplete="off">
@@ -342,7 +346,7 @@
               </span>
               <span class="mode-copy">
                 <strong>Intruso</strong>
-                <span>Uno de los robots sabotea desde dentro. Léelo en los logs y expúlsalo.</span>
+                <span>Uno de los robots sabotea desde dentro. Léelo en los logs y despídelo.</span>
               </span>
             </button>
             <button type="button" class="mode" data-mode="defensa" role="radio">

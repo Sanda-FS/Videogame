@@ -91,6 +91,7 @@ const state = {
   hijackReadyAt: 0,
   sabotageReadyAt: 0,
   wipeReadyAt: 0,
+  fakeTasksLeft: 2, // hacker: tareas falsas que todavía puede dejar en el log
   sabotage: null, // sabotaje activo (vista pública)
   compromised: 0,
   players: new Map(), // id -> { label, nickname, color, alive }
@@ -114,6 +115,7 @@ const gameUi = createGameUi({
   onRemoveBot: () => net.send('removeBot'),
   onSabotage: (type) => trySabotage(type),
   onWipe: () => tryWipe(),
+  onFakeTask: () => tryFakeTask(),
   onSetMode: (mode) => {
     if (state.hostId === state.youId && state.status === 'lobby' && mode !== state.mode) net.send('setMode', { mode });
   },
@@ -176,7 +178,7 @@ const controls = createControls({
     }
     if (nearest.kind === 'emergency') {
       if (state.mode === 'defensa') return gameUi.toast('En Defensa no hay reuniones: el ataque viene de afuera');
-      if (sab?.critical) return gameUi.toast('Primero arreglen el sabotaje crítico');
+      if (sab) return gameUi.toast('Botón bloqueado: hay un ataque en curso. Primero arreglen el sabotaje.', 3500);
       return net.send('callMeeting', { reason: 'button' });
     }
 
@@ -215,6 +217,7 @@ const controls = createControls({
   },
   onHotkey(n) {
     if (n === 4) tryWipe();
+    else if (n === 8) tryFakeTask();
     else trySabotage(SAB_HOTKEYS[n]);
   },
 });
@@ -283,6 +286,13 @@ function tryWipe() {
   if (state.role !== 'hacker' || !canAct()) return;
   if (serverNow() < state.wipeReadyAt) return gameUi.toast('Borrar logs se está recargando');
   net.send('wipeLogs');
+}
+
+// Coartada: una línea falsa de «task … done» en el log (máximo 2 por partida)
+function tryFakeTask() {
+  if (state.role !== 'hacker' || !canAct()) return;
+  if (state.fakeTasksLeft <= 0) return gameUi.toast('Ya usaste tus 2 tareas falsas');
+  net.send('fakeTask');
 }
 
 // El host le da "cuerda" al servidor: Lambda no tiene temporizadores (ver handlers/bots.js).
@@ -374,6 +384,7 @@ net.on('roomState', (msg) => {
 });
 
 net.on('roleAssigned', (msg) => {
+  state.fakeTasksLeft = 2;
   syncClock(msg);
   state.role = msg.role;
   state.tasks = msg.tasks;
@@ -436,7 +447,16 @@ net.on('hackerState', (msg) => {
   state.hijackReadyAt = msg.hijackReadyAt;
   state.sabotageReadyAt = msg.sabotageReadyAt;
   state.wipeReadyAt = msg.wipeReadyAt;
+  state.fakeTasksLeft = msg.fakeTasksLeft ?? state.fakeTasksLeft;
   state.compromised = msg.compromised;
+});
+
+net.on('fakeTaskDone', (msg) => {
+  state.fakeTasksLeft = msg.left;
+  const task = state.tasks.find((t) => t.id === msg.taskId);
+  if (task) task.done = true;
+  gameUi.tasks(state.role, state.tasks);
+  gameUi.toast(`📝 Dejaste «task ${msg.taskId} done» en el log como coartada. Te ${msg.left === 1 ? 'queda 1' : `quedan ${msg.left}`}.`, 4000);
 });
 
 net.on('botPlan', (msg) => remotes.setPlan(msg.id, msg.points));
@@ -498,7 +518,8 @@ net.on('voteResult', (msg) => {
   syncClock(msg);
   meeting.revealVotes(msg.counts);
   const p = msg.expelledId ? state.players.get(msg.expelledId) : null;
-  const text = p ? `${p.label} (${p.nickname}) fue expulsado. ${msg.wasHacker ? 'Era el hacker.' : 'No era el hacker.'}` : 'Nadie fue expulsado (empate o se saltó el voto).';
+  const text = p ? `${p.label} (${p.nickname}) fue despedido. ${msg.wasHacker ? 'Era el hacker.' : 'No era el hacker.'}` : 'Nadie fue despedido (empate o se saltó el voto).';
+  const fired = p && { color: p.color, label: p.label, nickname: p.nickname, wasHacker: msg.wasHacker, style: msg.ejectStyle };
   // Se dejan visibles los votos revelados un instante antes de cerrar la reunión.
   clearTimeout(voteRevealTimer);
   voteRevealTimer = setTimeout(() => {
@@ -508,16 +529,15 @@ net.on('voteResult', (msg) => {
       const result = pendingGameOver;
       pendingGameOver = null;
       if (p) {
-        cinematics.eject({ color: p.color, label: p.label, nickname: p.nickname, wasHacker: msg.wasHacker })
-          .then(() => showFinale(result));
+        cinematics.eject(fired).then(() => showFinale(result));
       } else {
         showFinale(result);
       }
       return;
     }
     if (!p) return gameUi.toast(text, 4500);
-    // El tornado se lo lleva; después queda el aviso por si alguien la saltó
-    cinematics.eject({ color: p.color, label: p.label, nickname: p.nickname, wasHacker: msg.wasHacker }).then(() => gameUi.toast(text, 3500));
+    // Animación del despido (tornado, caja o papelera); después queda el aviso por si alguien la saltó
+    cinematics.eject(fired).then(() => gameUi.toast(text, 3500));
   }, 2200);
 });
 
@@ -775,7 +795,7 @@ const bufferSize = new THREE.Vector2();
 
 // Techos grises: en la vista de arriba, durante la partida, solo se ve tu cuarto. Los demás
 // quedan bajo un techo gris semitransparente (se ven los muebles, no quién está). Los
-// expulsados ven todo. En primera persona no cambia nada.
+// despedidos ven todo. En primera persona no cambia nada.
 const FOG_OPACITY = 0.62;
 function updateRoomFog(dt) {
   const player = state.player;
@@ -850,8 +870,28 @@ const statusLights = world.interactables
   });
 const CORAL = new THREE.Color('#f36b6b');
 const AMBER = new THREE.Color('#ffb84d');
+// Botón de emergencia: con un ataque en curso se apaga (gris) porque no sirve.
+const emergencyButton = world.interactables.find((it) => it.kind === 'emergency')?.object.userData.button;
+const buttonMats = [];
+emergencyButton?.traverse((o) => {
+  if (!o.isMesh) return;
+  o.material = o.material.clone();
+  buttonMats.push({ mat: o.material, color: o.material.color.clone(), emissive: o.material.emissive?.clone() });
+});
+const BUTTON_OFF = new THREE.Color('#8b949c');
+let buttonOff = false;
+function updateEmergencyButton() {
+  const off = state.status === 'playing' && state.mode !== 'defensa' && !!state.sabotage;
+  if (off === buttonOff) return;
+  buttonOff = off;
+  for (const b of buttonMats) {
+    b.mat.color.copy(off ? BUTTON_OFF : b.color);
+    if (b.emissive) b.mat.emissive.copy(off ? new THREE.Color(0) : b.emissive);
+  }
+}
 let alarmOn = false;
 function updateAlarm(sNow) {
+  updateEmergencyButton();
   const sab = state.status === 'playing' ? state.sabotage : null;
   const blink = (Math.sin(sNow / 180) + 1) / 2;
   if (!sab && !alarmOn) return;
@@ -926,7 +966,9 @@ function updateHud(sNow) {
   }
   const label = (id) => state.players.get(id)?.label ?? 'robot';
   const cooldown = state.hijackReadyAt - sNow;
+  const buttonBlocked = nearest?.kind === 'emergency' && state.status === 'playing' && state.mode !== 'defensa' && !!state.sabotage;
   if (meeting.isOpen || isFrozen()) gameUi.action(null);
+  else if (buttonBlocked) gameUi.action('E', 'Botón bloqueado: hay un ataque en curso', true);
   else if (reportTarget) gameUi.action('R', `Reportar a ${label(reportTarget.id)} (congelado)`);
   else if (state.role === 'hacker' && hijackTarget)
     gameUi.action('Q', cooldown > 0 ? `Secuestrar sesión (${Math.ceil(cooldown / 1000)} s)` : `Secuestrar a ${label(hijackTarget.id)}`);
@@ -938,6 +980,7 @@ function updateHud(sNow) {
       cooldownLeft: cooldown,
       sabotageLeft: state.sabotageReadyAt - sNow,
       wipeLeft: state.wipeReadyAt - sNow,
+      fakeTasksLeft: state.fakeTasksLeft,
       sabotageActive: !!state.sabotage,
     });
   }
@@ -950,7 +993,7 @@ function updateHud(sNow) {
       const left = Math.max(0, Math.ceil((sab.deadline - sNow) / 1000));
       const temp = sab.type === 'S_COOLING' ? ` · ${roomTemp(sNow).toFixed(1)} °C` : '';
       gameUi.banner(`${SAB_ICON[sab.type]} ${sab.label}${temp} · ${left} s · ${sab.hint}`, sab.critical ? 'crit' : 'warn');
-    } else if (!state.alive) gameUi.banner('Fuiste expulsado: ahora solo observas', 'info');
+    } else if (!state.alive) gameUi.banner('Te despidieron: ahora solo observas', 'info');
     else gameUi.banner(null);
   } else {
     gameUi.banner(null);

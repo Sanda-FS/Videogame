@@ -16,7 +16,7 @@ const ROOM_NAMES = {
 
 const secs = (ms) => (ms > 0 ? `${Math.ceil(ms / 1000)} s` : 'lista');
 
-export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, onSabotage, onWipe, onSetMode, onLeave }) {
+export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, onSabotage, onWipe, onFakeTask, onSetMode, onLeave }) {
   const ui = {
     progress: $('progress'),
     progressFill: $('progress-fill'),
@@ -31,6 +31,8 @@ export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, 
     sabButtons: [...document.querySelectorAll('#hacker-info [data-sab]')],
     wipeButton: $('wipe-button'),
     wipeCooldown: $('wipe-cooldown'),
+    fakeButton: $('fake-task-button'),
+    fakeLeft: $('fake-task-left'),
     botAdd: $('bot-add'),
     botRemove: $('bot-remove'),
     botControls: $('bot-controls'),
@@ -66,6 +68,7 @@ export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, 
   ui.botRemove.addEventListener('click', onRemoveBot);
   for (const b of ui.sabButtons) b.addEventListener('click', () => onSabotage(b.dataset.sab));
   ui.wipeButton.addEventListener('click', onWipe);
+  ui.fakeButton.addEventListener('click', onFakeTask);
 
   let toastTimer = 0;
 
@@ -106,7 +109,7 @@ export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, 
         mode === 'defensa'
           ? 'Todos son admins. Desde internet atacarán el centro de datos en oleadas cada vez más seguidas: arreglen cada ataque antes de que venza y resistan hasta que termine el turno. Si comprometen 3 servidores, pierden.'
           : role === 'hacker'
-            ? 'Secuestra sesiones (Q) para comprometer 3 servidores, sabotea (1–3, 5–7) y borra tus huellas (4) sin que te descubran. Tus tareas son falsas: solo sirven para disimular.'
+            ? 'Secuestra sesiones (Q) para comprometer 3 servidores, sabotea (1–3, 5–7) y borra tus huellas (4) sin que te descubran. Tus tareas son falsas: con 8 dejas hasta 2 en el log como coartada.'
             : 'Haz tus tareas, arregla los sabotajes y lee los logs en las reuniones para descubrir al hacker. Reporta (R) a los robots congelados.';
       ui.reveal.classList.remove('hidden');
       setTimeout(() => ui.reveal.classList.add('hidden'), 3500);
@@ -128,13 +131,15 @@ export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, 
       ui.hackerInfo.classList.toggle('hidden', role !== 'hacker');
     },
 
-    hacker({ compromised, cooldownLeft, sabotageLeft, wipeLeft, sabotageActive }) {
+    hacker({ compromised, cooldownLeft, sabotageLeft, wipeLeft, fakeTasksLeft = 0, sabotageActive }) {
       ui.hackerCompromised.textContent = `${compromised}/3`;
       ui.hackerCooldown.textContent = secs(cooldownLeft);
       ui.sabCooldown.textContent = sabotageActive ? 'en curso' : secs(sabotageLeft);
       for (const b of ui.sabButtons) b.disabled = sabotageActive || sabotageLeft > 0;
       ui.wipeCooldown.textContent = secs(wipeLeft);
       ui.wipeButton.disabled = wipeLeft > 0;
+      ui.fakeLeft.textContent = `${fakeTasksLeft}/2`;
+      ui.fakeButton.disabled = fakeTasksLeft <= 0;
     },
 
     progress(done, total) {
@@ -154,8 +159,10 @@ export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, 
       if (text) ui.banner.textContent = text;
     },
 
-    action(key, text) {
+    // blocked: la acción existe pero ahora no sirve (se ve apagada)
+    action(key, text, blocked = false) {
       ui.action.classList.toggle('hidden', !text);
+      ui.action.classList.toggle('blocked', !!text && blocked);
       if (text) {
         ui.actionKey.textContent = key;
         ui.actionText.textContent = text;
@@ -176,12 +183,22 @@ export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, 
 
     gameOver(msg, isHost, youId, mode = 'intruso') {
       const defense = mode === 'defensa';
-      const youWon = defense ? msg.winner !== 'hacker' : (msg.winner === 'hacker') === (msg.hackerId === youId);
+      const wasHacker = !defense && msg.hackerId === youId;
+      const youWon = defense ? msg.winner !== 'hacker' : (msg.winner === 'hacker') === wasHacker;
       ui.goTitle.textContent = defense
         ? msg.winner === 'hacker' ? 'Los atacantes ganaron' : '¡El centro de datos resistió!'
         : msg.winner === 'hacker' ? 'Gana el hacker' : 'Ganan los admins';
       ui.goTitle.className = msg.winner;
-      ui.goReason.textContent = `${msg.reason} ${youWon ? '¡Ganaste!' : 'Perdiste.'}`;
+      // El motivo es igual para todos; abajo, qué significa para ti según tu rol.
+      const verdict = defense
+        ? youWon ? '¡Ganaron todos los admins!' : 'Perdieron: el centro de datos cayó.'
+        : wasHacker
+          ? youWon ? 'Eras el hacker: ¡ganaste!' : 'Eras el hacker: te descubrieron y perdiste.'
+          : youWon ? 'Eras admin: ¡ganaste con tu equipo!' : 'Eras admin: perdiste, el hacker se salió con la suya.';
+      ui.goReason.replaceChildren(
+        el('span', { className: 'go-why', textContent: msg.reason }),
+        el('strong', { className: `go-verdict ${youWon ? 'won' : 'lost'}`, textContent: verdict }),
+      );
       ui.goHacker.textContent = defense
         ? 'Los ataques venían de internet: en los logs aparecen como actor INTERNET con su IP de origen.'
         : `El hacker era ${msg.hackerLabel ?? '???'} (${msg.hackerNickname ?? '???'}).`;

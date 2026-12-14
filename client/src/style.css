@@ -198,6 +198,7 @@ kbd {
 
 /* ---------- Partida ---------- */
 #hud-action { bottom: 120px; left: 50%; transform: translateX(-50%); }
+#hud-action.blocked { opacity: 0.8; filter: grayscale(1); }
 
 #progress {
   position: absolute;
@@ -453,6 +454,8 @@ kbd {
   text-align: left;
 }
 .vote-btn:disabled { cursor: default; opacity: 0.55; }
+#vote-list.revealed .vote-btn:disabled, #vote-skip.revealed:disabled { opacity: 1; }
+#vote-list.revealed .vote-btn.dead { opacity: 0.55; }
 .vote-btn.mine { border-color: var(--ok); }
 .vote-btn .vote-robot { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; flex: none; background: var(--robot-color); color: #fff; }
 .vote-btn .vote-robot .ico { width: 18px; height: 18px; }
@@ -460,6 +463,13 @@ kbd {
 .vote-btn .vote-tally { margin-left: auto; color: #111; font-size: 18px; line-height: 1; letter-spacing: -2px; white-space: nowrap; }
 .vote-btn .voted + .vote-tally { margin-left: 0; }
 .vote-btn.dead { text-decoration: line-through; }
+.vote-btn .vote-count { margin-left: auto; font-weight: 800; font-size: 15px; color: #111; min-width: 1.2em; text-align: right; }
+.vote-btn .voted + .vote-count, .vote-btn .vote-tally + .vote-count, .vote-btn .muted-tag + .vote-count { margin-left: 6px; }
+.vote-btn .muted-tag { margin-left: auto; font-size: 12px; font-weight: 700; color: #9a5b00; white-space: nowrap; }
+.vote-btn .muted-tag + .voted, .vote-btn .muted-tag + .vote-tally { margin-left: 0; }
+#vote-note { margin: 0; padding: 8px 10px; border-radius: 8px; background: #fff3d6; color: #7a4a00; font-size: 13px; font-weight: 600; }
+#vote-summary { margin: 0; padding: 8px 10px; border-radius: 8px; background: #eef3f7; font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+#vote-summary strong { font-variant-numeric: tabular-nums; }
 #vote-skip { margin: 8px 0 12px; padding: 8px; border: 0; border-radius: 10px; background: #e3eaf1; font: inherit; font-weight: 700; cursor: pointer; }
 #vote-skip:disabled { opacity: 0.55; cursor: default; }
 #chat-log { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 10px; background: #f4f7f9; font-size: 14px; min-height: 80px; }
@@ -472,6 +482,10 @@ kbd {
 #go-title.admins { color: #1f9e8f; }
 #go-title.hacker { color: var(--crit); }
 #go-reason, #go-hacker { margin: 0; }
+#go-reason { display: grid; gap: 4px; }
+#go-reason .go-verdict { font-size: 17px; }
+#go-reason .go-verdict.won { color: #168b43; }
+#go-reason .go-verdict.lost { color: var(--crit); }
 .gameover-card h3 { margin: 10px 0 0; font-size: 14px; text-align: left; }
 #go-clues { text-align: left; margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
 #go-wait { margin: 0; color: #6b7a89; font-size: 13px; }

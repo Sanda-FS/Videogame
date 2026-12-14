@@ -15,24 +15,27 @@ export function createMeeting({ onVote, onChat, onTimeout }) {
   const logBody = $('log-table').querySelector('tbody');
   const voteList = $('vote-list');
   const skip = $('vote-skip');
+  const note = $('vote-note');
+  const summary = $('vote-summary');
   const chatLog = $('chat-log');
   const chatForm = $('chat-form');
   const chatInput = $('chat-input');
 
-  let m = null; // { meeting, players, youId, myVote, voted:Set, alive, revealedCounts }
+  // { meeting, players, youId, myVote, voted:Set, alive, muted:Set, silenced, revealedCounts }
+  let m = null;
   let timeoutSentAt = 0;
 
   skip.addEventListener('click', () => vote('skip'));
   chatForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = chatInput.value.trim();
-    if (!text || !m?.alive) return;
+    if (!text || !m?.alive || m.silenced) return;
     onChat(text);
     chatInput.value = '';
   });
 
   function vote(targetId) {
-    if (!m || m.myVote || !m.alive || !m.votingOpen) return;
+    if (!m || m.myVote || !m.alive || m.silenced || !m.votingOpen) return;
     m.myVote = targetId;
     onVote(targetId);
     renderVotes();
@@ -40,7 +43,9 @@ export function createMeeting({ onVote, onChat, onTimeout }) {
 
   function open(meeting, players, youId) {
     const me = players.get(youId);
-    m = { meeting, players, youId, myVote: null, voted: new Set(), alive: me?.alive !== false, votingOpen: false, revealedCounts: null };
+    // Robots con la sesión secuestrada al empezar la reunión: no votan ni escriben (lo decide el servidor)
+    const muted = new Set(meeting.mutedIds ?? []);
+    m = { meeting, players, youId, myVote: null, voted: new Set(), alive: me?.alive !== false, muted, silenced: muted.has(youId), votingOpen: false, revealedCounts: null };
     timeoutSentAt = 0;
     const caller = players.get(meeting.calledBy);
     const reported = meeting.reportedId ? players.get(meeting.reportedId) : null;
@@ -66,25 +71,38 @@ export function createMeeting({ onVote, onChat, onTimeout }) {
     requestAnimationFrame(() => (scroll.scrollTop = scroll.scrollHeight));
 
     chatLog.replaceChildren();
-    chatInput.disabled = !m.alive;
-    chatInput.placeholder = m.alive ? 'Escribe tu sospecha… (Enter)' : 'Los expulsados no pueden escribir';
+    chatInput.disabled = !m.alive || m.silenced;
+    chatInput.placeholder = !m.alive
+      ? 'Los despedidos no pueden escribir'
+      : m.silenced ? 'Tu sesión fue secuestrada: no puedes escribir' : 'Escribe tu sospecha… (Enter)';
+    const others = [...muted].filter((id) => id !== youId).map((id) => players.get(id)?.label ?? 'Un robot');
+    const lines = [];
+    if (m.silenced) lines.push('🔌 Tu sesión fue secuestrada: no puedes votar en esta reunión (ni escribir en el chat).');
+    if (others.length) lines.push(`🔌 ${others.join(', ')} ${others.length === 1 ? 'tenía' : 'tenían'} la sesión secuestrada: no ${others.length === 1 ? 'vota' : 'votan'} en esta reunión.`);
+    note.textContent = lines.join(' ');
+    note.classList.toggle('hidden', !lines.length);
+    summary.classList.add('hidden');
     renderVotes();
     root.classList.remove('hidden');
-    if (m.alive) chatInput.focus();
+    if (m.alive && !m.silenced) chatInput.focus();
   }
 
   function renderVotes() {
     if (!m) return;
-    const canVote = m.alive && m.votingOpen && !m.myVote && m.revealedCounts === null;
+    const canVote = m.alive && !m.silenced && m.votingOpen && !m.myVote && m.revealedCounts === null;
+    const revealed = m.revealedCounts !== null;
     voteList.replaceChildren(
       ...[...m.players.entries()].map(([id, p]) => {
         const b = el('button', { type: 'button', className: 'vote-btn' },
           robotIcon(p.color),
           el('span', { textContent: `${p.label}${id === m.youId ? ' (tú)' : ''}` }),
         );
+        if (m.muted.has(id) && p.alive !== false) b.append(el('span', { className: 'muted-tag', textContent: '🔌 sin voto', title: 'Le secuestraron la sesión: no vota en esta reunión' }));
         if (m.voted.has(id)) b.append(el('span', { className: 'voted', textContent: '✓', title: 'Ya votó', 'aria-label': 'Ya votó' }));
         const received = m.revealedCounts?.[id] ?? 0;
         if (received > 0) b.append(el('span', { className: 'vote-tally', textContent: '× '.repeat(received).trim(), title: `${received} ${received === 1 ? 'voto recibido' : 'votos recibidos'}`, 'aria-label': `${received} votos recibidos` }));
+        // Conteo con número: al revelar, cada robot activo muestra cuántos votos recibió (también 0)
+        if (revealed && p.alive !== false) b.append(el('span', { className: 'vote-count', textContent: String(received), 'aria-label': `${received} votos` }));
         if (p.alive === false) b.classList.add('dead');
         if (m.myVote === id) b.classList.add('mine');
         b.title = p.nickname;
@@ -94,9 +112,39 @@ export function createMeeting({ onVote, onChat, onTimeout }) {
       }),
     );
     skip.disabled = !canVote;
+    // Con los votos revelados, la lista se ve con color normal (no deslavada como botón apagado)
+    voteList.classList.toggle('revealed', revealed);
+    skip.classList.toggle('revealed', revealed);
     skip.textContent = m.myVote === 'skip' ? 'Saltaste el voto ✓' : 'Saltar voto';
     const skipped = m.revealedCounts?.skip ?? 0;
     if (skipped > 0) skip.textContent += ` · ${'× '.repeat(skipped).trim()}`;
+    if (revealed) skip.textContent += ` · ${skipped} ${skipped === 1 ? 'voto' : 'votos'}`;
+    renderSummary();
+  }
+
+  // Conteo final, claro y en números: votos por robot, por «saltar» y quién no votó.
+  function renderSummary() {
+    if (!m || m.revealedCounts === null) return summary.classList.add('hidden');
+    const counts = m.revealedCounts;
+    const parts = [];
+    for (const [id, p] of m.players) {
+      if (p.alive === false) continue;
+      const n = counts[id] ?? 0;
+      parts.push([p.label, n]);
+    }
+    parts.sort((a, b) => b[1] - a[1]);
+    const skipped = counts.skip ?? 0;
+    const cast = Object.values(counts).reduce((a, n) => a + n, 0);
+    const voters = [...m.players].filter(([id, p]) => p.alive !== false && !m.muted.has(id)).length;
+    const missing = Math.max(0, voters - cast);
+    const item = (name, n) => el('span', {}, `${name}: `, el('strong', { textContent: String(n) }));
+    summary.replaceChildren(
+      el('span', { textContent: 'Conteo final →' }),
+      ...parts.map(([name, n]) => item(name, n)),
+      item('Saltar', skipped),
+      ...(missing ? [item('No votaron', missing)] : []),
+    );
+    summary.classList.remove('hidden');
   }
 
   return {
