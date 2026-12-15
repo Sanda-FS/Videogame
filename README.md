@@ -150,28 +150,40 @@ npm --prefix server test
 npm --prefix server run test:dynamo
 ```
 
-## Estructura
+## Estructura del repositorio
 
 ```
-amplify.yml      Compilación de la página en Amplify (cada push a main)
-client/          Vite + Three.js
-  src/scene/     Mapa, edificio, exterior, cielo, cámaras y carga de modelos
-  src/ui/        Bienvenida, lobby, HUD, tareas, reuniones, mapa, cinemáticas, visita guiada y gafete
-  src/data/      Textos de las fichas «¿Sabías que?» y paradas de la visita
-  src/player/    Controles, robots y jugadores remotos (interpolación)
-  src/net/       Cliente WebSocket
-  public/        Modelos .glb, sonidos y logo
-server/
-  lambda.js      Entrada de AWS Lambda (API Gateway + DynamoDB)
-  handlers/      Handlers de WebSocket (los mismos en local y en Lambda)
-  game/          Reglas puras: tareas, sabotajes, logs, votos, bóveda, phishing, navegación de bots
-  ai/            Lo que dicen y votan los bots (heurística)
-  db/            Base en memoria (local) y DynamoDB (AWS), con la misma interfaz
-  local/         Servidor local que imita a API Gateway, DynamoDB falso y prueba rápida
-  test/          Pruebas de partidas completas
-infra/           Plantilla de AWS SAM y guía de despliegue
-docs/            Diagrama de arquitectura y capturas
-assets/blender/  Archivos .blend y scripts que generan los modelos
+Videogame/
+├── amplify.yml              # compilación de la página en Amplify (cada push a main)
+├── client/                  # Frontend (Vite + Three.js)
+│   ├── index.html
+│   ├── vite.config.js       # en local reenvía /ws al servidor del juego
+│   ├── src/
+│   │   ├── main.js          # juego, red y bucle principal
+│   │   ├── style.css        # estilos de la interfaz
+│   │   ├── scene/           # mapa, edificio, exterior, cielo, cámaras y carga de .glb
+│   │   ├── player/          # controles, robot y jugadores remotos (interpolación)
+│   │   ├── net/             # cliente WebSocket
+│   │   ├── ui/              # lobby, HUD, tareas, reunión, mapa, cinemáticas, visita guiada
+│   │   └── data/            # fichas «¿Sabías que?» y paradas de la visita
+│   └── public/              # modelos .glb, sonidos y logo
+├── server/                  # backend (Node.js 22): los mismos handlers en local y en Lambda
+│   ├── lambda.js            # entrada de Lambda (API Gateway + DynamoDB + candado por sala)
+│   ├── handlers/            # connect, disconnect, router, partida, bots, envíos
+│   ├── game/                # reglas puras: tareas, sabotajes, logs, votos, bóveda, phishing, rutas
+│   ├── ai/                  # heuristic.js: lo que dicen y votan los bots
+│   ├── db/                  # memory.js (local) y dynamo.js (AWS), misma interfaz
+│   ├── local/               # servidor local que imita a API Gateway, DynamoDB falso, prueba rápida
+│   └── test/                # partidas completas automáticas
+├── infra/
+│   ├── template.yaml        # AWS SAM: API, Lambda, DynamoDB, CloudWatch y presupuesto
+│   └── DESPLIEGUE.md        # cómo desplegar y qué hay en AWS
+├── assets/blender/          # .blend, scripts que generan los modelos y vista previa del site
+├── docs/
+│   ├── arquitectura.svg     # diagrama de arquitectura en AWS
+│   └── capturas/            # capturas del juego para el README
+├── PROYECTO.md
+└── README.md
 ```
 
 ## Créditos

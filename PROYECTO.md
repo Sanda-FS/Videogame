@@ -288,6 +288,7 @@ Videogame/
 │   ├── vite.config.js       # en local reenvía /ws al servidor del juego
 │   ├── src/
 │   │   ├── main.js          # juego, red y bucle principal
+│   │   ├── style.css        # estilos de la interfaz
 │   │   ├── scene/           # mapa, edificio, exterior, cielo, cámaras y carga de .glb
 │   │   ├── player/          # controles, robot y jugadores remotos (interpolación)
 │   │   ├── net/             # cliente WebSocket
@@ -307,7 +308,8 @@ Videogame/
 │   └── DESPLIEGUE.md        # cómo desplegar y qué hay en AWS
 ├── assets/blender/          # .blend, scripts que generan los modelos y vista previa del site
 ├── docs/
-│   └── arquitectura.svg
+│   ├── arquitectura.svg     # diagrama de arquitectura en AWS
+│   └── capturas/            # capturas del juego para el README
 ├── PROYECTO.md
 └── README.md
 ```
