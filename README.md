@@ -25,6 +25,7 @@
   <a href="#el-problema">Problema</a> ·
   <a href="#la-solución">Solución</a> ·
   <a href="#conoce-el-centro-de-datos-por-dentro">Recorrido</a> ·
+  <a href="#cómo-hicimos-el-mundo-3d">Mundo 3D</a> ·
   <a href="#por-qué-destaca">Por qué destaca</a> ·
   <a href="#cómo-jugar">Cómo jugar</a> ·
   <a href="#arquitectura-en-aws">AWS</a> ·
@@ -118,6 +119,40 @@ Presiona `V` y recórrelo en **primera persona**. Cada equipo tiene nombre y una
 </p>
 
 </details>
+
+## Cómo hicimos el mundo 3D
+
+![Del modelo en malla al robot con color, y algunos equipos del centro de datos](docs/capturas/modelos.jpg)
+
+### ¿Por qué Three.js?
+
+- **Se juega con un link.** Corre en el navegador, sin instalar ni descargar un motor: todo el código del juego pesa unos 240 KB comprimido.
+- **Un solo lenguaje.** El juego y el servidor en Lambda están en JavaScript, así que el equipo trabaja con las mismas herramientas en los dos lados.
+- **Control total.** Programamos justo lo que el juego necesita: dos cámaras (de arriba y en primera persona), paredes que se desvanecen para no taparte, cuartos que se oscurecen si no estás ahí y movimiento suave de los demás jugadores.
+- **Combina con serverless.** Para AWS la página son archivos estáticos: Amplify la publica y no hace falta un servidor que dibuje nada.
+
+### ¿Por qué Blender?
+
+- **Necesitábamos equipos reales.** Un aire de precisión, una librería de cintas, un HSM o un torniquete no son fáciles de encontrar en paquetes genéricos, y queríamos que se parecieran a los de verdad.
+- **Se puede programar.** Blender se controla con Python, así que nuestros **97 modelos salen de 12 scripts** ([`assets/blender/`](assets/blender)). Cambiar una medida o un color es editar un número y volver a exportar.
+- **Es libre** y exporta directo a `.glb`, el formato que Three.js carga sin conversiones.
+
+### Así se hace un modelo
+
+1. **Se arma con piezas simples.** El script junta cajas y cilindros con los bordes biselados. Un rack es un gabinete, las caras de sus servidores y sus luces.
+2. **Usa la misma paleta.** Todos los cuartos reutilizan los materiales de [`build_props.py`](assets/blender/build_props.py), por eso el mundo se ve parejo.
+3. **Sigue las mismas reglas.** Medidas en metros, el frente hacia el mismo lado y el origen en la base: así cada pieza cae en su lugar dentro del mapa.
+4. **Lleva nombres que el código entiende.** `StatusLight` se pone roja durante un ataque, `TeamColor` cambia con cada jugador y `Door_L` / `Door_R` abren la puerta.
+5. **Se exporta y se juega.** El script genera el `.glb` y Three.js lo carga.
+
+| Modelo | Cómo lo pensamos |
+|---|---|
+| 🤖 **Robot** ([script](assets/blender/build_robot.py)) | Cabeza grande, pantalla por cara y antenas de color para reconocer a cada quien desde arriba. Tiene 918 triángulos, y brazos, piernas y cabeza son piezas con su propia articulación: se anima por código, sin esqueleto ni animaciones guardadas. |
+| 🗄️ **Rack** ([script](assets/blender/build_props.py)) | Es lo que más se repite, así que es ligero (744 triángulos). Sus luces cambian de color cuando hay un ataque. |
+| 🧊 **Pasillo frío** ([script](assets/blender/build_salafria.py)) | Techo y puertas de vidrio, como la contención de un centro de datos real: deja ver los racks y explica por qué se encierra el aire frío. |
+| 🔐 **Bóveda** ([script](assets/blender/build_vault.py)) | Cajas digitales y un HSM para volver visible algo abstracto: dónde se guardan las llaves. |
+
+**¿Por qué low-poly?** Para que cargue rápido y corra en computadoras sencillas: los 97 modelos juntos pesan 6.6 MB y la mitad tiene menos de 750 triángulos. Además, con formas simples se distingue mejor lo importante.
 
 ## Por qué destaca
 
