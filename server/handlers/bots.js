@@ -3,8 +3,8 @@
 // avanza a los bots, vence sabotajes y cierra reuniones. Las rutas de los bots van a los
 // clientes como `botPlan` (puntos con hora) y cada cliente las anima por su cuenta.
 import { randomUUID } from 'node:crypto';
-import { MAX_PLAYERS, pickColor, spawnPoint } from '../game/rooms.js';
-import { botLabel, botIp } from '../game/logs.js';
+import { MAX_PLAYERS, pickColor, spawnPoint, nextBotName } from '../game/rooms.js';
+import { botIp } from '../game/logs.js';
 import { TASKS } from '../game/tasks.js';
 import { RULES } from '../game/match.js';
 import { SABOTAGES, randomExternalIp } from '../game/sabotage.js';
@@ -29,23 +29,20 @@ import {
   finishIfWon,
 } from './game.js';
 
-const BOT_NAMES = ['Nova', 'Byte', 'Pixel', 'Volt', 'Chip', 'Echo', 'Kilo', 'Luma'];
-
 // Ritmo de los bots admin: una partida con 3 bots dura unos 2–3 minutos si nadie los molesta.
 const BOT_TASK_MS = [10_000, 16_000];
 const BOT_WANDER_CHANCE = 0.6;
 
 export async function addBot(ctx, code, players) {
   if (players.length >= MAX_PLAYERS) return null;
-  const used = new Set(players.map((p) => p.nickname));
-  const name = BOT_NAMES.find((n) => !used.has(`Bot ${n}`)) ?? `${players.length}`;
+  const name = nextBotName(players);
   const spawn = spawnPoint(players);
   const color = pickColor(players);
   const bot = {
     id: `bot-${randomUUID().slice(0, 6)}`,
-    nickname: `Bot ${name}`,
+    nickname: name,
     color,
-    label: botLabel(color),
+    label: name,
     ip: botIp(spawn.seat),
     isBot: true,
     alive: true,

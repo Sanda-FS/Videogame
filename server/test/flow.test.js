@@ -123,7 +123,7 @@ test('partida completa: tareas, secuestro, reporte, chat, voto y victoria', asyn
     assert.equal(meeting.reason, 'report');
     const hijackLine = meeting.logs.find((l) => l.action === 'session hijack');
     assert.ok(hijackLine, 'el log de la reunión trae el secuestro');
-    assert.equal(hijackLine.actor, 'BOT-???');
+    assert.equal(hijackLine.actor, '???');
     const hackerIp = (await db.listPlayers(code)).find((p) => p.id === hackerId).ip;
     assert.match(hackerIp, /^10\.0\.1\.\d\d$/);
     assert.equal(hijackLine.ip, hackerIp.slice(0, -1) + '*', 'del hacker solo se ve la decena de su IP');

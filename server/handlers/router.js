@@ -4,11 +4,11 @@ import {
   MAX_PLAYERS,
   randomRoomCode,
   normalizeRoomCode,
-  cleanNickname,
+  uniqueNickname,
   pickColor,
   spawnPoint,
 } from '../game/rooms.js';
-import { botLabel, botIp } from '../game/logs.js';
+import { botIp } from '../game/logs.js';
 import { broadcastRoomState } from './broadcast.js';
 import { GAME_ACTIONS, logRoomChange } from './game.js';
 import { BOT_ACTIONS } from './bots.js';
@@ -134,11 +134,12 @@ async function addPlayer(ctx, code, playerId, nickname, connectionId) {
   const players = await db.listPlayers(code);
   const spawn = spawnPoint(players);
   const color = pickColor(players);
+  const name = uniqueNickname(nickname, players);
   const player = {
     id: playerId,
-    nickname: cleanNickname(nickname),
+    nickname: name,
     color,
-    label: botLabel(color),
+    label: name,
     ip: botIp(spawn.seat),
     isBot: false,
     alive: true,

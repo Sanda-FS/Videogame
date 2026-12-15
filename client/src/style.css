@@ -508,6 +508,35 @@ kbd {
   outline: none;
 }
 
+.task-card:has(.term-row) { width: min(820px, 100%); }
+.term-row { display: grid; grid-template-columns: 1fr 250px; gap: 12px; align-items: stretch; }
+.term-main { min-width: 0; }
+.term-suggest { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 10px; background: #eef3f7; }
+.term-suggest button { text-align: left; font-family: var(--font-mono); font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.term-suggest small { margin-top: auto; color: #5b6b7b; }
+@media (max-width: 760px) { .term-row { grid-template-columns: 1fr; } }
+
+/* Nombres flotantes sobre lo que se puede usar (ui/worldLabels.js) */
+#world-labels { position: fixed; inset: 0; overflow: hidden; pointer-events: none; font-family: var(--font-body, inherit); }
+#world-labels > div {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-size: 13.5px;
+  font-weight: 700;
+  will-change: transform;
+}
+#world-labels > div.hidden { display: none; }
+#world-labels kbd { display: none; margin-right: 6px; }
+#world-labels .near kbd { display: inline-block; background: #ffffff; color: #1f2a37; border-color: #c9d3dd; }
+#world-labels .around { background: rgba(31, 42, 55, 0.62); color: #f3f7fa; font-size: 12px; font-weight: 600; }
+#world-labels .near { background: #1f2a37; color: #ffffff; box-shadow: 0 3px 12px rgba(15, 23, 32, 0.35); }
+#world-labels .task { background: #ffc53d; color: #3a2600; box-shadow: 0 3px 12px rgba(120, 80, 0, 0.35); }
+#world-labels .alert { background: #d93636; color: #ffffff; box-shadow: 0 3px 12px rgba(120, 0, 0, 0.35); }
+
 /* Primera persona */
 #crosshair {
   position: fixed;
@@ -730,12 +759,13 @@ kbd {
 
 /* ---------- Tablet del jugador: guía, «¿Sabías que?» y controles ---------- */
 /* Como el celular de GTA: vive abajo a la derecha y sube o baja con T. */
+:root { --tablet-w: clamp(360px, 36vw, 460px); }
 #tablet {
   position: absolute;
   right: 18px;
   bottom: 16px;
-  width: 360px;
-  height: min(500px, calc(100vh - 110px));
+  width: var(--tablet-w);
+  height: min(540px, calc(100vh - 110px));
   pointer-events: auto;
   transform-origin: bottom right;
   transition: transform 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15), opacity 0.2s;
@@ -877,7 +907,7 @@ kbd {
 body.tablet-open #start-bar,
 body.tablet-open #hud-interact,
 body.tablet-open #hud-action,
-body.tablet-open #toast { left: calc((100% - 396px) / 2); }
+body.tablet-open #toast { left: calc((100% - var(--tablet-w) - 36px) / 2); }
 @media (max-width: 900px) {
   #tablet { width: auto; left: 16px; height: min(440px, calc(100vh - 130px)); }
   #side-right { width: auto; left: 16px; }
@@ -885,6 +915,7 @@ body.tablet-open #toast { left: calc((100% - 396px) / 2); }
   body.tablet-open #hud-interact,
   body.tablet-open #hud-action,
   body.tablet-open #toast { left: 50%; }
+  body.tablet-open #map-toggle { display: none; } /* la tablet ocupa todo el ancho */
 }
 
 /* ---------- Notas y sala de espera ---------- */
@@ -1571,6 +1602,7 @@ body.cine-on #role-reveal {
   font-weight: 700;
   cursor: pointer;
 }
+body.tablet-open #map-toggle { right: calc(var(--tablet-w) + 30px); } /* junto a la tablet, no encima */
 #map-toggle:hover { transform: translateY(-2px); }
 #map-toggle[aria-pressed='true'] { outline: 2px solid var(--ok); }
 .area-map {

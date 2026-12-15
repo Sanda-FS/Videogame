@@ -3,7 +3,7 @@
 // Las funciones do* tienen la lógica y las usan tanto los humanos como los bots.
 import { RULES, assignRoles, taskProgress, checkWin, tallyVotes, buildClues } from '../game/match.js';
 import { taskSolved, TASKS, publicTask } from '../game/tasks.js';
-import { ROOMS, isRoom, botLabel, assignIps, maskIp, publicLog, logEntry, purgeEntry } from '../game/logs.js';
+import { ROOMS, isRoom, UNKNOWN, assignIps, maskIp, publicLog, logEntry, purgeEntry } from '../game/logs.js';
 import { SABOTAGES, startSabotage, publicSabotage, holdsComplete, HOLD_WINDOW_MS } from '../game/sabotage.js';
 import { seatPosition, lobbyPosition } from '../game/rooms.js';
 import { sampleAt, navRoomAt } from '../game/botNav.js';
@@ -91,7 +91,7 @@ export async function doHijack(ctx, s, me, target) {
   }
   // La línea del secuestro no muestra al autor y de su IP solo deja ver la decena (10.0.1.4*).
   const logTarget = server ?? ROOMS[room]?.tag ?? room;
-  await addLog(ctx, code, logEntry({ actor: 'BOT-???', ip: maskIp(me.ip), owner: me.id, target: logTarget, action: 'session hijack', room, kind: 'hijack' }, now));
+  await addLog(ctx, code, logEntry({ actor: UNKNOWN, ip: maskIp(me.ip), owner: me.id, target: logTarget, action: 'session hijack', room, kind: 'hijack' }, now));
 
   await sendToRoom(ctx, s.players, { type: 'playerHijacked', id: target.id, x: pos.x, z: pos.z, now });
   await sendHackerState(ctx, me, meta, now);
@@ -200,7 +200,7 @@ export async function doSabotage(ctx, s, me, type) {
     patch.phishLessons = meta.phishLessons = [...(meta.phishLessons ?? []), { from: email.from, subject: email.subject, clues: sabotage.review.clues }];
   }
   await ctx.db.updateRoom(code, patch);
-  const actor = me.external ? 'INTERNET' : 'BOT-???';
+  const actor = me.external ? 'INTERNET' : UNKNOWN;
   // Del hacker solo se ve la decena de la IP; de internet, la IP completa.
   const ip = me.external ? me.ip : maskIp(me.ip);
   await addLog(ctx, code, logEntry({ actor, ip, owner: me.external ? undefined : me.id, target: def.server, action: def.action, room: def.room, kind: 'sabotage' }, now));
@@ -225,7 +225,7 @@ export async function endSabotage(ctx, s, { fixed, by = null }) {
     // Un sabotaje no crítico que nadie resolvió compromete su servidor.
     const hacker = players.find((p) => p.id === meta.hackerId);
     if (!meta.compromised.includes(def.server)) patch.compromised = meta.compromised = [...meta.compromised, def.server];
-    const actor = sab.attackerIp ? 'INTERNET' : 'BOT-???';
+    const actor = sab.attackerIp ? 'INTERNET' : UNKNOWN;
     const ip = sab.attackerIp ?? maskIp(hacker?.ip ?? '');
     await addLog(ctx, code, logEntry({ actor, ip, owner: sab.attackerIp ? undefined : hacker?.id, target: def.server, action: def.lossAction, room: def.room, kind: 'hijack' }, now));
   }
@@ -337,7 +337,7 @@ export const GAME_ACTIONS = {
         wipeReadyAt: now + RULES.introMs + RULES.firstHijackMs,
         hijacksSinceWipe: 0,
         fakeTaskLogs: [],
-        label: botLabel(p.color),
+        label: p.nickname,
         ip: ips.get(p.id),
         down: false,
         hijackedAt: 0,

@@ -14,7 +14,7 @@ export function createHijackPicker({ onPick }) {
     'div',
     { className: 'hijack-card' },
     el('h3', { textContent: 'Secuestrar sesión' }),
-    el('p', { className: 'hijack-hint', textContent: 'Elige a un robot: lo desconectas desde aquí y el servidor de su cuarto queda comprometido. En el log quedará BOT-??? con parte de tu IP.' }),
+    el('p', { className: 'hijack-hint', textContent: 'Elige a un robot: lo desconectas desde aquí y el servidor de su cuarto queda comprometido. En el log quedará ??? con parte de tu IP.' }),
     list,
     close,
   );
@@ -46,7 +46,7 @@ export function createHijackPicker({ onPick }) {
             'button',
             { type: 'button', className: 'hijack-target', style: `--robot-color:${t.color}` },
             el('span', { className: 'hijack-dot' }),
-            el('span', { textContent: `${t.label} · ${t.nickname}` }),
+            el('span', { textContent: t.label }),
           );
           b.addEventListener('click', () => {
             hide();

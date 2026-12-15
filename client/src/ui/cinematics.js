@@ -217,9 +217,9 @@ export function createCinematics({ scene, iso, template, assets, renderer }) {
     },
 
     // ---------- Despido: el servidor elige la escena (style 0, 1 o 2) para que todos vean la misma ----------
-    eject({ color, label, nickname, wasHacker, style }) {
+    eject({ color, label, wasHacker, style }) {
       const pickStyle = Number.isInteger(style) ? style : Math.floor(Math.random() * 3);
-      const title = `${label} (${nickname}) fue despedido`;
+      const title = `${label} fue despedido`;
       const reveal = () => text(title, wasHacker ? '🕵️ Era el hacker' : '🛡️ No era el hacker: era admin', wasHacker ? 'bad' : 'ok');
       if (pickStyle === 1) return ejectBox({ color, title, reveal });
       if (pickStyle === 2) return ejectBin({ color, title, reveal });

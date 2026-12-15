@@ -204,7 +204,7 @@ export function createGameUi({ onStart, onReturnToLobby, onAddBot, onRemoveBot, 
       );
       ui.goHacker.textContent = defense
         ? 'Los ataques venían de internet: en los logs aparecen como actor INTERNET con su IP de origen.'
-        : `El hacker era ${msg.hackerLabel ?? '???'} (${msg.hackerNickname ?? '???'}).`;
+        : `El hacker era ${msg.hackerLabel ?? '???'}.`;
       $('go-clues-title').textContent = defense ? '¿Qué pasó en el turno?' : '¿Qué delataba al hacker en los logs?';
       const clues = msg.clues?.length ? msg.clues : [defense ? 'Revisa qué ataques vencieron y qué servidor comprometieron.' : 'El hacker no dejó rastros en esta partida.'];
       ui.goClues.replaceChildren(...clues.map((c) => el('li', { textContent: c })));

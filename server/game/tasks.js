@@ -52,7 +52,7 @@ export const TASKS = {
       const wrong = shuffle(
         ['sudo rm -rf /var/www', 'sudo shutdown -h now', 'ping nginx', 'sudo systemctl stop nginx', 'cat /etc/passwd'],
         rand,
-      ).slice(0, 3);
+      ).slice(0, 2);
       const options = shuffle(['sudo systemctl restart nginx', ...wrong], rand).map((text, i) => ({
         id: String.fromCharCode(97 + i),
         text,
@@ -201,7 +201,8 @@ Object.assign(TASKS, {
 // Tareas de terminal Linux: el jugador escribe comandos. `commands` simula la salida de los
 // comandos de diagnóstico (en el cliente) y `accept` (expresiones regulares, solo en el
 // servidor) dice qué comandos resuelven el problema. La consola es el rack del servidor.
-const terminalTask = (host, intro, commands, hint) => ({ kind: 'terminal', host, intro, commands, hint });
+// `suggest` = los 3 comandos posibles que se ven al lado (uno resuelve; los otros investigan o no sirven).
+const terminalTask = (host, intro, commands, hint, suggest) => ({ kind: 'terminal', host, intro, commands, hint, suggest });
 
 Object.assign(TASKS, {
   T_DISK: {
@@ -209,7 +210,7 @@ Object.assign(TASKS, {
     target: 'SRV-BACKUP',
     console: 'SRV-BACKUP',
     label: 'Liberar disco lleno',
-    make() {
+    make(rand) {
       return {
         data: terminalTask(
           'srv-backup',
@@ -226,6 +227,7 @@ Object.assign(TASKS, {
             'ls /var/log': ['journal  nginx  syslog  syslog.1.gz  auth.log  kern.log'],
           },
           'Pista: averigua qué ocupa /var con du -sh y limpia el journal de systemd con journalctl --vacuum-size=1G (con sudo).',
+          shuffle(['du -sh /var/log/*', 'sudo journalctl --vacuum-size=1G', 'sudo rm -rf /var/log'], rand),
         ),
         answer: null,
         accept: ['^sudo journalctl --vacuum-(size|time|files)=\\S+$'],
@@ -252,6 +254,7 @@ Object.assign(TASKS, {
           ['ALERTA: CPU al 100 % en SRV-WEB y la sala fría se está calentando. ¿Qué lo consume?'],
           { top, 'ps aux': top, 'ps aux --sort=-%cpu': top, 'htop': top },
           'Pista: con top verás un minero de criptomonedas (xmrig). Detenlo con sudo kill <PID>.',
+          shuffle(['top', `sudo kill ${pid}`, 'sudo kill 812'], rand),
         ),
         answer: null,
         accept: [`^(sudo )?kill( -9| -15| -kill| -term| -sigkill)? ${pid}$`, '^(sudo )?(pkill|killall)( -9)? xmrig$'],
@@ -278,6 +281,7 @@ Object.assign(TASKS, {
             'sudo ls /var/spool/cron/crontabs': ['www-data'],
           },
           'Pista: revisa el crontab del usuario del servidor web (sudo crontab -l -u www-data) y bórralo con -r.',
+          shuffle(['sudo crontab -l -u www-data', 'sudo crontab -r -u www-data', 'sudo systemctl restart cron'], rand),
         ),
         answer: null,
         accept: ['^sudo crontab (-r -u www-data|-u www-data -r)$'],

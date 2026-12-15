@@ -341,7 +341,22 @@ export function createTaskModal() {
       else if (/\brm\s+-rf?\s+\/(\s|$)|\bmkfs\b|\bshutdown\b|\breboot\b/.test(cmd)) print('✋ Eso dejaría el servidor fuera de servicio. En producción nunca se hace a ciegas.');
       else answer(raw);
     });
-    body.append(out, input);
+    // Al lado, los comandos posibles: un clic lo escribe y Enter lo ejecuta
+    const suggest = data.suggest?.length
+      ? el('aside', { className: 'term-suggest' },
+          el('strong', { textContent: 'Comandos posibles' }),
+          ...data.suggest.map((cmd) => {
+            const b = button(`$ ${cmd}`, () => {
+              input.value = cmd;
+              input.focus();
+            });
+            b.title = 'Escribirlo en la terminal';
+            return b;
+          }),
+          el('small', { textContent: 'Elige uno y presiona Enter. Uno resuelve la falla.' }),
+        )
+      : null;
+    body.append(el('div', { className: suggest ? 'term-row' : '' }, el('div', { className: 'term-main' }, out, input), ...(suggest ? [suggest] : [])));
     setTimeout(() => input.focus(), 50);
   }
 

@@ -1,15 +1,7 @@
 // Líneas del log de red (PROYECTO.md 2.6).
 
-export const COLOR_NAMES = {
-  '#3b82f6': 'AZUL',
-  '#ef4444': 'ROJO',
-  '#22c55e': 'VERDE',
-  '#facc15': 'AMARILLO',
-  '#a855f7': 'MORADO',
-  '#f97316': 'NARANJA',
-  '#ec4899': 'ROSA',
-  '#06b6d4': 'CIAN',
-};
+// Autor de un incidente del hacker: en el log no se sabe quién fue.
+export const UNKNOWN = '???';
 
 export const ROOMS = {
   recepcion: { tag: 'RECEPCION', server: null, name: 'Recepción' }, // sin servidor
@@ -24,7 +16,6 @@ export const ROOMS = {
 
 export const isRoom = (id) => Object.hasOwn(ROOMS, id);
 
-export const botLabel = (color) => `BOT-${COLOR_NAMES[color] ?? 'GRIS'}`;
 export const botIp = (seat) => `10.0.1.${12 + seat * 3}`; // provisional en la sala de espera
 
 // Al empezar la partida cada robot recibe una IP 10.0.1.XY. Se reparten en grupos de 2 (o 3)
@@ -56,7 +47,7 @@ function shuffleList(list, rand) {
   return a;
 }
 
-// actor = etiqueta visible (BOT-ROJO o BOT-???); ip siempre es la real.
+// actor = nombre visible (el apodo, «Bot 1» o ???); ip siempre es la real.
 // id único (en DynamoDB será parte de la SK: LOG#<t>#<rand>) para poder borrar líneas sueltas.
 // owner (opcional): id de quien la generó; solo lo usa el servidor (borrar logs) y nunca se envía.
 export function logEntry({ actor, ip, target, action, room = null, kind, owner }, now = Date.now()) {

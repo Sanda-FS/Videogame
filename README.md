@@ -16,7 +16,7 @@
   <a href="infra/DESPLIEGUE.md">Despliegue</a>
 </p>
 
-![Partida en la oficina del centro de datos](docs/capturas/partida.jpg)
+![Partida: las tareas pendientes brillan en dorado](docs/capturas/partida.jpg)
 
 > Sin instalar nada: abre el link, escribe un apodo y presiona **Iniciar partida**. Basta 1 persona; la sala se completa con bots. Para jugar con amigos, compárteles el código de 4 letras.
 
@@ -52,7 +52,7 @@ La ciberseguridad casi siempre se enseña con teoría: diapositivas sobre phishi
 - **Multijugador en tiempo real y 100 % serverless.** API Gateway WebSocket + Lambda + DynamoDB, sin servidores encendidos: si nadie juega, el costo es casi cero, y escala por sala.
 - **Servidor autoritativo.** Tareas, votos, secuestros y sabotajes se validan en Lambda (con un candado por sala en DynamoDB), así que el cliente no puede hacer trampa.
 - **Se siente como un juego.** Mundo 3D low-poly modelado con scripts de Blender, ciclo de día y noche, cinemáticas, bots que caminan, trabajan y opinan en la reunión, y movimiento fluido entre jugadores (interpolación con la hora de cada posición).
-- **Ingeniería completa.** Infraestructura como código (SAM), despliegue automático desde GitHub (Amplify), panel y alarma en CloudWatch, presupuesto en AWS Budgets y 22 pruebas automáticas que juegan partidas completas (también contra el código de DynamoDB).
+- **Ingeniería completa.** Infraestructura como código (SAM), despliegue automático desde GitHub (Amplify), panel y alarma en CloudWatch, presupuesto en AWS Budgets y más de 20 pruebas automáticas que juegan partidas completas (también contra el código de DynamoDB).
 
 > Todas las tareas, comandos y sabotajes son **simulados** dentro del juego; no interactúan con sistemas reales.
 
@@ -107,6 +107,9 @@ Cómo desplegar, qué hay creado y cuánto cuesta: [infra/DESPLIEGUE.md](infra/D
 - Hacker: **secuestrar sesión a distancia** (elige a cualquier robot de una lista; la víctima cae desconectada al piso y pasa a espectador), sabotajes, borrar logs (deja `[LOG PURGED]`) y fingir tareas.
 - **IP parcial:** en el log, el secuestro y los sabotajes del hacker solo muestran la decena de su IP (`10.0.1.4*`), y siempre hay 2 o 3 robots que la comparten. Hay que cruzarla con las tareas registradas, los cuartos y los borrados.
 - **Espectadores:** los eliminados siguen viendo la partida y en las reuniones escriben en un chat de eliminados 👻 que solo leen otros eliminados.
+- **Se ve qué hay que hacer:** tus tareas pendientes brillan en dorado con su nombre y los ataques en rojo; al acercarte, cada equipo dice qué es.
+- **Nombres simples:** en el log, el chat y los votos sales con tu apodo, y los bots son Bot 1, Bot 2…
+- **Terminal con ayuda:** junto a la consola aparecen 3 comandos posibles; solo uno resuelve la falla.
 - **Mapa de áreas** (`M` o botón 🗺️) con los cuartos, las puertas, los servidores y tu posición.
 - **Phishing variado** (`server/game/phishing.js`): soporte técnico falso con urgencia (spear phishing), alertas de bloqueo falsas, fraude del director, adjuntos `.exe`/`.docm`, paquetería con enlace acortado y documentos compartidos falsos, con dominios parecidos (typosquatting como `intrus0-it.com` o `lntruso.com`). Al marcar los correos se resaltan las pistas de cada uno y se explica por qué; la pantalla final repasa los correos de phishing de la partida.
 - Animaciones (se saltan con un botón o `Esc`): en el lobby los robots esperan en la parada y el **camión** los lleva al centro de datos; al expulsar a alguien un **tornado** se lo lleva y dice si era el hacker; y al final una escena según quién ganó. Mientras duran, el servidor pausa la partida.

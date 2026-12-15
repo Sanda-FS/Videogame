@@ -23,6 +23,8 @@ import { createTour } from './ui/tour.js';
 import { createSpeech } from './ui/speech.js';
 import { createTheme } from './ui/theme.js';
 import { createMusic } from './ui/music.js';
+import { createWorldLabels } from './ui/worldLabels.js';
+import { createTaskMarkers } from './scene/taskMarkers.js';
 import { createVisitorBadge, robotPhoto } from './ui/visitorBadge.js';
 
 const SPEED = 4; // m/s
@@ -177,6 +179,8 @@ let reportTarget = null;
 // Mapa de áreas (M o botón 🗺️): no bloquea nada; se cierra solo con reuniones y animaciones
 const mapButton = document.getElementById('map-toggle');
 const areaMap = createAreaMap({ button: mapButton });
+mapButton.addEventListener('click', () => tablet.hide());
+document.getElementById('tablet-toggle').addEventListener('click', () => areaMap.hide());
 
 // Secuestro remoto: el hacker elige a cualquier robot activo de una lista
 const hijackPicker = createHijackPicker({ onPick: (targetId) => net.send('hijack', { targetId }) });
@@ -252,11 +256,13 @@ const controls = createControls({
   },
   onTablet() {
     if (!state.player || taskModal.isOpen || meeting.isOpen || cinematics.active) return;
+    areaMap.hide(); // los dos van a la derecha: se ve uno a la vez
     tablet.toggle();
   },
   onMap() {
     if (!state.player || taskModal.isOpen || meeting.isOpen || cinematics.active) return;
     if (state.status !== 'playing' && state.status !== 'visit') return;
+    tablet.hide();
     areaMap.toggle();
   },
   onHotkey(n) {
@@ -281,7 +287,7 @@ function cycleSpectator(direction) {
   let index = targets.findIndex((p) => p.id === state.spectateId);
   index = (index + direction + targets.length) % targets.length;
   state.spectateId = targets[index].id;
-  gameUi.spectate(`${targets[index].label ?? 'Robot'} · ${targets[index].nickname}`);
+  gameUi.spectate(targets[index].label ?? 'Robot');
 }
 
 function setView(next) {
@@ -368,7 +374,7 @@ net.on('roomState', (msg) => {
   syncClock(msg);
   const me = msg.players.find((p) => p.id === msg.you);
   if (!state.player) {
-    state.player = createRobot(template, { color: me.color, name: `${me.nickname} (tú) · ${me.label}` });
+    state.player = createRobot(template, { color: me.color, name: `${me.nickname} (tú)` });
     state.player.root.position.set(me.x, 0, me.z);
     state.player.setYaw(me.rot);
     scene.add(state.player.root);
@@ -577,11 +583,11 @@ net.on('voteResult', (msg) => {
   meeting.revealVotes(msg.counts);
   const p = msg.expelledId ? state.players.get(msg.expelledId) : null;
   const text = p
-    ? `${p.label} (${p.nickname}) fue despedido. ${msg.wasHacker ? 'Era el hacker.' : 'No era el hacker.'}`
+    ? `${p.label} fue despedido. ${msg.wasHacker ? 'Era el hacker.' : 'No era el hacker.'}`
     : msg.tie
       ? '¡Empate! Nadie fue despedido.'
       : 'Nadie fue despedido: ganó «saltar voto».';
-  const fired = p && { color: p.color, label: p.label, nickname: p.nickname, wasHacker: msg.wasHacker, style: msg.ejectStyle };
+  const fired = p && { color: p.color, label: p.label, wasHacker: msg.wasHacker, style: msg.ejectStyle };
   // Se dejan visibles los votos revelados un instante antes de cerrar la reunión.
   clearTimeout(voteRevealTimer);
   voteRevealTimer = setTimeout(() => {
@@ -809,6 +815,7 @@ function tick(now) {
     speech.update(view === 'fp' ? fp.camera : iso.camera, { firstPerson: view === 'fp', width: canvas.clientWidth, height: canvas.clientHeight });
   }
   updateHud(sNow);
+  updateLabels(now);
 
   // Animación: escena aparte (tornado, final) o el mapa visto desde la cámara isométrica (camión)
   const cine = cinematics.update(dt);
@@ -1017,6 +1024,54 @@ function drawSkyPanel() {
 function aimOff(p, target) {
   const a = Math.atan2(target.x - p.x, target.z - p.z);
   return Math.abs(Math.atan2(Math.sin(a - fp.yaw), Math.cos(a - fp.yaw)));
+}
+
+// Nombres y brillos: qué hay que hacer (tareas pendientes o el ataque en curso) y qué es cada cosa
+const worldLabels = createWorldLabels();
+const taskMarkers = createTaskMarkers(scene);
+const byId = new Map(world.interactables.map((it) => [it.id, it]));
+byId.get('BOTON').labelY = 0.75; // pegado a la mesa, para no tapar al robot
+// Los servidores ya traen su letrero; lo demás dice su nombre al acercarte (solo lo de tu cuarto)
+const roomOf = (p) => roomAt(p.x, p.z)?.id ?? null;
+const nameable = world.interactables
+  .filter((it) => it.kind !== 'sky' && it.kind !== 'server')
+  .map((it) => ({ it, room: roomOf(it.object.position) }));
+function todoTargets() {
+  if (state.status !== 'playing' || !state.alive) return [];
+  const todo = [];
+  const sab = state.sabotage;
+  if (sab) {
+    // El dispositivo intruso está en un rack, no se sabe cuál: se marcan todos, sin letrero
+    const text = sab.consoles.length <= 2 ? `⚠ ${sab.label}` : '';
+    for (const id of sab.consoles) if (byId.has(id)) todo.push({ it: byId.get(id), kind: 'alert', text });
+  }
+  for (const t of state.tasks) {
+    const it = byId.get(t.console ?? t.id);
+    if (t.done || !it || todo.some((x) => x.it === it)) continue;
+    todo.push({ it, kind: 'task', text: `✦ ${t.label}` });
+  }
+  return todo;
+}
+function updateLabels(now) {
+  const iso3d = view === 'iso';
+  const todo = cinematics.active ? [] : todoTargets();
+  taskMarkers.update(todo, now / 1000, iso3d);
+  const show =
+    state.player && (state.status === 'playing' || state.status === 'visit') && (state.alive || state.status === 'visit') &&
+    !cinematics.active && !meeting.isOpen && !taskModal.isOpen && !visitorBadge?.isOpen;
+  if (!show) return worldLabels.hide();
+  const here = todo.find((x) => x.it === nearest);
+  worldLabels.update({
+    items: iso3d ? todo : todo.filter((x) => x.it.object.position.distanceTo(state.player.root.position) < 8),
+    nearest: nearest?.kind === 'sky' ? null : nearest,
+    nearestText: here?.text || nearest?.label,
+    others: iso3d ? nameable.filter((x) => x.room === roomOf(state.player.root.position)).map((x) => x.it) : [],
+    player: state.player.root.position,
+    camera: iso3d ? iso.camera : fp.camera,
+    iso: iso3d,
+    width: canvas.clientWidth,
+    height: canvas.clientHeight,
+  });
 }
 
 let lastRoomId;
@@ -1278,7 +1333,7 @@ window.addEventListener('resize', () => {
   cinematics.resize();
 });
 
-if (import.meta.env.DEV) window.__game = { music, state, remotes, world, renderer, net, fp, iso, sky, setView: (v) => setView(v), placeRogueDevice: (sab) => placeRogueDevice(sab), cinematics, meeting, areaMap };
+if (import.meta.env.DEV) window.__game = { music, taskModal, tablet, state, remotes, world, renderer, net, fp, iso, sky, setView: (v) => setView(v), placeRogueDevice: (sab) => placeRogueDevice(sab), cinematics, meeting, areaMap };
 
 hud.room.textContent = 'Oficina';
 if (localStorage.getItem('intruso.view') === 'fp') setView('fp');

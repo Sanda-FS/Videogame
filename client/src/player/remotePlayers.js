@@ -14,7 +14,7 @@ export function createRemotePlayers(scene, template) {
   const players = new Map(); // id -> { robot, target, targetYaw, alive }
 
   function add(p) {
-    const robot = createRobot(template, { color: p.color, name: p.label ? `${p.nickname} · ${p.label}` : p.nickname });
+    const robot = createRobot(template, { color: p.color, name: p.nickname });
     robot.root.position.set(p.x, 0, p.z);
     robot.setYaw(p.rot ?? 0);
     scene.add(robot.root);

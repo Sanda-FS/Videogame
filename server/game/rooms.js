@@ -38,6 +38,26 @@ export function cleanNickname(nickname) {
   return clean || 'Robot';
 }
 
+// Nombre único en la sala: es lo que sale en el log, los votos y el chat. No se puede repetir
+// el de otro ni hacerse pasar por un autor del sistema.
+const RESERVED = ['???', 'internet', 'system', '[log purged]', 'all'];
+export function uniqueNickname(nickname, players) {
+  let base = cleanNickname(nickname);
+  if (RESERVED.includes(base.toLowerCase())) base = 'Robot';
+  const used = new Set(players.map((p) => p.nickname.toLowerCase()));
+  let name = base;
+  for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base} ${n}`;
+  return name;
+}
+
+// Los bots se llaman Bot 1, Bot 2… (el primer número libre)
+export function nextBotName(players) {
+  const used = new Set(players.map((p) => p.nickname.toLowerCase()));
+  let n = 1;
+  while (used.has(`bot ${n}`)) n++;
+  return `Bot ${n}`;
+}
+
 export function pickColor(players) {
   const used = new Set(players.map((p) => p.color));
   return TEAM_COLORS.find((c) => !used.has(c)) ?? TEAM_COLORS[players.length % TEAM_COLORS.length];
