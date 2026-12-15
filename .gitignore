@@ -8,8 +8,9 @@ dist/
 # Referencias de personajes (no se publican)
 pjs/
 
-# Ajustes locales de Claude Code
-.claude/settings.local.json
+# Configuración local del asistente de código (no es parte del juego)
+.claude/
+CLAUDE.md
 
 # Despliegue: el zip de la página y la config de SAM (puede llevar el correo de la alerta)
 sanda-web.zip

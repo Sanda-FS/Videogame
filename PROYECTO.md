@@ -285,6 +285,7 @@ Videogame/
 ├── amplify.yml              # compilación de la página en Amplify (cada push a main)
 ├── client/                  # Frontend (Vite + Three.js)
 │   ├── index.html
+│   ├── vite.config.js       # en local reenvía /ws al servidor del juego
 │   ├── src/
 │   │   ├── main.js          # juego, red y bucle principal
 │   │   ├── scene/           # mapa, edificio, exterior, cielo, cámaras y carga de .glb
@@ -304,7 +305,7 @@ Videogame/
 ├── infra/
 │   ├── template.yaml        # AWS SAM: API, Lambda, DynamoDB, CloudWatch y presupuesto
 │   └── DESPLIEGUE.md        # cómo desplegar y qué hay en AWS
-├── assets/blender/          # .blend y scripts que generan los modelos
+├── assets/blender/          # .blend, scripts que generan los modelos y vista previa del site
 ├── docs/
 │   └── arquitectura.svg
 ├── PROYECTO.md
