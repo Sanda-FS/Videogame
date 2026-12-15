@@ -1,11 +1,12 @@
 // Música de fondo: un loop muy bajito que no estorba.
-// - Empieza con el primer clic o tecla (los navegadores bloquean el audio antes de eso).
+// - Intenta sonar al abrir; si el navegador lo bloquea, empieza con el primer clic o tecla.
+// - El botón muestra si de verdad está sonando: si aún no suena, presionarlo la enciende.
 // - Entra y sale con un fundido, baja en las reuniones y se calla si cambias de pestaña.
 // - Se apaga con el botón de la nota (menú y tablet) o con N, y recuerda la elección.
 // Web Audio en vez de <audio loop>: así el loop no deja un hueco al repetirse.
 const KEY = 'musica';
-const VOLUME = 0.14;
-const VOLUME_MEETING = 0.05;
+const VOLUME = 0.09;
+const VOLUME_MEETING = 0.035;
 // Safari viejo no abre .ogg: usa la copia en .m4a
 const FILES = ['/sounds/musica-fondo.ogg', '/sounds/musica-fondo.m4a'];
 
@@ -44,18 +45,21 @@ export function createMusic() {
     return null;
   }
 
-  // Se llama desde un clic o una tecla; la canción solo se descarga si la música está encendida
+  const sounding = () => on && playing && ctx?.state === 'running';
+
   async function start() {
     if (!on) return;
     if (!ctx) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return;
       ctx = new Ctx();
+      ctx.addEventListener('statechange', paint);
       gain = ctx.createGain();
       gain.gain.value = 0;
       gain.connect(ctx.destination);
     }
-    if (!document.hidden) ctx.resume().catch(() => {});
+    if (document.hidden) ctx.suspend().catch(() => {}); // abierta en otra pestaña: espera a que la vean
+    else ctx.resume().catch(() => {});
     if (playing || loading) return;
     loading = true;
     const buffer = await load();
@@ -67,27 +71,32 @@ export function createMusic() {
     source.connect(gain);
     source.start();
     playing = true;
-    fade(4);
+    fade(2);
+    paint();
   }
 
   const buttons = [...document.querySelectorAll('.music-toggle')];
   function paint() {
+    const active = sounding();
     for (const b of buttons) {
-      b.innerHTML = on ? ON : OFF;
-      b.title = on ? 'Silenciar la música (N)' : 'Poner la música (N)';
+      b.innerHTML = active ? ON : OFF;
+      b.title = active ? 'Silenciar la música (N)' : 'Poner la música (N)';
       b.setAttribute('aria-label', b.title);
-      b.setAttribute('aria-pressed', String(on));
+      b.setAttribute('aria-pressed', String(active));
     }
   }
 
+  // ¿Ya sonaba antes de este clic o tecla? El mismo gesto que la arranca no debe silenciarla.
+  let wasSounding = false;
+
   function toggle() {
-    on = !on;
+    on = !(on && wasSounding);
     try {
       localStorage.setItem(KEY, on ? 'si' : 'no');
     } catch {}
-    paint();
     fade(0.6);
     start();
+    paint();
   }
 
   for (const b of buttons) {
@@ -97,19 +106,19 @@ export function createMusic() {
       toggle();
     });
   }
+
+  // En captura y antes que nada: anota si ya sonaba y, si no, aprovecha el gesto para arrancar
+  const onGesture = (e) => {
+    if (e.type === 'pointerdown' || e.type === 'keydown') wasSounding = sounding();
+    if (on && !sounding()) start();
+  };
+  for (const type of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(type, onGesture, { capture: true });
+
   window.addEventListener('keydown', (e) => {
     if (e.code !== 'KeyN' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
     toggle();
   });
-
-  // Primer gesto: en algunos navegadores el primero no basta, por eso se quitan hasta que suena
-  const gestures = ['pointerup', 'keydown'];
-  const onGesture = () => {
-    start();
-    if (ctx?.state === 'running' && playing) for (const g of gestures) window.removeEventListener(g, onGesture);
-  };
-  for (const g of gestures) window.addEventListener(g, onGesture);
 
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
@@ -118,6 +127,9 @@ export function createMusic() {
   });
 
   paint();
+  // Se descarga desde que abre la página, para que suene en cuanto el navegador lo permita
+  if (document.readyState === 'complete') start();
+  else window.addEventListener('load', start, { once: true });
   return {
     /** Baja la música mientras hay reunión, para leer y discutir con calma. */
     duck(value) {
