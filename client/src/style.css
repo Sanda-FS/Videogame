@@ -758,7 +758,7 @@ kbd {
 }
 
 /* ---------- Tablet del jugador: guía, «¿Sabías que?» y controles ---------- */
-/* Como el celular de GTA: vive abajo a la derecha y sube o baja con T. */
+/* Vive abajo a la derecha y sube o baja con T. */
 :root { --tablet-w: clamp(360px, 36vw, 460px); }
 #tablet {
   position: absolute;

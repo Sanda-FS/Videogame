@@ -1,4 +1,4 @@
-// Tablet del jugador (como el celular de GTA): junta la guía de la visita, las fichas
+// Tablet del jugador: junta la guía de la visita, las fichas
 // «¿Sabías que?» y los controles en un solo lugar que se saca y se guarda (T o su botón),
 // para que nada se quede tapando la vista. Si llega algo nuevo con la tablet guardada,
 // aparece un aviso corto junto al botón en lugar de abrirse sola.

@@ -1,6 +1,6 @@
 # 🛰️ Intruso en la Red
 
-> Juego web multijugador 3D low-poly estilo *Among Us*: robots de mantenimiento cuidan el data center de una empresa, pero uno es un **hacker infiltrado**. Para descubrirlo hay que **leer los logs de la red**.
+> Juego web multijugador 3D low-poly de deducción social: robots de mantenimiento cuidan el data center de una empresa, pero uno es un **hacker infiltrado**. Para descubrirlo hay que **leer los logs de la red**.
 
 **Hackathon:** AWS desde Cero (Código Facilito), Reto 4: Videojuegos
 **Periodo:** 11 dic 2026, 17:00 → 14 dic 2026, 23:59 (UTC-6)
