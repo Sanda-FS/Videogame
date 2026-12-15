@@ -1432,7 +1432,8 @@ body.cine-on #role-reveal {
 }
 
 /* ---------- Botón de modo claro / oscuro (ui/theme.js): mismo estilo que los iconos de los modos ---------- */
-.theme-toggle {
+.theme-toggle,
+.music-toggle {
   display: inline-grid;
   place-items: center;
   width: 28px;
@@ -1446,8 +1447,10 @@ body.cine-on #role-reveal {
   cursor: pointer;
   transition: background-color 0.15s, color 0.15s;
 }
-.theme-toggle .ico { width: 16px; height: 16px; }
-.theme-toggle:hover { background: #475a6e; }
+.theme-toggle .ico,
+.music-toggle .ico { width: 16px; height: 16px; }
+.theme-toggle:hover,
+.music-toggle:hover { background: #475a6e; }
 .entry-info { position: relative; }
 .card button.entry-theme {
   position: absolute;
@@ -1463,6 +1466,7 @@ body.cine-on #role-reveal {
   background: #e9eff5;
   color: #364759;
 }
+.card button.entry-music { right: 58px; }
 .card button.entry-theme .ico { width: 18px; height: 18px; }
 .card button.entry-theme:hover { border-color: var(--ok); background: var(--ok); color: #0b3b36; }
 

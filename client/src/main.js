@@ -22,6 +22,7 @@ import { createTablet } from './ui/tablet.js';
 import { createTour } from './ui/tour.js';
 import { createSpeech } from './ui/speech.js';
 import { createTheme } from './ui/theme.js';
+import { createMusic } from './ui/music.js';
 import { createVisitorBadge, robotPhoto } from './ui/visitorBadge.js';
 
 const SPEED = 4; // m/s
@@ -148,6 +149,7 @@ const infoCard = createInfoCard();
 // Tablet del jugador: guía de la visita, «¿Sabías que?» y controles (T la saca o la guarda)
 const tablet = createTablet();
 createTheme(); // modo claro/oscuro (botón 🌙 en el menú y en la tablet)
+const music = createMusic(); // loop de fondo, bajito (botón de la nota o N)
 function showInfo(key) {
   // E otra vez sobre el mismo equipo guarda la tablet
   if (tablet.isOpen && infoCard.current === key) {
@@ -801,6 +803,7 @@ function tick(now) {
   updateWallFade(dt);
   updateRoomFog(dt);
   tablet.setEnabled(!!player);
+  music.duck(state.status === 'meeting');
   layoutNameTags(dt);
   if (state.status === 'visit') {
     speech.update(view === 'fp' ? fp.camera : iso.camera, { firstPerson: view === 'fp', width: canvas.clientWidth, height: canvas.clientHeight });
@@ -1275,7 +1278,7 @@ window.addEventListener('resize', () => {
   cinematics.resize();
 });
 
-if (import.meta.env.DEV) window.__game = { state, remotes, world, renderer, net, fp, iso, sky, setView: (v) => setView(v), placeRogueDevice: (sab) => placeRogueDevice(sab), cinematics, meeting, areaMap };
+if (import.meta.env.DEV) window.__game = { music, state, remotes, world, renderer, net, fp, iso, sky, setView: (v) => setView(v), placeRogueDevice: (sab) => placeRogueDevice(sab), cinematics, meeting, areaMap };
 
 hud.room.textContent = 'Oficina';
 if (localStorage.getItem('intruso.view') === 'fp') setView('fp');

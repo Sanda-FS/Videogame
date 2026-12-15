@@ -65,6 +65,7 @@ La ciberseguridad casi siempre se enseña con teoría: diapositivas sobre phishi
 | `R` | Reportar a un robot desconectado en el piso (convoca reunión) |
 | `M` | Abrir o cerrar el mapa de áreas |
 | `T` | Sacar o guardar la tablet (controles y «¿Sabías que?») |
+| `N` | Poner o silenciar la música (también con el botón de la nota, en el menú y en la tablet) |
 | `V` | Cambiar entre vista isométrica y primera persona (en primera persona: clic para mirar con el ratón, `Esc` lo suelta) |
 | `Esc` | Cerrar ventanas y saltar animaciones |
 | `Q` | Secuestrar sesión a distancia (hacker): abre la lista de robots |
@@ -110,6 +111,7 @@ Cómo desplegar, qué hay creado y cuánto cuesta: [infra/DESPLIEGUE.md](infra/D
 - **Phishing variado** (`server/game/phishing.js`): soporte técnico falso con urgencia (spear phishing), alertas de bloqueo falsas, fraude del director, adjuntos `.exe`/`.docm`, paquetería con enlace acortado y documentos compartidos falsos, con dominios parecidos (typosquatting como `intrus0-it.com` o `lntruso.com`). Al marcar los correos se resaltan las pistas de cada uno y se explica por qué; la pantalla final repasa los correos de phishing de la partida.
 - Animaciones (se saltan con un botón o `Esc`): en el lobby los robots esperan en la parada y el **camión** los lleva al centro de datos; al expulsar a alguien un **tornado** se lo lleva y dice si era el hacker; y al final una escena según quién ganó. Mientras duran, el servidor pausa la partida.
 - Reuniones con log de red, chat y votación (nadie se vota a sí mismo ni a un desconectado; si hay **empate** todos ven una balanza animada y nadie sale). Pantalla final con las pistas que delataban al hacker, y los eliminados como **caja de cartón con papeles** y su nombre.
+- Música de fondo en loop, a volumen bajo: baja más en las reuniones, se calla al cambiar de pestaña y recuerda si la silenciaste.
 - Movimiento fluido entre jugadores: cada posición viaja con su hora y los demás la dibujan 140 ms en el pasado, deslizándose entre dos posiciones recibidas.
 - Bots que caminan, hacen tareas, arreglan sabotajes, reportan y opinan en la reunión con una heurística que razona sobre el log.
 
@@ -193,5 +195,6 @@ Videogame/
 - Íconos del diagrama: [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/), paquete oficial de AWS.
 - Librerías: [Three.js](https://threejs.org) y [Vite](https://vite.dev) (licencia MIT).
 - Tipografías: Bai Jamjuree e IBM Plex Sans / Mono, de [Google Fonts](https://fonts.google.com) (SIL Open Font License).
+- Música de fondo (de uso libre): `client/public/sounds/musica-fondo.ogg` (y su copia `.m4a` para Safari).
 - Sonido del obturador de la cámara del gafete: `client/public/sounds/camera-shutter.mp3`.
 - Los correos de phishing, dominios, IPs y empresas del juego son ficticios.
