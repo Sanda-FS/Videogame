@@ -1,95 +1,137 @@
-<p align="center">
-  <img src="client/public/logo.png" alt="" width="96" />
-</p>
+<a href="https://main.d2fmunpaysxlhp.amplifyapp.com">
+  <img src="docs/capturas/portada.jpg" alt="Intruso en la Red: un hacker se metió al centro de datos, atrápalo leyendo los logs" width="100%" />
+</a>
 
 <h1 align="center">Intruso en la Red</h1>
 
 <p align="center">
   <b>Un juego multijugador 3D donde atrapas a un hacker leyendo los logs de un centro de datos.</b><br />
-  Hackathon <b>AWS desde Cero</b> (Código Facilito) · Reto: <b>Videojuegos</b> · 100 % serverless en AWS
+  Hackathon <b>AWS desde Cero</b> · Código Facilito · Reto <b>Videojuegos</b> · Equipo <b>SANDA</b>
 </p>
 
 <p align="center">
-  <a href="https://main.d2fmunpaysxlhp.amplifyapp.com"><b>▶ Jugar ahora</b></a> ·
-  <a href="#arquitectura-en-aws">Arquitectura</a> ·
-  <a href="PROYECTO.md">Documento de diseño</a> ·
-  <a href="infra/DESPLIEGUE.md">Despliegue</a>
+  <img alt="AWS Serverless" src="https://img.shields.io/badge/AWS-100%25_serverless-FF9900" />
+  <img alt="Lambda Node.js 22" src="https://img.shields.io/badge/Lambda-Node.js_22-5FA04E" />
+  <img alt="Three.js" src="https://img.shields.io/badge/Three.js-3D_en_el_navegador-1f2a37" />
+  <img alt="Tiempo real" src="https://img.shields.io/badge/WebSocket-tiempo_real-8C4FFF" />
+  <img alt="Pruebas" src="https://img.shields.io/badge/pruebas-24_automáticas-1f9e8f" />
 </p>
 
-![Partida: las tareas pendientes brillan en dorado](docs/capturas/partida.jpg)
+<h3 align="center">
+  <a href="https://main.d2fmunpaysxlhp.amplifyapp.com">▶ Jugar ahora</a>
+</h3>
 
-> Sin instalar nada: abre el link, escribe un apodo y presiona **Iniciar partida**. Basta 1 persona; la sala se completa con bots. Para jugar con amigos, compárteles el código de 4 letras.
+<p align="center">
+  <a href="#el-problema">Problema</a> ·
+  <a href="#la-solución">Solución</a> ·
+  <a href="#conoce-el-centro-de-datos-por-dentro">Recorrido</a> ·
+  <a href="#por-qué-destaca">Por qué destaca</a> ·
+  <a href="#cómo-jugar">Cómo jugar</a> ·
+  <a href="#arquitectura-en-aws">AWS</a> ·
+  <a href="#correr-en-local">Correr en local</a> ·
+  <a href="PROYECTO.md">Diseño completo</a>
+</p>
+
+> [!TIP]
+> **Pruébalo en un minuto, sin instalar nada:** abre el link, escribe un apodo, crea una sala y presiona **Iniciar partida**. Basta una persona: la sala se completa con bots. Para jugar con amigos, compárteles el código de 4 letras.
+
+<p align="center">
+  <img src="docs/capturas/recorrido.gif" alt="Recorrido en primera persona por el pasillo frío del centro de datos" width="80%" /><br />
+  <sub>La sala fría en primera persona: racks, pasillo frío, charolas de cables y canaleta de fibra en el techo.</sub>
+</p>
 
 ## El problema
 
-La ciberseguridad casi siempre se enseña con teoría: diapositivas sobre phishing, listas de puertos y definiciones de lo que es un log. Pero en el trabajo real lo difícil es **leer la evidencia**: notar una entrada rara en un registro, desconfiar de un correo urgente o cerrar un puerto abierto a tiempo, y hacerlo **en equipo y bajo presión**. Además, pocas personas han visto por dentro un centro de datos: cómo se enfría, de dónde saca energía y cómo se protege.
+La ciberseguridad casi siempre se enseña con teoría: diapositivas sobre phishing, listas de puertos, definiciones de lo que es un log. Pero en el trabajo real lo difícil es **leer la evidencia**: notar una línea rara en un registro, desconfiar de un correo urgente o cerrar un puerto a tiempo, **en equipo y bajo presión**.
+
+Además, casi nadie ha visto por dentro un centro de datos: cómo se enfría, de dónde saca energía y cómo se protege.
 
 ## La solución
 
-**Intruso en la Red** convierte esas habilidades en un juego de deducción social (como los de "encuentra al impostor"), en español y en el navegador:
+**Intruso en la Red** convierte esas habilidades en un juego de deducción social, en español y en el navegador. Robots de mantenimiento cuidan el centro de datos de una empresa… pero **uno es un hacker infiltrado**.
 
-- Robots de mantenimiento cuidan el data center de una empresa, pero **uno es un hacker infiltrado** que sabotea y secuestra sesiones.
-- Los admins resuelven **tareas reales simplificadas**: reglas de firewall, comandos en una terminal Linux, cables por VLAN, `ping`/`nslookup`, respaldos, rotación de credenciales y revisión de phishing.
-- Cada acción deja una línea en el **log de red**. En las reuniones todos leen ese log, discuten en el chat y votan a quién despedir.
-- El hacker solo deja **parte de su IP** (`10.0.1.4*`) y siempre hay 2 o 3 robots que la comparten: hay que cruzar pistas como un analista de un SOC, no adivinar.
-- Al final, una **pantalla educativa** explica qué líneas del log delataban al hacker y repasa los correos de phishing de la partida.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/capturas/tarea.jpg" alt="Una tarea pendiente brilla en dorado, vista en primera persona" /><br />
+      <b>1. Cumple tus tareas</b><br />
+      Firewall, cables por VLAN, respaldos, llaves de acceso, phishing… Lo que te toca brilla en dorado.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/capturas/terminal.jpg" alt="Terminal Linux con tres comandos posibles" /><br />
+      <b>2. Usa comandos de verdad</b><br />
+      Investiga en una terminal Linux simulada. Hay 3 comandos posibles y solo uno resuelve la falla.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/capturas/ataque.jpg" alt="Falla de refrigeración en la sala fría" /><br />
+      <b>3. Resiste los sabotajes</b><br />
+      El hacker tumba la web, abre puertos, deja sin aire la sala fría y secuestra sesiones a distancia.
+    </td>
+    <td valign="top">
+      <img src="docs/capturas/reunion.jpg" alt="Reunión de emergencia con el log de red, el chat y la votación" /><br />
+      <b>4. Lee el log y vota</b><br />
+      El ataque solo muestra parte de la IP (<code>10.0.1.2*</code>) y varios robots la comparten: hay que cruzar pistas.
+    </td>
+  </tr>
+</table>
+
+Al terminar, una **pantalla educativa** explica qué líneas del log delataban al hacker y repasa los correos de phishing de la partida. Ganes o pierdas, sales sabiendo algo nuevo.
+
+### Tres modos de juego
 
 | Modo | De qué trata |
 |---|---|
-| 🏢 **Visita guiada** | Tutorial de un jugador: entras como visitante (con gafete y torniquete) y un guía te lleva por 14 paradas del site: NOC/SOC, firewall, MDF, sala fría, UPS, planta de emergencia y respaldos. |
-| 🕵️ **Intruso** | El modo principal: encuentra al hacker leyendo los logs y despídelo en la votación antes de que comprometa 3 servidores. |
-| 🛡️ **Defensa** | Cooperativo: todos son admins y resisten oleadas de ataques de internet (fuerza bruta contra SSH, puerto 23 abierto, phishing…). |
+| 🏢 **Visita guiada** | Para una persona. Entras como visitante, con gafete y torniquete, y un guía te lleva por 14 paradas del centro de datos. |
+| 🕵️ **Intruso** | El modo principal: descubre al hacker y despídelo en la votación antes de que comprometa 3 servidores. |
+| 🛡️ **Defensa** | Cooperativo: todos son admins y resisten oleadas de ataques que llegan de internet. |
 
-<p align="center">
+## Conoce el centro de datos por dentro
+
+Presiona `V` y recórrelo en **primera persona**. Cada equipo tiene nombre y una ficha «¿Sabías que?» que explica para qué sirve.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/capturas/noc.jpg" alt="NOC con monitores y mapa de ataques" /><br /><b>NOC / SOC</b> · desde aquí se vigila todo</td>
+    <td width="50%"><img src="docs/capturas/sala-fria.jpg" alt="Sala fría con el pasillo frío cerrado" /><br /><b>Sala fría</b> · racks, pasillo frío y aire de precisión</td>
+  </tr>
+  <tr>
+    <td><img src="docs/capturas/mdf.jpg" alt="Cuarto de red con racks y canaleta amarilla de fibra" /><br /><b>MDF / Red</b> · el switch central y la fibra</td>
+    <td><img src="docs/capturas/boveda.jpg" alt="Bóveda de credenciales con cajas digitales y HSM" /><br /><b>Bóveda</b> · donde viven las llaves maestras</td>
+  </tr>
+  <tr>
+    <td><img src="docs/capturas/energia.jpg" alt="Cuarto de energía con UPS y baterías" /><br /><b>Energía</b> · UPS, baterías y tablero de transferencia</td>
+    <td><img src="docs/capturas/final.jpg" alt="Los robots festejan con confeti" /><br /><b>Final</b> · los admins atraparon al hacker</td>
+  </tr>
+</table>
+
+<details>
+<summary><b>Más capturas:</b> inicio, vista de arriba y mapa</summary>
+<br />
+
+![Partida vista desde arriba: las tareas pendientes brillan en dorado](docs/capturas/partida.jpg)
+
+<p>
   <img src="docs/capturas/inicio.jpg" alt="Pantalla de inicio con los tres modos" width="49%" />
   <img src="docs/capturas/mapa.jpg" alt="Mapa de áreas del centro de datos" width="49%" />
 </p>
 
+</details>
+
 ## Por qué destaca
 
-- **Aprender haciendo, no leyendo.** Cada mecánica es una habilidad real de ciberseguridad o de operación de un centro de datos, y el juego explica la respuesta cuando te equivocas.
-- **Deducción basada en evidencia.** El log es la mecánica central: IP parcial, tareas registradas, `[LOG PURGED]` cuando el hacker borra sus huellas y tareas falsas que no dejan registro.
-- **Multijugador en tiempo real y 100 % serverless.** API Gateway WebSocket + Lambda + DynamoDB, sin servidores encendidos: si nadie juega, el costo es casi cero, y escala por sala.
-- **Servidor autoritativo.** Tareas, votos, secuestros y sabotajes se validan en Lambda (con un candado por sala en DynamoDB), así que el cliente no puede hacer trampa.
-- **Se siente como un juego.** Mundo 3D low-poly modelado con scripts de Blender, ciclo de día y noche, cinemáticas, bots que caminan, trabajan y opinan en la reunión, y movimiento fluido entre jugadores (interpolación con la hora de cada posición).
-- **Ingeniería completa.** Infraestructura como código (SAM), despliegue automático desde GitHub (Amplify), panel y alarma en CloudWatch, presupuesto en AWS Budgets y más de 20 pruebas automáticas que juegan partidas completas (también contra el código de DynamoDB).
+| | |
+|---|---|
+| 🎓 **Se aprende haciendo** | Cada mecánica es una habilidad real de ciberseguridad o de operación de un centro de datos, y el juego explica la respuesta. |
+| 🔎 **Deducción con evidencia** | El log es la mecánica central: IP parcial, tareas registradas, `[LOG PURGED]` cuando el hacker borra huellas y coartadas falsas. |
+| ⚡ **Tiempo real sin servidores encendidos** | API Gateway WebSocket, Lambda y DynamoDB. Si nadie juega, el costo es casi cero, y crece sala por sala. |
+| ⚖️ **El servidor es el árbitro** | Tareas, votos, secuestros y sabotajes se validan en Lambda, con un candado por sala en DynamoDB. |
+| 🎮 **Se siente como un juego** | Modelos propios hechos en Blender, día y noche, cinemáticas, música, bots con opinión y movimiento fluido. |
+| 🛠️ **Ingeniería completa** | Infraestructura como código, despliegue automático desde GitHub, panel, alarma, presupuesto y 24 pruebas automáticas, varias con partidas completas. |
 
+> [!NOTE]
 > Todas las tareas, comandos y sabotajes son **simulados** dentro del juego; no interactúan con sistemas reales.
-
-## Cómo jugar
-
-| Tecla | Acción |
-|---|---|
-| `WASD` / flechas | Moverse |
-| `E` | Interactuar (tareas, sabotajes, botón de emergencia, fichas «¿Sabías que?») |
-| `R` | Reportar a un robot desconectado en el piso (convoca reunión) |
-| `M` | Abrir o cerrar el mapa de áreas |
-| `T` | Sacar o guardar la tablet (controles y «¿Sabías que?») |
-| `N` | Poner o silenciar la música (también con el botón de la nota, en el menú y en la tablet) |
-| `V` | Cambiar entre vista isométrica y primera persona (en primera persona: clic para mirar con el ratón, `Esc` lo suelta) |
-| `Esc` | Cerrar ventanas y saltar animaciones |
-| `Q` | Secuestrar sesión a distancia (hacker): abre la lista de robots |
-| `1` `2` `3` `5` `6` `7` | Sabotajes (hacker) |
-| `4` | Borrar logs (hacker) |
-| `8` | Fingir una tarea en el log (hacker) |
-
-## Arquitectura en AWS
-
-![Arquitectura en AWS](docs/arquitectura.svg)
-
-Todo es serverless y vive en **us-east-2 (Ohio)**; si nadie juega, no hay nada encendido.
-
-| Servicio | Para qué |
-|---|---|
-| **AWS Amplify Hosting** | Publica la página. Está conectado a este repo: cada push a `main` compila `client/` con [`amplify.yml`](amplify.yml) y la publica sola. |
-| **Amazon API Gateway (WebSocket)** | Mantiene la conexión en vivo con cada jugador (`$connect`, `$disconnect`, `$default`), con tope de mensajes por segundo. |
-| **AWS Lambda** (Node.js 22, arm64) | Servidor autoritativo: valida tareas, votos, secuestros y sabotajes, decide quién gana y mueve a los bots. Son los mismos handlers que corren en local. |
-| **Amazon DynamoDB** | Tabla única con salas, jugadores, logs de red y votos; candado por sala para mensajes simultáneos y TTL que borra las salas viejas. |
-| **Amazon CloudWatch** | Logs de la Lambda, panel `intruso-prod` (mensajes, tiempos de respuesta, errores, DynamoDB) y alarma de errores. |
-| **AWS Budgets** | Aviso si el gasto del mes pasa de 1 USD. |
-| **AWS SAM / CloudFormation** | Infraestructura como código: [`infra/template.yaml`](infra/template.yaml) crea todo el backend con un `sam deploy`. |
-
-Cómo desplegar, qué hay creado y cuánto cuesta: [infra/DESPLIEGUE.md](infra/DESPLIEGUE.md).
 
 <details>
 <summary><b>Todo lo que tiene el juego</b></summary>
@@ -98,7 +140,7 @@ Cómo desplegar, qué hay creado y cuánto cuesta: [infra/DESPLIEGUE.md](infra/D
 - Exterior del site: calle, banquetas, barda perimetral con caseta y torniquete, estacionamiento, condensadoras del aire acondicionado, planta de emergencia y un parque con árboles.
 - **Ciclo de día y noche** (un día completo dura 25 min): de día sol, cielo azul y nubes; de noche cielo estrellado y luna low-poly, con postes y luces encendidas. El sol no atraviesa el techo: adentro alumbran las lámparas.
 - Vista isométrica o en primera persona (tecla `V`).
-- Salas de un centro de datos real: Recepción, Oficina, NOC / SOC, MDF / Red, Sala fría (dos filas de racks con pasillo frío, piso técnico y aires de precisión) Respaldos, Energía (UPS y tablero de transferencia, con la planta de emergencia afuera) y la **Bóveda de credenciales** (zona de alta seguridad detrás de MDF / Red, con cajas fuertes digitales, HSM y lector de gafete).
+- Salas de un centro de datos real: Recepción, Oficina, NOC / SOC, MDF / Red, Sala fría (dos filas de racks con pasillo frío, piso técnico y aires de precisión), Respaldos, Energía (UPS y tablero de transferencia, con la planta de emergencia afuera) y la **Bóveda de credenciales** (zona de alta seguridad detrás de MDF / Red, con cajas fuertes digitales, HSM y lector de gafete).
 - Fichas «¿Sabías que?»: con `E` sobre cualquier equipo (rack, CRAC, UPS, torniquete…) aparece qué es, en corto y en detalle.
 - Lobby con código de sala, multijugador en tiempo real (WebSocket) y bots que completan la sala hasta 4.
 - 10 tareas: firewall, reiniciar servicio, cables por VLAN, ping/nslookup, respaldo, revisar phishing, **bóveda de credenciales** (rotar una llave sin tirar el servicio o revocar el permiso que sobra) y 3 en una **terminal Linux** donde se escriben comandos (disco lleno con `journalctl`, minero de criptomonedas con `top`/`kill`, cron malicioso con `crontab`).
@@ -122,9 +164,50 @@ Pendiente: bots con Amazon Bedrock (se recortó; ver [PROYECTO.md §2.7](PROYECT
 
 </details>
 
+## Cómo jugar
+
+| Para todos | | Si eres el hacker | |
+|---|---|---|---|
+| `WASD` / flechas | Moverte | `Q` | Secuestrar una sesión a distancia |
+| `E` | Usar lo que tienes enfrente | `1` `2` `3` `5` `6` `7` | Sabotajes |
+| `R` | Reportar a un robot desconectado | `4` | Borrar logs |
+| `V` | Vista de arriba o primera persona | `8` | Fingir una tarea en el log |
+| `M` | Mapa de áreas | | |
+| `T` | Tablet: controles y «¿Sabías que?» | | |
+| `N` | Poner o silenciar la música | | |
+| `Esc` | Cerrar ventanas, saltar animaciones o soltar el ratón | | |
+
+## Arquitectura en AWS
+
+![Arquitectura en AWS](docs/arquitectura.svg)
+
+Todo es serverless y vive en **us-east-2 (Ohio)**; si nadie juega, no hay nada encendido.
+
+**Qué pasa cuando alguien vota, sabotea o termina una tarea:**
+
+1. El navegador manda la acción por **WebSocket** a API Gateway.
+2. **Lambda** toma el candado de esa sala en **DynamoDB**, para que dos acciones a la vez no se pisen.
+3. Valida la jugada con las reglas del juego; las respuestas de las tareas nunca salen del servidor, y quién es el hacker se revela hasta que lo despiden o termina la partida.
+4. Guarda el resultado y la línea del log de red en **DynamoDB**.
+5. Le avisa a toda la sala con `postToConnection`, y cada pantalla se actualiza.
+
+Los movimientos van por un camino más ligero, sin candado: en nuestra medición, uno tardó unos 154 ms (mediana) en llegar de un jugador a otro.
+
+| Servicio | Para qué |
+|---|---|
+| **AWS Amplify Hosting** | Publica la página. Está conectado a este repo: cada push a `main` compila `client/` con [`amplify.yml`](amplify.yml) y la publica sola. |
+| **Amazon API Gateway (WebSocket)** | Mantiene la conexión en vivo con cada jugador (`$connect`, `$disconnect`, `$default`), con tope de mensajes por segundo. |
+| **AWS Lambda** (Node.js 22, arm64) | Servidor autoritativo: valida tareas, votos, secuestros y sabotajes, decide quién gana y mueve a los bots. Son los mismos handlers que corren en local. |
+| **Amazon DynamoDB** | Tabla única con salas, jugadores, logs de red y votos; candado por sala para mensajes simultáneos y TTL que borra las salas viejas. |
+| **Amazon CloudWatch** | Logs de la Lambda, panel `intruso-prod` (mensajes, tiempos de respuesta, errores, DynamoDB) y alarma de errores. |
+| **AWS Budgets** | Aviso si el gasto del mes pasa de 1 USD. |
+| **AWS SAM / CloudFormation** | Infraestructura como código: [`infra/template.yaml`](infra/template.yaml) crea todo el backend con un `sam deploy`. |
+
+Cómo desplegar, qué hay creado y cuánto cuesta: [infra/DESPLIEGUE.md](infra/DESPLIEGUE.md).
+
 ## Correr en local
 
-Requiere Node.js 22 o más reciente. Sin Docker: `server/local/devServer.js` imita a API Gateway WebSocket y llama a los mismos handlers que irán a Lambda, con una base de datos en memoria.
+Requiere Node.js 22 o más reciente. Sin Docker: `server/local/devServer.js` imita a API Gateway WebSocket y llama a los mismos handlers que corren en Lambda, con una base de datos en memoria.
 
 ```bash
 npm --prefix server install
@@ -148,7 +231,7 @@ Para que alguien fuera de tu red pruebe la demo sin desplegar a AWS. La página 
 
 No pide cuenta. El enlace cambia cada vez, funciona solo mientras tu PC y las tres terminales sigan abiertas, y cualquiera que lo tenga puede entrar.
 
-Pruebas automáticas (juegan partidas completas contra el servidor local; la segunda usa el código de DynamoDB sobre una base falsa):
+Pruebas automáticas (varias juegan partidas completas contra el servidor local; la segunda usa el código de DynamoDB sobre una base falsa):
 
 ```bash
 npm --prefix server test
